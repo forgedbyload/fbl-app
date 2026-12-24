@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Media Studio</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="studio.css"><script type="module" src="studio.js"></script>
+</head>
+<body>
+  <aside id="side">
+    <header><h1>Media Studio</h1></header>
+    <form id="refForm" class="ref"><input class="input" name="url" type="text" inputmode="url" placeholder="Link zu Reel, YouTube oder Short" aria-label="Referenz-Link" autocomplete="off"><button class="btn">Merken</button></form>
+    <label class="drop" id="drop" tabindex="0"><strong>Videos oder GIFs ablegen</strong><span>oder auswählen, auch mehrere</span><input type="file" id="files" multiple accept="video/*,.mkv,.gif" hidden></label>
+    <div class="seg" id="filter" role="tablist"></div>
+    <div id="list"></div>
+    <footer><button class="link" data-act="preview">Datei für die Vorschau erstellen</button></footer>
+  </aside>
+  <main id="main"></main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -28,12 +28,13 @@ function rows() {
   const all = store.exercises().filter(e => !archived().includes(e.id) && (!region || (e.body_regions || []).includes(region)) && q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
   if (!all.length) return html`<p class="empty"><strong>Keine eigene Übung gefunden</strong>Die Bibliothek enthält über tausend weitere.</p><button class="btn" data-act="tab" data-k="lib">In der Bibliothek suchen</button>`;
   const item = e => html`<a class="item" href="#/uebungen/${e.id}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span><span class="s" style="display:block">${e.m.mobility ? 'Mobilität' : e.m.primary.map(g => GROUPS[g]).join(', ') || 'Ohne Muskelzuordnung'}</span></span>${e.week_assignment?.length ? html`<span class="muted small">${[...e.week_assignment].sort().join(' + ')}</span>` : ''}</a>`;
-  if (q || region) return html`<div class="list">${all.map(item)}</div>`;
-  const seen = new Set();
-  return CATS.map(([l, test]) => {
-    const g = all.filter(e => !seen.has(e.id) && test(e.body_regions || [])); g.forEach(e => seen.add(e.id));
+  if (q || region) return html`<div class="list">${all.slice(0, limit).map(item)}</div>${more(limit, all.length)}`;
+  const seen = new Set(); let left = Math.max(limit, 120); // lange Listen in Portionen, damit die Ansicht sofort da ist
+  const max = left;
+  return html`${CATS.map(([l, test]) => {
+    const full = all.filter(e => !seen.has(e.id) && test(e.body_regions || [])), g = full.slice(0, left); full.forEach(e => seen.add(e.id)); left -= g.length;
     return g.length ? html`<section class="block"><h2>${l}</h2><div class="list">${g.map(item)}</div></section>` : '';
-  });
+  })}${more(max, all.length)}`;
 }
 function list() {
   render(root, html`<header class="top"><h1>Übungen</h1><a class="icon-btn" href="#/uebungen/neu" aria-label="Neue Übung">${icon('plus')}</a></header>
@@ -114,7 +115,7 @@ async function readMedia(file) {
 const H = {
   tab: el => { tab = el.dataset.k; limit = 40; list(); },
   onlyMine: () => { onlyMine = !onlyMine; limit = 40; list(); },
-  libMore: () => { limit += 60; render(root.querySelector('#rows'), rows()); },
+  libMore: () => { limit = Math.max(limit, tab === 'mine' && !q && !region ? 120 : 0) + 60; render(root.querySelector('#rows'), rows()); },
   lib: el => libSheet(el.dataset.id, { onAdopt: id => go(`uebungen/${id}`) }),
   q: el => { q = el.value.toLowerCase().trim(); limit = 40; render(root.querySelector('#rows'), rows()); },
   region: el => { region = el.dataset.k; limit = 40; list(); },

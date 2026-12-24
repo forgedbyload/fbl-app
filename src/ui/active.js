@@ -36,7 +36,7 @@ export function startWorkout({ session = null, items, mode, title, source, rest,
   d = W.createDraft({ session, title, mode: m, week: week(), source, rest, workSeconds, items: [] });
   d.items = W.normalizeGroups(list.map(c => W.makeItem(exOf(c.exercise_id), c, ctx())));
   d.planned = signature();
-  beep(0);
+  setTimeout(beep, 400, 0); // Tonausgabe vorbereiten; kostet auf dem Telefon spürbar Zeit und darf den Wechsel ins Training nicht aufhalten
   run(); active.save();
   list.forEach(c => store.media(c.exercise_id)); // Animationen für dieses Training vorladen
   go('training');
