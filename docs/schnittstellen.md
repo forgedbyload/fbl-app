@@ -15,5 +15,7 @@ Abhängigkeiten zeigen nur nach unten: `ui → core → engine`. `engine/` kennt
 `store.setting(id, fallback)`, `store.saveSetting(id, value)`, `store.params()` (gemischt), `store.on(fn) → unsubscribe`,
 `store.thumb(exId)` (sync, data-URL oder null), `await store.media(exId)` (URL oder null).
 
+Persönliche Ziele liegen in der Einstellung `goals` als `{[exerciseId]: {value, metric, load, start, at}}`, damit der Abgleich sie je Übung zusammenführt.
+
 ## Ansicht
 `export default { async mount(root, params, query) {}, unmount() {} }`; Navigation über `location.hash = '#/analyse/uebung/<id>'`.

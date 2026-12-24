@@ -12,11 +12,14 @@ Supabase (PostgreSQL, Frankfurt). Das Schema liegt in `supabase/migrations/`.
 | `004_rollback.sql` | macht 004 rückgängig | verwirft nur die Angaben aus 004 |
 
 ## Migration ausführen
+Vor der Umstellung muss die aktuelle App veröffentlicht und auf jedem Gerät einmal geöffnet und aktualisiert sein. Ältere Fassungen würden beim Umstieg Sätze wieder hochladen, die ein anderes Gerät inzwischen gelöscht hat.
+
 1. Backup erstellen: `npm install`, danach `npm run backup`. Mit `npm run backup -- --verify backups/<Datum>` prüfen. Der kostenlose Supabase-Plan enthält keine Backups.
 2. Im Supabase-Dashboard das Projekt öffnen und links **SQL Editor** → **New query** wählen.
 3. Den ganzen Inhalt von `002_overhaul.sql` einfügen und **Run** drücken. Die Migration läuft in einer Transaktion: Bei einem Fehler bleibt alles beim Alten.
-4. Kontrolle mit `select count(*), count(workout_id) from set_log;`. Die erste Zahl muss der Zeilenzahl aus dem Backup entsprechen.
-5. App neu öffnen. Sie erkennt die neuen Spalten und überträgt lokal gespeicherte Zusatzdaten.
+4. Danach auf dieselbe Weise `004_media_video.sql` ausführen. `003_media_cleanup.sql` gehört nicht dazu.
+5. Kontrolle mit `select count(*), count(workout_id) from set_log;`. Die erste Zahl muss der Zeilenzahl aus dem Backup entsprechen.
+6. App auf jedem Gerät neu öffnen, das meistgenutzte zuletzt: Haben zwei Geräte dieselbe Zusatzangabe verschieden erfasst, gilt das zuletzt umgestellte. Die App erkennt die neuen Spalten und überträgt lokal gespeicherte Zusatzdaten.
 
 Rückgängig machen: Inhalt von `002_rollback.sql` auf dieselbe Weise ausführen. Das Skript bricht ab, wenn Animationen nur noch in `exercise_media` liegen.
 
@@ -33,4 +36,4 @@ Supabase pausiert kostenlose Projekte nach einer Woche ohne Aktivität. `.github
 
 `npm test` prüft alle Migrationen mit PGlite, einem echten PostgreSQL in WebAssembly, ohne Verbindung zur produktiven Datenbank.
 
-`npm run restore-test -- backups/<Datum>` geht weiter: Es spielt ein echtes Backup lokal ein, führt 002 zweimal und danach den Rückweg aus und vergleicht jede Zeile. Am 24.12.2026 stimmten alle Zeilen überein, 476 von 571 Sätzen erhielten eine `workout_id`.
+`npm run restore-test -- backups/<Datum>` geht weiter: Es spielt ein echtes Backup lokal ein, führt 002 und 004 je zweimal und danach den Rückweg aus und vergleicht jede Zeile. Am 24.12.2026 stimmten alle Zeilen überein, 476 von 571 Sätzen erhielten eine `workout_id`.

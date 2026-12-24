@@ -1,6 +1,6 @@
 # Stand
 
-24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft unverändert auf Schema 001. Überblick, Grundlagen und Programme liegen auf dem Branch `overhaul` und sind noch nicht veröffentlicht.
+24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft unverändert auf Schema 001. Die Umstellung auf 002 und 004 ist freigegeben und geprobt.
 
 ## Prüfstand
 «Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
@@ -13,10 +13,11 @@
 | Plan mit Wochen A und B, Vorlagen, Archiv | Browser-Test |
 | Zeitplaner ändert den Plan nur nach Bestätigung | Browser-Test |
 | Bibliothek suchen, übernehmen, offline verwenden | Browser-Test, dazu Muskeln und Geräte auf einem zweiten Gerät mit altem Schema |
-| Sicherung, Wiederherstellung, Migration 002 und Rückweg | echtes Backup in lokaler PostgreSQL-Instanz, alle Zeilen identisch |
+| Sicherung, Wiederherstellung, Migrationen 002 und 004 samt Rückweg | echtes Backup in lokaler PostgreSQL-Instanz, alle Zeilen identisch |
 | Trennung der Vorschau von der echten App | Browser-Test: eigene Datenbank, eigener Cache, keine Verbindung nach aussen |
 | Zurück zur alten App (`tools/rollback-sw.js`) | In Chrome durchgespielt: Caches entfernt, lokale Daten erhalten |
 | Schnellerer Start als die ursprüngliche App | Messung mit echten Daten, siehe unten |
+| Persönliche Ziele mit Prognose | Browser-Test mit Abgleich auf ein zweites Gerät; Bandbreite an einem echten Verlauf zurückgerechnet ([algorithmus.md](algorithmus.md)) |
 | Programm in den Plan übernehmen und rückgängig machen | Browser-Test: alter Plan im Archiv, Verlauf unverändert, Rückgängig stellt den Plan wieder her |
 
 ### Umgesetzt, aber noch nicht ausreichend geprüft
@@ -74,9 +75,9 @@ Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der T
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 17 Abläufe in Chrome gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 20 Abläufe in Chrome gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 180 Tests, 17 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 24.12.2026: 192 Tests, 20 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 ## Unabhängige Prüfung
 Am 24.12.2026 hat ein separater Prüfer die App ohne Kenntnis der Umsetzung untersucht. Er fand zwei schwere und acht mittlere Fehler sowie kleinere Mängel, die alle Tests übersehen hatten. Die zehn schweren und mittleren sind behoben:
@@ -93,7 +94,20 @@ Am 24.12.2026 hat ein separater Prüfer die App ohne Kenntnis der Umsetzung unte
 | Studio: Dateien mit entzogenen Rechten blieben im Export, Änderungen während der Freigabe gingen unter | Export räumt auf, Freigabe wird abgebrochen |
 | Leere Schaltflächen für zusätzliche Geräte im Zeitplaner | Beschriftung ergänzt |
 
-Offen aus der Prüfung: Im Media Studio führt ein unbekannter Rechtestatus zu Fehler 500 statt 400, die Eingabe wird trotzdem abgelehnt. Nicht geprüft wurden ein echtes Android-Gerät, TalkBack, der Upload von MP4 und das Einlesen von Medien in der Vorschau.
+### Zweite Runde vor der Umstellung der Datenbank
+Vier Prüfer haben Logik, Abgleich, Oberfläche und die neuen Ziele getrennt untersucht. Die wichtigsten behobenen Fehler:
+
+| Fehler | Behebung |
+|---|---|
+| Nach einer langen Pause empfahl schon das zweite Training wieder das alte Gewicht | Nach einer Pause des Muskels zählen nur noch Einheiten seit dem Wiedereinstieg |
+| Die Umstellung hätte gelöschte Trainings wieder hochgeladen | Zuerst holen, dann nur Vorhandenes ergänzen |
+| Offline trainierte Sätze kamen nie an, wenn die Session anderswo gelöscht war | Die Session bleibt erhalten |
+| Wochenziele zweier Geräte konnten sich vermischen | Der Bereich gilt als ein Wert |
+| Ein Doppeltipp auf «Training löschen» löschte ohne Rückfrage | Bestätigen geht erst nach einer halben Sekunde |
+| Beweglichkeits-Training wiederholen führte zu einer leeren Ansicht | Die Übungen der Session werden übernommen |
+| Bei unterstützten Übungen rechnete die App in die falsche Richtung | Eigene Regeln, Unterstützung zählt nicht als bewegtes Gewicht |
+
+Offen aus der ersten Prüfung: Im Media Studio führt ein unbekannter Rechtestatus zu Fehler 500 statt 400, die Eingabe wird trotzdem abgelehnt. Nicht geprüft wurden ein echtes Android-Gerät, TalkBack, der Upload von MP4 und das Einlesen von Medien in der Vorschau.
 
 ## Fahrplan
 1. Vorschau auf dem Telefon ausprobieren und Rückmeldungen einarbeiten

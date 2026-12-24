@@ -1,4 +1,4 @@
-// Probelauf ohne Netz: Backup in eine lokale PostgreSQL-Datenbank (PGlite) einspielen, Migration 002 und Rollback ausführen
+// Probelauf ohne Netz: Backup in eine lokale PostgreSQL-Datenbank (PGlite) einspielen, die Migrationen 002 und 004 samt Rückweg ausführen
 // und jede Zeile mit dem Backup vergleichen. Aufruf: npm run restore-test -- backups/<Datum>
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,5 +28,7 @@ await compare('Wiederhergestellt');
 let t0 = Date.now(); await db.exec(sql('002_overhaul.sql')); console.log(`Migration 002: ${Date.now() - t0} ms`); await compare('nach Migration');
 const l = (await db.query('select count(*)::int n, count(workout_id)::int w from set_log')).rows[0]; console.log(`Sätze einem Training zugeordnet: ${l.w} von ${l.n}`);
 await db.exec(sql('002_overhaul.sql')); await compare('Migration wiederholt');
+await db.exec(sql('004_media_video.sql')); await db.exec(sql('004_media_video.sql')); await compare('nach 004 (zweimal)');
+await db.exec(sql('004_rollback.sql')); await compare('004 zurückgenommen');
 await db.exec(sql('002_rollback.sql')); await compare('nach Rollback');
 console.log(bad ? 'FEHLER: Abweichungen gefunden' : 'Alles identisch: Backup, Migration und Rollback funktionieren.'); process.exit(bad ? 1 : 0);
