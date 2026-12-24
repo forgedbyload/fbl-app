@@ -27,7 +27,7 @@ function summarise(date, rows, params) {
   const reps = top.map(r => r.reps), rirs = top.map(r => r.rir).filter(v => v != null);
   const bestSet = rows.reduce((a, b) => (e1rm(b, max) > e1rm(a, max) ? b : a));
   return {
-    date, mode: rows[0].dup_mode, weight, med: median(reps), min: Math.min(...reps),
+    date, rows, mode: rows[0].dup_mode, weight, med: median(reps), min: Math.min(...reps),
     rir: rirs.length ? Math.min(...rirs) : null, best: e1rm(bestSet, max), bestSet,
   };
 }
@@ -106,7 +106,11 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
   // Unter dem Zielbereich: einmalige Schwäche tolerieren, deutliches oder wiederholtes Verfehlen nicht
   if (cur.med < lo) {
     const prev = same[1], to = down(w, R, ex);
-    if (to && (cur.min <= lo - 2 || (prev && prev.weight >= w - EPS && prev.med < lo))) return mk('reduce', 'reduce_low', to, lo, { from: w, lo }, X);
+    if (to && (cur.min <= lo - 2 || (prev && prev.weight >= w - EPS && prev.med < lo))) {
+      // Wurde das leichtere Gewicht in dieser Einheit schon bewegt, zählt die dort erreichte Leistung als Ziel
+      const done = cur.rows.filter(s => Math.abs(s.weight_kg - to) < EPS).map(s => s.reps);
+      return mk('reduce', 'reduce_low', to, clamp(Math.max(lo, ...done), lo, hi), { from: w, lo }, X);
+    }
     return mk('hold', 'hold_low', w, lo, { lo }, X);
   }
 
