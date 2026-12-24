@@ -26,9 +26,14 @@ export function e1rm(weight, reps, rir = null, params = PARAMS) {
 }
 const e1rmOf = (s, params) => e1rm(s.weight_kg, s.reps, s.rir, params);
 
+/** Altsätze ohne workout_id gehören zum einzigen Training desselben Tages und derselben Session, falls es genau eines gibt. */
+function keyer(sets) {
+  const ids = groupBy(sets.filter(s => s.workout_id), s => `d:${s.session_date}:${s.session_id || ''}`);
+  return s => { const k = sessionKey(s), l = s.workout_id ? null : ids.get(k); return l && l.every(x => x.workout_id === l[0].workout_id) ? l[0].workout_id : k; };
+}
 /** Fasst Sätze zu Einheiten zusammen, zeitlich aufsteigend. */
 export function toSessions(sets) {
-  return [...groupBy(sets, sessionKey)].map(([key, items]) => {
+  return [...groupBy(sets, keyer(sets))].map(([key, items]) => {
     const list = [...items].sort((a, b) => (a.set_number || 0) - (b.set_number || 0)
       || String(a.created_at || '').localeCompare(String(b.created_at || '')));
     return { key, date: list[0].session_date, mode: list.find(s => s.dup_mode)?.dup_mode || null, sets: list, at: list[0].created_at || '' };
@@ -67,7 +72,7 @@ export const METRICS = {
   assist: {
     label: 'Unterstützung', short: 'Hilfe', unit: 'kg', digits: 1, better: 'down', tracking: ['assisted'],
     of: sets => {
-      const b = maxBy(work(sets), s => (s.weight_kg != null && s.reps > 0 ? -s.weight_kg : null));
+      const b = maxBy(work(sets), s => (s.reps > 0 ? -(s.weight_kg || 0) : null));
       return b && { value: -b.value || 0, best: b.best };
     },
   },
@@ -252,7 +257,7 @@ export function trackedExercises({ exercises, sets }) {
   return exercises.filter(e => by.has(e.id)).map(ex => {
     const list = by.get(ex.id);
     return {
-      ex, sets: list, sessions: new Set(list.map(sessionKey)).size,
+      ex, sets: list, sessions: new Set(list.map(keyer(list))).size,
       last: list.reduce((m, s) => (s.session_date > m ? s.session_date : m), ''),
     };
   }).sort((a, b) => b.last.localeCompare(a.last) || b.sessions - a.sessions);

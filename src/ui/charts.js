@@ -1,6 +1,6 @@
 // Diagramme als SVG ohne Abhängigkeiten. Geometrie und SVG-Aufbau sind rein und testbar;
 // lineChart/columnChart hängen sie an ein Element und kümmern sich um Breite und Berührung.
-import { addDays, clamp, daysBetween } from '../engine/util.js';
+import { addDays, clamp, daysBetween, localDate } from '../engine/util.js';
 import { html, raw, render } from './dom.js';
 
 const MONTHS = ['Jan.', 'Feb.', 'März', 'April', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
@@ -109,6 +109,31 @@ function responsive(el, draw) {
   run();
   return () => ro.disconnect();
 }
+
+/**
+ * Verlauf (hell) und Prognose (Akzentfarbe) mit Bandbreite und Ziellinie. weeks: Ausblick in Wochen ab heute.
+ * o: {points, fc, goal, weeks, today, width, height, format, label, mini}
+ */
+export function fanSvg({ points, fc, goal, weeks, today = localDate(), width, height = 240, format = num, label = 'Prognose', mini = false }) {
+  const back = addDays(today, -Math.round(weeks * 7 * 0.8)), past = points.filter(p => p.date >= back), end = addDays(today, weeks * 7), days = weeks * 7;
+  const steps = Array.from({ length: 27 }, (_, i) => weeks * i / 26), q = steps.map(w => ({ w, ...fc.at(w) }));
+  // Das Band öffnet sich in den ersten Tagen, damit der heutige Stand als Ausgangspunkt lesbar bleibt
+  const open = w => 1 - Math.exp(-w / 1.5), lo = p => p.mid + (p.low - p.mid) * open(p.w), hi = p => p.mid + (p.high - p.mid) * open(p.w);
+  const vals = [...past.map(p => p.value), ...q.map(lo), ...q.map(hi), ...(goal ? [goal] : [])], ticks = niceTicks(Math.min(...vals), Math.max(...vals), 3, true);
+  const R = mini ? 0 : 12 + Math.max(...ticks.map(t => format(t).length)) * 8, T = mini ? 4 : 12, B = mini ? 4 : 26, min = mini ? Math.min(...vals) : ticks[0], max = mini ? Math.max(...vals) : ticks.at(-1);
+  const first = past[0]?.date || today, span = daysBetween(first, today) + days, x = d => 1 + (daysBetween(first, today) + d) / span * (width - R - 2), y = v => T + (1 - (v - min) / (max - min || 1)) * (height - T - B);
+  const pos = (l, fn) => l.map(p => ({ x: x(p.w * 7), y: y(fn(p)) })), up = pos(q, hi), down = pos(q, lo).reverse(), poly = [...up, ...down].map((p, i) => `${i ? 'L' : 'M'}${f(p.x)} ${f(p.y)}`).join('');
+  const hist = past.map(p => ({ x: x(-daysBetween(p.date, today)), y: y(p.value) })), last = hist.at(-1), now = x(0);
+  const gy = goal && y(goal), gt = goal && `Ziel ${format(goal)}`;
+  return html`<svg class="chart fan" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}">
+    ${mini ? '' : html`<g class="grid">${ticks.map(t => html`<line x1="0" x2="${width - R}" y1="${f(y(t))}" y2="${f(y(t))}"/>`)}</g><g class="ax">${ticks.map(t => html`<text x="${width}" y="${f(y(t) + 4)}" text-anchor="end">${format(t)}</text>`)}
+      <text x="0" y="${height - 6}">${now > 100 ? MONTHS[+first.slice(5, 7) - 1] : ''}</text><text x="${f(now)}" y="${height - 6}" text-anchor="middle">heute</text><text x="${width - R}" y="${height - 6}" text-anchor="end">${MONTHS[+end.slice(5, 7) - 1]} ${end.slice(0, 4)}</text></g>`}
+    <path class="band" d="${poly}Z"/>${goal ? html`<line class="goal" x1="0" x2="${width - R}" y1="${f(gy)}" y2="${f(gy)}"/>` : ''}
+    ${hist.length > 1 ? html`<path class="line" d="${smoothPath(hist)}"/>` : ''}<path class="mid" d="${smoothPath(pos(q, p => p.mid))}"/>
+    ${last ? html`<circle class="end" cx="${f(last.x)}" cy="${f(last.y)}" r="${mini ? 3 : 4.5}"/>` : ''}
+    ${goal && !mini ? html`<text class="best" x="2" y="${f(gy - 7 < 12 ? gy + 17 : gy - 7)}">${gt}</text>` : ''}</svg>`;
+}
+export function fanChart(el, o) { return responsive(el, width => render(el, fanSvg({ ...o, width }))); }
 
 /**
  * Interaktive Kurve. Während der Berührung folgt der Marker dem Finger; onScrub(punkt) meldet die nächste Einheit, onScrub(null) das Ende.

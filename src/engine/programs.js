@@ -122,6 +122,7 @@ export function fillProgram({ program, exercises, sets = [], equipment = null, e
   const pick = (slot, mode, week, today, other) => {
     let list = listFor(slot), from = slot;
     if (!list.length && SLOTS[slot].or) { from = SLOTS[slot].or; list = listFor(from); }
+    if (mode === 'kraft') { const big = list.filter(e => e.m.compound && e.m.fatigue >= 0.5); if (big.length) list = big; }
     if (!list.length) { gaps.add(slot); return null; }
     if (from !== slot) swaps.set(slot, from);
     const score = e => Math.min(1, (used.get(e.id) || 0) / 20) * 1.2
@@ -136,7 +137,7 @@ export function fillProgram({ program, exercises, sets = [], equipment = null, e
     const today = new Map(), items = [], other = week === 'B' ? byDay.get(d.weekday) : null;
     for (const { slot, sets: n, pair } of d.slots) {
       const e = pick(slot, d.mode, week, today, other);
-      if (!e) { const last = items.findLast(i => i.slot === slot); if (last) last.sets = Math.min(5, last.sets + n); continue; }
+      if (!e) { const last = items.findLast(i => i.slot === slot) || items.findLast(i => i.slot === SLOTS[slot].or); if (last) last.sets = Math.min(5, last.sets + n); else gaps.add(slot); continue; }
       today.set(e.id, 1); weekUse[week].set(e.id, (weekUse[week].get(e.id) || 0) + 1);
       items.push({ exercise_id: e.id, sets: n, slot, pair });
     }
@@ -151,7 +152,7 @@ export function fillProgram({ program, exercises, sets = [], equipment = null, e
 
 /** Trainingstage pro Woche in den letzten acht Wochen; bei kürzerem Verlauf seit dem ersten Training. */
 export function usualDays(dates, today, weeks = 8) {
-  const first = dates.reduce((m, d) => (d < m ? d : m), today), span = Math.min(weeks, Math.max(1, daysBetween(first, today) / 7));
+  const first = dates.reduce((m, d) => (d < m ? d : m), today), span = Math.min(weeks, Math.max(1, (daysBetween(first, today) + 1) / 7));
   const from = addDays(today, -7 * weeks), days = new Set(dates.filter(d => d > from && d <= today));
   return days.size / span;
 }

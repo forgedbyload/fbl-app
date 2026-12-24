@@ -11,7 +11,7 @@ import { PREVIEW } from './config.js';
 const VIEWS = {
   heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
   analyse: () => import('./ui/views/analyse.js'), uebungen: () => import('./ui/views/uebungen.js'), einstellungen: () => import('./ui/views/einstellungen.js'),
-  training: () => import('./ui/views/training.js'), protokoll: () => import('./ui/views/protokoll.js'), programm: () => import('./ui/views/programm.js'),
+  training: () => import('./ui/views/training.js'), protokoll: () => import('./ui/views/protokoll.js'), programm: () => import('./ui/views/programm.js'), ziel: () => import('./ui/views/ziel.js'),
 };
 const TABS = [['heute', 'Heute', 'today'], ['plan', 'Plan', 'plan'], ['analyse', 'Analyse', 'chart'], ['uebungen', 'Übungen', 'dumbbell']];
 const main = document.getElementById('app'), nav = document.getElementById('nav'), bar = document.getElementById('bar');
@@ -34,7 +34,7 @@ async function route() {
   root.className = `view v-${name}`;
   main.replaceChildren(root);
   view = mod.default; current = path;
-  render(nav, TABS.map(([k, l, i]) => html`<a href="#/${k}" ${k === name || (k === 'plan' && ['generator', 'programm'].includes(name)) || (k === 'analyse' && name === 'protokoll') ? html`aria-current="page"` : ''}>${icon(i)}${l}</a>`));
+  render(nav, TABS.map(([k, l, i]) => html`<a href="#/${k}" ${k === name || (k === 'plan' && ['generator', 'programm'].includes(name)) || (k === 'analyse' && ['protokoll', 'ziel'].includes(name)) ? html`aria-current="page"` : ''}>${icon(i)}${l}</a>`));
   drawBar(name);
   await view.mount(root, parts.slice(1), new URLSearchParams(query));
   scrollTo(0, scroll.get(path) || 0);

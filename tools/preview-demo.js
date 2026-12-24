@@ -41,5 +41,5 @@ export function demo(now = new Date(), weeks = 16) {
     }
     training_log.push({ id: wid, date: iso(date), session_id: ses.id, duration_minutes: Math.round((t - date) / 6e4) + 4, exercises_skipped: [], title: ses.title, note: null, started_at: date.toISOString(), ended_at: new Date(t).toISOString(), source: 'plan', created_at: new Date(t).toISOString() });
   }
-  return { format: 'fbl-export', version: 2, exercises, sessions, training_log, set_log, user_settings: [{ id: 'pins', value: [1, 5, 7, 6, 18, 21].map(id) }] };
+  return { format: 'fbl-export', version: 2, exercises, sessions, training_log, set_log, user_settings: [{ id: 'pins', value: [1, 5, 7, 6, 18, 21].map(id) }, { id: 'goals', value: { [id(1)]: { value: 50, metric: 'e1rm', load: 'dumbbell_2x', at: iso(now) }, [id(5)]: { value: 60, metric: 'e1rm', load: 'dumbbell', at: iso(now) } } }] };
 }

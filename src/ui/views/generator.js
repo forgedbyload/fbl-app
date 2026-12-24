@@ -38,11 +38,11 @@ function draw() {
     <input type="range" class="range" min="10" max="120" step="5" value="${st.min}" data-input="slide" aria-label="Verfügbare Zeit in Minuten">
     ${base ? html`<p class="note">Ausgangspunkt ist «${base.title}» mit rund ${sessionMinutes(base)} Minuten.</p>` : ''}
     <div class="row-head" style="margin-top:8px"><span class="note">${custom.length ? custom.join(', ') : 'Automatisch zusammengestellt'}</span><button class="link small" data-act="options">Anpassen</button></div>
-    ${plan.items.length ? html`<section class="block"><div class="row-head"><h2>${plan.title.replace(/^[^,]+,\s*/, '')}</h2><span class="note">rund ${Math.round(plan.minutes)} Min.</span></div>
+    ${plan.items.length ? html`<section class="block"><div class="row-head"><h2>${plan.title.replace(/^[^,]+,\s*/, '')}</h2><span class="ahead small">rund ${Math.round(plan.minutes)} Min.</span></div>
       <p class="note">${MODES[plan.dupMode]}</p>${plan.warnings.map(w => html`<p class="hint"><span>${w.text}</span></p>`)}
       <div class="gen">${plan.items.map((it, i) => { const e = store.exMap().get(it.exercise_id), ss = it.superset_group; return html`<div class="gen-row ${ss ? 'in-ss' : ''}" data-id="${it.exercise_id}">
         ${ss && plan.items[i - 1]?.superset_group !== ss ? html`<p class="ss-label">Supersatz ${ss}</p>` : ''}
-        <div class="gen-main">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b><p class="small">${it.reps ? `${it.sets} × ${it.reps[0]}–${it.reps[1]}` : plural(it.sets, 'Satz', 'Sätze')}${it.weight ? `, ${fmt(it.weight, 2)} kg` : ''}</p></div>
+        <div class="gen-main">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b><p class="small ahead">${it.reps ? `${it.sets} × ${it.reps[0]}–${it.reps[1]}` : plural(it.sets, 'Satz', 'Sätze')}${it.weight ? `, ${fmt(it.weight, 2)} kg` : ''}</p></div>
         <div class="gen-act"><button class="icon-btn" data-act="lock" aria-pressed="${String(st.locked.has(it.exercise_id))}" aria-label="${e.name} fest einplanen">${icon('lock', 20)}</button><button class="icon-btn" data-act="swap" aria-label="${e.name} ersetzen oder weglassen">${icon('swap', 20)}</button></div></div><p class="note">${it.reasons[0]?.text || ''}</p></div>`; })}</div>
       <button class="link small" data-act="addLocked">Bestimmte Übung einplanen</button></section>
       <section class="block"><div class="row-head"><h2>Warum dieses Training</h2><a class="link small" href="#/programm/grundlagen">Grundlagen</a></div>${plan.summary.length ? html`<ul class="why">${plan.summary.map(s => html`<li>${s.text}</li>`)}</ul>` : ''}

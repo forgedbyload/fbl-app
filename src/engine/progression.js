@@ -32,8 +32,12 @@ function summarise(date, rows, params) {
   };
 }
 
-/** muscleGap (optional): Tage, seit der Hauptmuskel zuletzt mit irgendeiner Übung trainiert wurde. */
-export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleGap = null }) {
+/**
+ * muscleGap (optional): Tage, seit der Hauptmuskel zuletzt mit irgendeiner Übung trainiert wurde.
+ * resumed (optional): erster Tag nach der letzten langen Pause des Hauptmuskels, null ohne Pause. Fehlt die Angabe, zählen die Lücken der Übung selbst.
+ */
+export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleGap = null, resumed }) {
+  if (mode === 'kraft' && !ex.m.compound) mode = 'hyper'; // wie im Planer: Einzelübungen nie mit 4–6 Wdh.
   const P = params.progression, M = params.modes[mode] || params.modes.hyper;
   const [lo, hi] = M.reps || params.modes.hyper.reps;
   const mk = (action, code, weight, reps, data = {}, extra = {}) => ({
@@ -41,7 +45,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
     reason: explain(code, data), bigJump: false, stagnation: false, ...extra,
   });
   const own = sets.filter(s => s.exercise_id === ex.id && isWorkSet(s) && s.set_type !== 'drop');
-  const byDay = rows => [...groupBy(rows, s => s.session_date)].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  const byDay = (rows, key = s => s.session_date) => [...groupBy(rows, key)].sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0));
 
   if (ex.m.tracking === 'time') {
     const day = byDay(own.filter(s => s.duration_seconds > 0))[0];
@@ -59,7 +63,20 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
     if (gone >= P.layoffDays && !(muscleGap != null && muscleGap <= P.rotationDays)) return mk('reduce', 'layoff_reps', extra, Math.max(1, Math.floor(last * (1 - P.layoffPct * (gone >= 3 * P.layoffDays ? 2 : 1) / 100))), { days: gone, last });
     // Ohne Zusatzgewicht gibt es nichts zu senken: nie weniger vorschlagen, als zuletzt gelungen ist
     if (days.length >= P.confirmSessions && days.slice(0, P.confirmSessions).every(r => r >= hi)) return mk('increase', 'bw_harder', extra, Math.max(hi, last), { hi });
-    return mk('reps', 'bw_reps', extra, Math.min(P.maxReps, Math.max(lo, last + 1)), { last: days[0] });
+    return mk('reps', 'bw_reps', extra, Math.max(last, Math.min(P.maxReps, Math.max(lo, last + 1))), { last: days[0] });
+  }
+
+  if (ex.m.tracking === 'assisted') {
+    // Das Gewicht ist hier Hilfe: weniger = schwerer. Ohne Hilfe wird 0 oder null protokolliert.
+    const src = own.filter(s => s.reps > 0).map(s => ({ ...s, weight_kg: s.weight_kg || 0 }));
+    if (!src.length) return mk('start', 'start', null, lo);
+    const R = rackFor(rack, src[0].equipment || ex.m.load), days = byDay(src, s => `${s.session_date}|${s.dup_mode || ''}`).map(([, r]) => summarise(r[0].session_date, r, params));
+    const cur = days[0], w = cur.weight, gone = daysBetween(cur.date, localDate(now)), more = up(w, R, ex) ?? w;
+    if (gone >= P.layoffDays && !(muscleGap != null && muscleGap <= P.rotationDays && gone < 3 * P.layoffDays)) return mk(more > w ? 'reduce' : 'hold', more > w ? 'layoff' : 'layoff_hold', more, lo, { days: gone });
+    const same = days.filter(s => !s.mode || s.mode === mode), last = same.slice(0, P.confirmSessions);
+    if (cur.med < lo && more > w && (cur.min <= lo - 2 || (same[1] && same[1].weight <= w + EPS && same[1].med < lo))) return mk('reduce', 'assist_up', more, lo, { from: w, to: more, lo });
+    if (w > EPS && last.length >= P.confirmSessions && last.every(s => s.weight <= w + EPS && s.min >= hi)) { const to = down(w, R, ex) ?? 0; return mk('increase', 'assist_down', to, lo, { from: w, to }); }
+    return mk('reps', 'add_reps', w, clamp(Math.floor(cur.med) + 1, lo, hi), { hi, last: cur.med, assist: true });
   }
 
   // Nur Sätze mit demselben Lasttyp vergleichen (Kettlebell ≠ Kurzhantel)
@@ -69,8 +86,13 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
   const newest = byDay(weighted)[0][1];
   const load = [...groupBy(newest, loadOf)].sort((a, b) => b[1].length - a[1].length)[0][0];
   const R = rackFor(rack, load);
-  const all = byDay(weighted.filter(s => loadOf(s) === load)).map(([d, r]) => summarise(d, r, params));
-  const same = all.filter(s => !s.mode || s.mode === mode);
+  const every = byDay(weighted.filter(s => loadOf(s) === load), s => `${s.session_date}|${s.dup_mode || ''}`).map(([, r]) => summarise(r[0].session_date, r, params));
+  // Nach einer langen Pause des Muskels zählen nur noch die Einheiten seit dem Wiedereinstieg, in jedem Modus
+  const cut = resumed === undefined ? every.findIndex((s, i) => every[i + 1] && daysBetween(every[i + 1].date, s.date) >= P.layoffDays) + 1
+    : resumed ? every.filter(s => s.date >= resumed).length : 0;
+  const all = cut ? every.slice(0, cut) : every;
+  const isoKraft = s => s.mode === 'kraft' && mode === 'hyper' && !ex.m.compound && s.med >= lo; // Planer plant Einzelübungen am Krafttag mit 8–12 Wdh.
+  const same = all.filter(s => !s.mode || s.mode === mode || isoKraft(s));
   const gap = Math.max(0, daysBetween(all[0].date, localDate(now)));
   const base = { load };
 
@@ -105,16 +127,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
     avgGap = Math.round(mean(recent.map((s, i) => daysBetween(same[i + 1].date, s.date))));
   }
   const X = { ...base, stagnation }, XF = { ...base };
-  const plusOne = clamp(Math.floor(cur.med) + 1, lo, hi);
-
-  if (ex.m.tracking === 'assisted') {
-    const last = same.slice(0, P.confirmSessions);
-    if (last.length >= P.confirmSessions && last.every(s => s.weight <= w + EPS && s.min >= hi)) {
-      const to = down(w, R, ex) ?? 0;
-      return mk('increase', 'assist_down', to, lo, { from: w, to }, XF);
-    }
-    return mk('reps', 'add_reps', w, plusOne, { hi, last: cur.med, assist: true }, X);
-  }
+  const plusOne = cur.med >= hi ? Math.max(Math.floor(cur.med), Math.min(P.maxReps, Math.floor(cur.med) + (P.scheme === 'reps' ? 1 : 0))) : clamp(Math.floor(cur.med) + 1, lo, hi);
 
   // Unter dem Zielbereich: einmalige Schwäche tolerieren, deutliches oder wiederholtes Verfehlen nicht
   if (cur.med < lo) {
@@ -131,12 +144,13 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
   const next = up(w, R, ex);
   const pct = next ? (next / w - 1) * 100 : 0;
   const big = pct > P.maxIncreasePct;
-  const need = goal + (big && P.scheme !== 'load' ? P.bigJumpExtraReps : 0);
+  // Beim nächsten Gewicht müssen nach Epley mindestens lo / 2 Wiederholungen übrig bleiben
+  const need = big ? Math.max(goal + (P.scheme !== 'load' ? P.bigJumpExtraReps : 0), Math.ceil(30 * (next / w * (1 + lo / 60) - 1) - EPS)) : goal;
   const reached = (s, r) => s.weight >= w - EPS && s.min >= r;
 
   if (P.scheme !== 'reps' && reached(cur, goal)) {
     if (cur.rir != null && cur.rir < P.minRirForIncrease) return mk('hold', 'rir_low', w, goal, { rir: cur.rir }, X);
-    if (next == null) return mk('reps', 'rack_max', w, Math.min(P.maxReps, Math.floor(cur.med) + 1), {}, X);
+    if (next == null || need > P.maxReps) return mk('reps', 'rack_max', w, Math.min(P.maxReps, Math.floor(cur.med) + 1), {}, X);
     const last = same.slice(0, P.confirmSessions);
     if (last.length < P.confirmSessions || !last.every(s => reached(s, goal))) return mk('hold', 'confirm', w, goal, { hi: goal }, X);
     if (!reached(cur, need)) return mk('reps', 'jump_first_reps', w, need, { next, reps: need }, X);

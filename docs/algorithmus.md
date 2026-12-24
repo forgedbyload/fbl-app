@@ -14,12 +14,14 @@ Standard ist die doppelte Progression: zuerst Wiederholungen bis zum oberen Ende
 
 1. Verglichen werden nur Sätze mit demselben Gerätetyp und Modus. Massgebend ist das häufigste Gewicht der Einheit.
 2. Mehr Gewicht gibt es erst nach `confirmSessions` erfolgreichen Einheiten und nur, wenn die letzte RIR (falls erfasst) mindestens 1 war.
-3. Der nächste Schritt ist das nächste vorhandene Gewicht. Ist der Sprung grösser als 10 Prozent, werden vorher zwei zusätzliche Wiederholungen verlangt.
+3. Der nächste Schritt ist das nächste vorhandene Gewicht. Ist der Sprung grösser als 10 Prozent, werden vorher mindestens zwei zusätzliche Wiederholungen verlangt, bei sehr grossen Sprüngen so viele, dass das neue Gewicht laut Schätzung machbar ist.
 4. Eine einzelne schwächere Einheit gilt als Schwankung. Zwei in Folge oder ein deutliches Verfehlen senken das Gewicht um eine Stufe.
-5. Nach `layoffDays` ohne die Übung sinkt das Gewicht um 10 Prozent, nach der dreifachen Zeit um 20 Prozent. Wurde der Hauptmuskel in den letzten 14 Tagen mit einer anderen Übung trainiert, bleibt das Gewicht, und der Einstieg erfolgt am unteren Ende des Wiederholungsbereichs. Planer und Empfehlung im Training verwenden dafür denselben Wert (`lastTrained`).
+5. Nach `layoffDays` ohne die Übung sinkt das Gewicht um 10 Prozent, nach der dreifachen Zeit um 20 Prozent. Wurde der Hauptmuskel in den letzten 14 Tagen mit einer anderen Übung trainiert, bleibt das Gewicht, und der Einstieg erfolgt am unteren Ende des Wiederholungsbereichs. Planer und Empfehlung im Training verwenden dafür denselben Wert (`lastTrained`). Hatte der Muskel selbst eine so lange Pause, zählen danach nur noch die Einheiten seit dem Wiedereinstieg (`resumedOn`), und zwar in jedem Modus. Vier Wochen lang gilt der Muskel dabei nicht als «anders trainiert».
 6. Stillstand wird erst gemeldet, wenn über mindestens vier Einheiten und 21 Tage kein Zuwachs über 2 Prozent erreicht wurde. Eine zusätzliche Wiederholung entspricht rund 2.5 Prozent und gilt damit als Fortschritt. Liegen im Schnitt mehr als 10 Tage dazwischen, nennt die App die Häufigkeit als Ursache und schlägt keine Entlastung vor.
 7. Bei Körpergewicht und Haltezeit liegt der Vorschlag nie unter der letzten Leistung, auch wenn sie über dem Zielbereich liegt. Nach einer langen Pause gelten dieselben 10 oder 20 Prozent Abzug wie beim Gewicht.
-8. Fehlen aktuelle Daten im gewählten Modus, wird aus dem geschätzten 1RM (Epley) umgerechnet und abgerundet.
+8. Bei unterstützten Übungen ist weniger Gewicht schwerer: Nach einer Pause oder bei verfehltem Bereich schlägt die App mehr Unterstützung vor.
+9. Einzelübungen werden auch am Krafttag mit 8 bis 12 Wiederholungen geplant.
+10. Fehlen aktuelle Daten im gewählten Modus, wird aus dem geschätzten 1RM (Epley) umgerechnet und abgerundet.
 
 ## Dauer (`duration.js`)
 
@@ -84,6 +86,27 @@ Ein Programm legt Wochentage, Modus und Bewegungen mit Sätzen fest, zum Beispie
 | `fuenf5` | 5 | Drücken, Ziehen, Beine, dann Ober- und Unterkörper |
 
 `checkWeek` prüft einen Wochenplan gegen vier Regeln: Wochenziele erreicht (höchstens ein Muskel darunter, keiner mehr als 15 Prozent darüber), nicht deutlich mehr als `maxSetsPerMuscle` Sätze pro Muskel und Tag, genügend Abstand zwischen zwei Tagen mit demselben Hauptmuskel, Verhältnis von Drücken zu Ziehen höchstens 1.6. Die Oberfläche ergänzt den Vergleich mit den tatsächlichen Trainingstagen der letzten acht Wochen. Auswahl und Satzzahlen der Programme sind Trainerregeln und nicht einzeln durch Studien belegt.
+
+## Prognose (`forecast.js`)
+
+Die Prognose gilt für 1RM, Wiederholungen mit dem Körpergewicht und Haltezeit. Sie braucht mindestens sechs Einheiten über vier Wochen aus den letzten sechs Monaten, die letzte höchstens sechs Wochen alt.
+
+1. Aus den logarithmierten Werten entsteht ein Trend in Prozent pro Woche. Er wird mit 0.3 ± 0.35 Prozent gemischt; je mehr Daten es gibt, desto mehr zählt der eigene Verlauf.
+2. Der Zuwachs flacht logarithmisch ab: Nach `w` Wochen zählt `26 · ln(1 + w / 26)`.
+3. Das Band umfasst Tagesschwankung und Unsicherheit des Trends und soll 80 Prozent der künftigen Trainingstage enthalten. Die Schwankung beginnt bei 9 Prozent und passt sich den eigenen Daten an.
+4. «Voraussichtlich erreicht» ist der Tag, an dem der mittlere Verlauf das Ziel kreuzt. Über zwei Jahre heisst es «noch nicht absehbar».
+
+Rückprüfung am 24.12.2026 an einem echten Verlauf (jeweils nur mit den bis dahin bekannten Daten gerechnet):
+
+| Abstand | Fälle | im Band | typischer Fehler | ohne Trend |
+|---|--:|--:|--:|--:|
+| 1 bis 6 Wochen | 107 | 78 % | 6.3 % | 6.7 % |
+| 6 bis 13 Wochen | 108 | 84 % | 5.9 % | 8.6 % |
+| 13 bis 26 Wochen | 58 | 81 % | 7.7 % | 15.0 % |
+
+Die Fälle stammen von einer Person und wenigen Übungen und überlappen sich. Wie stark zusätzliche Trainings einen Termin vorziehen, rechnet die App bewusst nicht aus.
+
+Quellen: [Steele et al.](https://pure.solent.ac.uk/en/publications/long-term-time-course-of-strength-adaptation-to-minimal-dose-resi/) (14 690 Personen, starkes Abflachen nach ein bis zwei Jahren), [Latella et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7448836/) (Stärkere legen langsamer zu), [Grgic et al. 2020](https://pubmed.ncbi.nlm.nih.gov/32681399/) (1RM-Tests schwanken im Median um 4.2 Prozent). Startwert, Streuung und Abflachung sind eigene Setzungen.
 
 ## Was belegt ist und was nicht
 

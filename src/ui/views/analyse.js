@@ -6,8 +6,9 @@ import { analyzeExercise, fmtMetric, METRICS, personalRecords, suggestPins, thin
 import { GROUPS, GROUP_KEYS, loadFactor } from '../../engine/taxonomy.js';
 import { addDays, daysBetween, fmt, groupBy, localDate, weekdayOf, weekStart } from '../../engine/util.js';
 import { findings, isWorkSet, recovery, volumeStatus, weekHistory, weeklyVolume } from '../../engine/volume.js';
-import { areaTrend, balanceBars, calendarHeat, columnChart, dateLabel, lineChart, monthLabel, muscleHeat, ramp, rangeBars } from '../charts.js';
+import { areaTrend, balanceBars, calendarHeat, columnChart, dateLabel, fanSvg, lineChart, monthLabel, muscleHeat, ramp, rangeBars } from '../charts.js';
 import { buzz, html, icon, on, render, settled, sheet, toast } from '../dom.js';
+import { goals, HORIZON, horizonLabel, outlook, unitOf } from '../goals.js';
 import { fillShare, muscleMap } from '../musclemap.js';
 
 const TABS = [['ueberblick', 'Überblick'], ['fortschritt', 'Fortschritt'], ['muskeln', 'Muskeln'], ['verlauf', 'Verlauf']];
@@ -90,6 +91,7 @@ function drawOverview() {
   const tile = (n, label, extra, of = '') => html`<div><b class="num">${n}${of ? html`<small>${of}</small>` : ''}</b><span>${label}</span><span class="muted">${extra}</span></div>`;
   render(root, html`${header('ueberblick')}
     <section class="block first"><h2>Diese Woche</h2><div class="tiles">${tile(now.days, now.days === 1 ? 'Trainingstag' : 'Trainingstage', `sonst ${before('days')}`)}${tile(now.value, 'Sätze', `sonst ${before('value')}`)}${tile(hit(v), 'Muskeln im Ziel', `letzte Woche ${hit(hist.at(-2).volume)}`, `von ${shown.length}`)}</div></section>
+    ${goalBlock()}
     <section class="block"><h2>Trainingskalender</h2>${calendarHeat({ days: perDay, from, weeks: CAL_WEEKS, today, selected: state.day })}
       ${state.day && perDay.has(state.day) ? dayLine(state.day, params, exMap) : ramp('frei', 'viele Sätze')}</section>
     <section class="block"><h2>Sätze pro Woche</h2><div id="weeks"></div></section>
@@ -101,6 +103,14 @@ function drawOverview() {
       ${balanceBars([{ a: 'Drücken', b: 'Ziehen', left: tot(['chest', 'front_delts']), right: tot(['back', 'rear_delts']) }, { a: 'Oberkörper', b: 'Beine', left: tot(UPPER), right: tot(LOWER) }])}
       <p class="note">Sätze, Nebenmuskeln anteilig. Drücken umfasst Brust und vordere Schulter, Ziehen Rücken und hintere Schulter.</p></section>`);
   cleanup.push(columnChart(root.querySelector('#weeks'), { weeks, height: 170, format: fmt, label: 'Sätze pro Woche' }));
+}
+/** Alle Ziele mit Prognose. */
+function goalBlock() {
+  const list = goals(), open = list.filter(o => !o.reached && o.fc.ok), hit = open.filter(o => o.eta.weeks != null && o.eta.weeks <= HORIZON()).length;
+  if (!list.length) return html`<section class="block"><h2>Ausblick</h2><p class="note">Setze dir ein Ziel für eine Übung. Die App schätzt, wann du es erreichst.</p><a class="btn" style="margin-top:12px" href="#/ziel/neu">Ziel setzen</a></section>`;
+  return html`<section class="block"><div class="row-head"><h2>Ausblick</h2><a class="link small" href="#/ziel/neu">Neues Ziel</a></div>
+    ${open.length > 1 ? html`<p>Bis ${horizonLabel()} erreichst du voraussichtlich <b class="ahead">${hit} von ${open.length}</b> offenen Zielen.</p>` : ''}
+    <div class="list">${list.map(o => html`<a class="item goal-row" href="#/ziel/${o.ex.id}"><span class="grow"><span class="t">${o.ex.name}</span><span class="s">Ziel ${fmt(o.goal.value, 0)} ${unitOf(o.a)}</span><span class="s ${o.reached ? 'done' : 'ahead'}">${o.reached ? `erreicht am ${dateLabel(o.reached)}` : o.fc.ok ? o.eta.text : 'noch keine Prognose'}</span></span>${o.fc.ok ? fanSvg({ points: o.a.allPoints, fc: o.fc, goal: o.goal.value, weeks: HORIZON(), width: 112, height: 60, mini: true, label: 'Verlauf und Prognose' }) : ''}</a>`)}</div></section>`;
 }
 function dayLine(date, params, exMap) {
   return html`<div class="list cal-info">${grouped().filter(w => w.date === date).map(w => {
@@ -178,7 +188,7 @@ function drawExercise() {
     <div class="seg" role="group" aria-label="Zeitraum">${PERIODS.map(([d, l]) => html`<button data-act="period" data-days="${d}" aria-pressed="${state.period === d}">${l}</button>`)}</div>
     ${a.metrics.length > 1 ? html`<div class="chips metrics" role="group" aria-label="Kennzahl">${a.metrics.map(m => html`<button class="chip" data-act="metric" data-key="${m.key}" aria-pressed="${m.key === a.metric}">${m.short}</button>`)}</div>` : ''}
     ${a.hint ? html`<p class="note hint-line">${a.hint}</p>` : ''}
-    ${recommendBlock(ex, a)}${recordsBlock(ex, sets, a, params)}${sessionsBlock(a, params)}`);
+    ${recommendBlock(ex, a)}${outlookBlock(ex)}${recordsBlock(ex, sets, a, params)}${sessionsBlock(a, params)}`);
 
   const hv = root.querySelector('#hv'), hc = root.querySelector('#hc'), c = change(a), p = a.progress;
   const pctText = p?.pct != null && p.verdict !== 'flat' && a.metric !== 'assist' ? ` (${fmt(Math.abs(p.pct), 0)} %)` : '';
@@ -200,7 +210,14 @@ function recommendBlock(ex, a) {
   if (!r || r.action === 'start') return '';
   const reps = Array.isArray(r.reps) ? r.reps.join('–') : r.reps;
   const goal = a.tracking === 'time' ? (r.seconds ? `${r.seconds} s` : null) : r.weight ? `${fmt(r.weight)} kg × ${reps ?? '–'}` : reps ? `${reps} Wdh.` : null;
-  return goal ? html`<section class="block next"><h2>Nächstes Mal</h2><b class="num">${goal}</b><p class="note">${r.reason}</p></section>` : '';
+  return goal ? html`<section class="block next"><h2>Nächstes Mal</h2><b class="num ahead">${goal}</b><p class="note">${r.reason}</p></section>` : '';
+}
+
+function outlookBlock(ex) {
+  const o = outlook(ex); if (!o || (!o.goal && !o.fc.ok)) return '';
+  const u = unitOf(o.a);
+  return html`<section class="block next"><h2>Ausblick</h2>${o.goal ? html`<b class="num ${o.reached ? '' : 'ahead'}">${o.reached ? `Ziel erreicht am ${dateLabel(o.reached)}` : o.eta?.text || 'Noch keine Prognose'}</b><p class="note">Ziel: ${fmt(o.goal.value, 0)} ${u}</p><a class="link" href="#/ziel/${ex.id}">Prognose und Szenarien</a>`
+    : html`<b class="num ahead">rund ${fmt(o.fc.at(HORIZON()).mid, 0)} ${o.a.meta.unit}</b><p class="note">Erwarteter Stand im ${horizonLabel()}, wenn du so weitertrainierst.</p><a class="link" href="#/ziel/${ex.id}/setzen">Ziel setzen</a>`}</section>`;
 }
 
 function recordsBlock(ex, sets, a, params) {

@@ -11,7 +11,7 @@ const newSet = (o = {}) => ({ id: uid(), type: 'work', weight: null, reps: null,
 export function prefill(ex, count, sets, { load, reps, exMap }) {
   const prev = lastSets(sets, ex.id, { load, exMap });
   return Array.from({ length: count }, (_, i) => {
-    const p = prev[i] || prev.at(-1);
+    const p = prev[i] || prev.findLast(s => s.set_type !== 'drop') || prev.at(-1);
     return newSet({
       weight: p?.weight_kg || null, reps: p?.reps ?? (ex.m.tracking === 'time' ? null : reps?.[0] ?? null), secs: p?.duration_seconds ?? (ex.m.tracking === 'time' ? 30 : null),
       prev: prev[i] ? { weight: prev[i].weight_kg, reps: prev[i].reps, rir: prev[i].rir, secs: prev[i].duration_seconds, date: prev[i].session_date } : null,
@@ -134,7 +134,7 @@ export function stats(d, factor) {
 export function toLog(d, now = new Date()) {
   const times = d.items.flatMap(it => it.sets).filter(s => s.done && s.at).map(s => +new Date(s.at));
   const last = Math.max(+new Date(d.startedAt), ...times);
-  const end = times.length && now - last > 20 * 60000 ? last + 60000 : +now;
+  const end = times.length && now - last > 20 * 60000 ? last + 60000 : Math.max(last, +now);
   const done = new Set(d.items.filter(it => it.sets.some(s => s.done)).map(it => it.exercise_id));
   return {
     id: d.id, date: d.date, session_id: d.session_id, duration_minutes: Math.max(1, Math.round((end - new Date(d.startedAt)) / 60000)),

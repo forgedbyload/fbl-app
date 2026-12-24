@@ -53,7 +53,7 @@ SUPABASE_ANON_KEY=dein_key
 
 ## Design System
 
-Verbindlich ist `docs/design.md`. Kurzfassung: monochrom (Schwarz, Weiss, neutrale Grautöne), Inter für alles, Zahlen mit `tabular-nums`, einzige Farbe ist Rot für Löschen und Fehler. Trainingsmodi werden mit Text benannt, nie mit Farbe. Tokens stehen in `css/app.css`, neue Farbwerte in Ansichten sind nicht erlaubt.
+Verbindlich ist `docs/design.md`. Kurzfassung: Schwarz, Weiss, neutrale Grautöne, Inter für alles, Zahlen mit `tabular-nums`. Orange (`--ahead`) steht nur für Vorausberechnetes wie Vorschläge und Prognosen, Rot nur für Löschen und Fehler. Trainingsmodi werden mit Text benannt, nie mit Farbe. Tokens stehen in `css/app.css`, neue Farbwerte in Ansichten sind nicht erlaubt.
 
 ---
 

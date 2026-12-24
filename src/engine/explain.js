@@ -44,6 +44,7 @@ const T = {
   bw_harder: d => `${d.hi} Wiederholungen sind stabil. Wechsle auf eine schwerere Variante oder nimm Zusatzgewicht.`,
   time_up: d => `Zuletzt ${d.last} Sekunden gehalten. Versuche ${d.next}.`,
   assist_down: d => `Ziel erreicht. Reduziere die Unterstützung von ${kg(d.from)} auf ${kg(d.to)}.`,
+  assist_up: d => `Unter ${d.lo} Wiederholungen geblieben. Mit ${kg(d.to)} statt ${kg(d.from)} Unterstützung kommst du zurück in den Zielbereich.`,
   // Planung: Übungen
   deficit: d => `${G(d.group)}: diese Woche ${fmt(d.have)} von mindestens ${d.min} Sätzen.`,
   indirect: d => `Trainiert ${list(d.groups)} mit.`,

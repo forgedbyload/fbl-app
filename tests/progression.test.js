@@ -118,3 +118,22 @@ test('Haltezeit nach langer Pause sinkt', () => {
   const ex = { id: 'pl', name: 'X', m: { ...exMap.get('bench').m, tracking: 'time' } }, sets = [{ id: '1', exercise_id: 'pl', session_date: ago(365), duration_seconds: 180, created_at: `${ago(365)}T10:00:00Z` }];
   assert.ok(recommend({ ex, sets, params, rack, now }).seconds < 160);
 });
+
+test('Nach langer Pause gilt der Wiedereinstieg in jedem Modus; Übungswechsel allein setzt nichts zurück', () => {
+  const ex = exMap.get('bench'), rack = [20, 22, 24, 26, 28, 30, 33, 36, 38], base = { ex, params, rack, now };
+  const old = [...log(ago(40), 'bench', 38, [5, 5, 5], { dup_mode: 'kraft' }), ...log(ago(42), 'bench', 33, [9, 9, 9])], back = log(ago(2), 'bench', 28, [8, 8, 8]);
+  const r = recommend({ ...base, sets: [...old, ...back], mode: 'kraft', resumed: ago(2) });
+  assert.ok(r.weight < 33, `nicht wieder altes Gewicht: ${r.weight}`);
+  // Muskel durchgehend trainiert (resumed: null): die eigene Lücke der Übung löscht den Verlauf nicht
+  assert.ok(recommend({ ...base, sets: [...old, ...back], mode: 'kraft', resumed: null }).weight >= r.weight);
+});
+test('Unterstützte Übung: Pause und Verfehlen führen zu mehr Hilfe, ohne Hilfe bleibt ohne Hilfe', () => {
+  const ex = mk('dip', 'Assisted Dip', { meta: { primary: ['chest'], secondary: [], load: 'bodyweight', tracking: 'assisted' } }), run = sets => recommend({ ex, sets, params, now, mode: 'hyper', rack: null });
+  assert.ok(run(log(ago(60), 'dip', 30, [8, 8, 8])).weight > 30);
+  assert.ok(run([...log(ago(6), 'dip', 30, [2, 2, 2]), ...log(ago(3), 'dip', 30, [2, 2, 2])]).weight > 30);
+  assert.ok(!(run([...log(ago(9), 'dip', 2, [12, 12]), ...log(ago(3), 'dip', null, [8, 8])]).weight > 0));
+});
+test('Grosser Sprung: nie ein Gewicht über dem geschätzten Maximum', () => {
+  const ex = exMap.get('bench'), sets = [...log(ago(7), 'bench', 16, [14, 14, 14]), ...log(ago(3), 'bench', 16, [14, 14, 14])];
+  assert.equal(recommend({ ex, sets, params, now, mode: 'hyper', rack: [16, 24] }).weight, 16);
+});

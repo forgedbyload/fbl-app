@@ -180,9 +180,23 @@ export function findings({ sets, exMap, sessions = [], now, params }) {
   return out.sort((a, b) => rank(a) - rank(b)).slice(0, 6);
 }
 
-/** Letzter Tag vor `date`, an dem ein Muskel als Hauptmuskel trainiert wurde. */
-export function lastTrained(sets, exMap, date) {
-  const last = {};
-  for (const s of sets) if (isWorkSet(s) && s.session_date < date) for (const g of exMap.get(s.exercise_id)?.m.primary || []) if (!(last[g] > s.session_date)) last[g] = s.session_date;
-  return last;
+/** Trainingstage je Hauptmuskel vor `date`, neueste zuerst. */
+function muscleDays(sets, exMap, date) {
+  const seen = {};
+  for (const s of sets) if (isWorkSet(s) && s.session_date < date) for (const g of exMap.get(s.exercise_id)?.m.primary || []) (seen[g] ||= new Set()).add(s.session_date);
+  return Object.entries(seen).map(([g, d]) => [g, [...d].sort().reverse()]);
+}
+/** Je Hauptmuskel der erste Tag nach der letzten Pause von mindestens `breakDays`; ohne Pause fehlt der Eintrag. */
+export function resumedOn(sets, exMap, date, breakDays = 28) {
+  const out = {};
+  for (const [g, d] of muscleDays(sets, exMap, date)) { const i = d.findIndex((x, k) => d[k + 1] && daysBetween(d[k + 1], x) >= breakDays); if (i >= 0) out[g] = d[i]; }
+  return out;
+}
+/**
+ * Letzter Tag vor `date`, an dem ein Muskel als Hauptmuskel trainiert wurde. Muskeln im Wiedereinstieg (seit weniger als
+ * `breakDays` nach einer ebenso langen Pause) fehlen: Ein leichtes erstes Training belegt noch keine erhaltene Kraft.
+ */
+export function lastTrained(sets, exMap, date, breakDays = 28) {
+  const back = resumedOn(sets, exMap, date, breakDays), from = addDays(date, -breakDays);
+  return Object.fromEntries(muscleDays(sets, exMap, date).filter(([g]) => !(back[g] >= from)).map(([g, d]) => [g, d[0]]));
 }

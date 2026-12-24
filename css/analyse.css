@@ -121,3 +121,12 @@
 .item.in-ss { box-shadow: -10px 0 var(--bg), -12px 0 var(--faint); }
 .v-generator .ranges .range { height: auto; }
 @media (max-width: 359px) { .heat-r { grid-template-columns: 108px repeat(var(--n), minmax(0, 1fr)); font-size: 13px; } .wg tbody th { font-size: 12.5px; } .tiles .num { font-size: 28px; } }
+
+/* ── Prognose ── */
+.fan { overflow: visible; } .fan .band { fill: var(--ahead); fill-opacity: .2; } .fan .mid { fill: none; stroke: var(--ahead); stroke-width: 2.5; stroke-linecap: round; } .fan .goal { stroke: var(--text); stroke-dasharray: 2 4; } #fan { margin-top: var(--s4); min-height: 240px; }
+.goal-row .s { display: block; } .goal-row .s.ahead, .goal-row .s.done { font-weight: 600; } .goal-row .s.done { color: var(--text); } .goal-row .fan { flex: none; } .goal-row .fan .line, .goal-row .fan .mid { stroke-width: 1.75; }
+.goal-lead { font-size: 18px; line-height: 1.4; } .when { display: block; font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; margin: 4px 0 8px; }
+.scen { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); } .scen .num { display: block; font-size: 30px; margin-top: 4px; } .scen .num small { font-size: 14px; }
+.legend .key-ahead::before, .r-t .next-up { background: var(--ahead); } .r-v .ahead { font-weight: 600; }
+.explain { display: grid; gap: var(--s3); } .goal-set { margin: var(--s4) 0; }
+@media (max-width: 359px) { .when { font-size: 28px; } .scen .num { font-size: 26px; } }

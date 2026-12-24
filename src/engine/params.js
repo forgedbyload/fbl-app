@@ -57,6 +57,13 @@ export const PARAMS = {
     workingSetPct: 0.85,
     minSessionsTrend: 4,
   },
+  forecast: {
+    lookbackDays: 182, minPoints: 6, minSpanDays: 28, maxAgeDays: 42, // Voraussetzungen für eine Prognose
+    ratePct: 0.3, ratePctSd: 0.35, // erwarteter Zuwachs in Prozent pro Woche, solange eigene Daten wenig aussagen
+    noisePct: 9, noiseWeight: 6,   // übliche Schwankung von Training zu Training; wiegt so viel wie sechs Einheiten
+    flattenWeeks: 26,              // so schnell flacht der Zuwachs ab (logarithmischer Verlauf)
+    horizonWeeks: 26, maxWeeks: 104, // Ausblick; spätere Termine gelten als nicht absehbar
+  },
   duration: {
     repSeconds: 3.5, setup: 45, transition: 40, supersetSwitch: 20, warmupSet: 60, generalWarmup: 120,
     holdSeconds: 40,          // Dauer eines Halte-Satzes

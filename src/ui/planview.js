@@ -46,9 +46,9 @@ export function rules(c, { why = false, current = null } = {}) {
 /** Stand der Woche und was ein Training dazugibt. rows: [{label, before, add, target}] */
 export function goalBars(rows) {
   const max = Math.max(1, ...rows.map(r => Math.max(r.target[1], r.before + r.add))) * 1.02, p = v => `${+(v / max * 100).toFixed(1)}%`;
-  return html`<div class="ranges">${rows.map(r => html`<div class="range"><span class="r-l">${r.label}</span><span class="r-v tnum"><small>${fmt(r.before)} auf</small> ${fmt(r.before + r.add)}<small> / ${r.target.join('–')}</small></span>
-    <span class="r-t" aria-hidden="true"><i class="band" style="left:${p(r.target[0])};width:${p(r.target[1] - r.target[0])}"></i>${r.before > 0 ? html`<i class="indirect" style="margin:0;width:${p(r.before)}"></i>` : ''}<i class="direct" style="left:${p(r.before)};width:${p(r.add)}"></i></span></div>`)}</div>
-    <div class="legend"><span class="key-indirect">schon trainiert</span><span>dieses Training</span><span class="key-band">Wochenziel</span></div>`;
+  return html`<div class="ranges">${rows.map(r => html`<div class="range"><span class="r-l">${r.label}</span><span class="r-v tnum"><small>${fmt(r.before)} auf</small> <b class="ahead">${fmt(r.before + r.add)}</b><small> / ${r.target.join('–')}</small></span>
+    <span class="r-t" aria-hidden="true"><i class="band" style="left:${p(r.target[0])};width:${p(r.target[1] - r.target[0])}"></i>${r.before > 0 ? html`<i class="indirect" style="margin:0;width:${p(r.before)}"></i>` : ''}<i class="direct next-up" style="left:${p(r.before)};width:${p(r.add)}"></i></span></div>`)}</div>
+    <div class="legend"><span class="key-indirect">schon trainiert</span><span class="key-ahead">dieses Training</span><span class="key-band">Wochenziel</span></div>`;
 }
 
 /** Doppelte Progression als Treppe: erst Wiederholungen, dann Gewicht. */

@@ -6,7 +6,7 @@ Verbindlich für alle Ansichten. Tokens stehen in `css/app.css`, sonst nirgends 
 Die App ist ein Werkzeug für den Moment zwischen zwei Sätzen. Zahlen sind der Inhalt, alles andere tritt zurück. Ruhe wie bei Apple und Linear, Tempo beim Erfassen wie bei Hevy.
 
 ## Farbe
-Ausschliesslich Schwarz, Weiss und neutrale Grautöne. Bedeutung entsteht durch Helligkeit, Gewicht, Form und Text.
+Schwarz, Weiss und neutrale Grautöne, dazu ein Akzent mit fester Bedeutung: **Hell ist, was war. Orange ist, was die App vorausdenkt.** Bedeutung entsteht durch Helligkeit, Gewicht, Form und Text.
 
 | Token | Dunkel | Hell | Verwendung |
 |---|---|---|---|
@@ -18,7 +18,10 @@ Ausschliesslich Schwarz, Weiss und neutrale Grautöne. Bedeutung entsteht durch 
 | `--faint` | #6e6e6e | #8c8c8c | Grafik zweiter Ordnung, nie Text |
 | `--muted` | #a1a1a1 | #636363 | Nebentext |
 | `--text`, `--ink` | #fafafa | #0a0a0a | Haupttext, primäre Taste, wichtigste Datenreihe |
-| `--bad` | #ff6b60 | #c4281c | einzige Farbe: Löschen und Fehler |
+| `--bad` | #ff6b60 | #c4281c | Löschen und Fehler |
+| `--ahead` | #f59a3c | #b5520a | nur Vorausberechnetes: Vorschläge, Beitrag eines vorgeschlagenen Trainings, empfohlenes Programm, Prognosen |
+
+Ausgewertete Vergangenheit (geschätztes 1RM, Wochensummen) bleibt hell, auch wenn sie berechnet ist. Ändert man einen vorgeschlagenen Wert, wird er hell. Tasten und Navigation sind nie orange.
 
 Trainingsmodi werden mit Text benannt und nicht eingefärbt. In Diagrammen ist die Hauptreihe `--text`, der Vergleich `--faint`; Kategorien unterscheiden sich über Form (voll, Ring) statt Farbe.
 

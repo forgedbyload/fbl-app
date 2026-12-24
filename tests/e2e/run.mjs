@@ -210,6 +210,21 @@ await scenario('Programm übernehmen: alter Plan im Archiv, Verlauf unverändert
   await go('#/analyse'); await page.waitForSelector('.cal'); await page.locator('.cal [data-act=calDay]').last().click(); await page.waitForSelector('.cal-info a');
 });
 
+await scenario('Ziel setzen, Prognose sehen, auf dem zweiten Gerät abgleichen, entfernen', 2, async ({ page, fake, go, synced }) => {
+  // Acht Trainings über sieben Wochen: genug für eine Prognose
+  for (let k = 0; k < 8; k++) fake.T.set_log.set(uuid(700 + k), { ...[...fake.T.set_log.values()][0], id: uuid(700 + k), workout_id: null, session_id: null, session_date: day(52 - k * 7), weight_kg: 20 + k, reps: 8, created_at: iso(52 - k * 7).toISOString() });
+  await page.reload(); await page.waitForTimeout(500); await synced(); await page.waitForTimeout(500);
+  await go('#/analyse'); await page.click('a[href="#/ziel/neu"]'); await page.waitForSelector('h1:has-text("Neues Ziel")');
+  await page.locator('a[href$="/setzen"]').first().click(); await page.waitForSelector('#fan svg');
+  const v = +(await page.textContent('#gv')); await page.click('[data-act=step][data-d="1"]'); assert.equal(+(await page.textContent('#gv')), v + 1);
+  await page.click('[data-act=save]'); await page.waitForSelector('.scen'); await page.waitForTimeout(1800); await synced();
+  const saved = () => [...fake.T.user_settings.values()].find(r => r.id === 'goals')?.value || {};
+  assert.equal(Object.values(saved())[0].value, v + 1, 'Ziel liegt auf dem Server');
+  await page.reload(); await page.waitForSelector('.scen');
+  await go('#/analyse'); await page.waitForSelector('.goal-row svg'); await page.click('.goal-row');
+  await page.click('[data-act=menu]'); await page.click('.sheet [data-act=rm]'); await page.waitForTimeout(1800); await synced(); assert.deepEqual(saved(), {});
+});
+
 await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline', 2, async ({ page, fake, ctx, go, synced }) => {
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
   await go('#/uebungen'); assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('assets/library')).length), 0, 'Bibliothek lädt nicht beim Start');
@@ -242,7 +257,7 @@ await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async
 await scenario('Keine Ansicht läuft bei 380 px seitlich über, beide Themen', 2, async ({ page, go }) => {
   for (const theme of ['dark', 'light']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    for (const h of ['heute', 'plan', `plan/${uuid(100)}`, 'generator?min=45', 'uebungen', `uebungen/${uuid(1)}`, 'uebungen/neu', 'einstellungen', 'analyse', 'plan/vorlagen', 'programm/ganz3', 'programm/grundlagen', 'analyse/fortschritt', 'analyse/muskeln', 'analyse/verlauf', `analyse/uebung/${uuid(1)}`, `training/${uuid(200)}`]) {
+    for (const h of ['heute', 'plan', `plan/${uuid(100)}`, 'generator?min=45', 'uebungen', `uebungen/${uuid(1)}`, 'uebungen/neu', 'einstellungen', 'analyse', 'plan/vorlagen', 'programm/ganz3', 'programm/grundlagen', 'ziel/neu', 'analyse/fortschritt', 'analyse/muskeln', 'analyse/verlauf', `analyse/uebung/${uuid(1)}`, `training/${uuid(200)}`]) {
       await go(`#/${h}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${h} (${theme})`);
       assert.ok((await page.locator('#app').innerText()).length > 20, `${h} ist leer`);

@@ -1,7 +1,7 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '7a20ee2e0b';
+const VERSION = '8d251be3a7';
 const LIBRARY = '7105ca7e40';
 const FILES = [
   "assets/fonts/inter.woff2",
@@ -31,6 +31,7 @@ const FILES = [
   "src/engine/catalog.js",
   "src/engine/duration.js",
   "src/engine/explain.js",
+  "src/engine/forecast.js",
   "src/engine/history.js",
   "src/engine/params.js",
   "src/engine/planner.js",
@@ -45,6 +46,7 @@ const FILES = [
   "src/ui/common.js",
   "src/ui/dom.js",
   "src/ui/figure.js",
+  "src/ui/goals.js",
   "src/ui/library.js",
   "src/ui/musclemap.js",
   "src/ui/planview.js",
@@ -56,7 +58,8 @@ const FILES = [
   "src/ui/views/programm.js",
   "src/ui/views/protokoll.js",
   "src/ui/views/training.js",
-  "src/ui/views/uebungen.js"
+  "src/ui/views/uebungen.js",
+  "src/ui/views/ziel.js"
 ];
 /* manifest:end */
 const CACHE = `fbl-${VERSION}`;

@@ -1,7 +1,7 @@
 // Abgeschlossenes Training ansehen, korrigieren, wiederholen.
 import { html, render, on, icon, confirmSheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
-import { uid } from '../../core/workout.js';
+import { uid, weekSince } from '../../core/workout.js';
 import { startWorkout, active } from '../active.js';
 import { workouts, setsOf } from '../../core/coach.js';
 import { go, dateLong, setText, thumb, valueSheet, pickExercises, autoTitle } from '../common.js';
@@ -51,6 +51,9 @@ const H = {
     const w = get();
     if (!(await confirmSheet({ title: 'Training löschen?', text: `${w.sets.length} Sätze vom ${dateLong(w.date)} werden auf allen Geräten gelöscht.`, confirm: 'Training löschen', danger: true }))) return;
     off?.(); off = null;
+    // Die A/B-Woche zählt Trainings: Ein älteres zu löschen darf die laufende Woche nicht verschieben
+    const cyc = store.setting('week_cycle', {}), begun = weekSince(store.get('training_log'), cyc), every = cyc.every || 6;
+    if (w.log && begun && w.log.date < begun) store.saveSetting('week_cycle', { ...cyc, shift: ((cyc.shift || 0) + 1) % (2 * every) });
     await store.removeMany('set_log', w.sets.map(s => s.id)); if (w.log) await store.remove('training_log', w.log.id);
     go('analyse/verlauf'); toast('Training gelöscht');
   },

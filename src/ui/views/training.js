@@ -31,14 +31,20 @@ function hint(it) {
   const same = t === 'time' ? open.every(s => s.secs === r.seconds) : open.every(s => (s.weight || null) === (r.weight || null) && s.reps === r.reps);
   if (same) return '';
   const what = t === 'time' ? `${r.seconds} s` : r.weight ? `${fmt(r.weight, 2)} kg × ${r.reps}` : `${r.reps} Wdh.`;
-  return html`<div class="hint"><div class="line"><span>Vorschlag <b>${what}</b></span><button class="why-btn" data-act="why" aria-expanded="${!!it.why}">Warum?</button><button data-act="useRec">Übernehmen</button></div>${it.why ? html`<p>${r.reason}</p>` : ''}</div>`;
+  return html`<div class="hint"><div class="line"><span>Vorschlag <b class="ahead">${what}</b></span><button class="why-btn" data-act="why" aria-expanded="${!!it.why}">Warum?</button><button data-act="useRec">Übernehmen</button></div>${it.why ? html`<p>${r.reason}</p>` : ''}</div>`;
+}
+/** Offener Satz, dessen Werte noch genau dem Vorschlag entsprechen. */
+function fromApp(it, s) {
+  const r = !s.done && s.type === 'work' && rec(it);
+  if (!r || r.action === 'start') return false;
+  return ex(it).m.tracking === 'time' ? !!r.seconds && s.secs === r.seconds : !!r.reps && s.reps === r.reps && (s.weight || null) === (r.weight || null);
 }
 function row(it, s, i, cur) {
   const t = ex(it).m.tracking;
   const n = s.type === 'warmup' ? 'W' : s.type === 'drop' ? 'D' : it.sets.slice(0, i + 1).filter(x => x.type !== 'warmup').length;
   const rir = s.done && s.rir != null ? `RIR ${s.rir === 4 ? '4+' : s.rir}` : '';
   const info = s.done && s.pr ? `Bestwert${rir && `, ${rir}`}` : rir || (s.prev ? setText(s.prev, t) : '');
-  return html`<div class="set ${s.done ? 'done' : ''} ${cur ? 'cur' : ''} ${s.id === just ? 'just' : ''}" data-set="${s.id}">
+  return html`<div class="set ${s.done ? 'done' : ''} ${cur ? 'cur' : ''} ${s.id === just ? 'just' : ''} ${fromApp(it, s) ? 'calc' : ''}" data-set="${s.id}">
     <button class="set-n" data-act="setMenu" aria-label="Satz ${n}, Optionen">${n}</button><span class="set-prev ${s.done && s.pr ? 'pr' : ''}">${info}</span>
     ${t === 'time' ? html`<button class="set-v wide" data-act="edit" aria-label="Zeit ändern">${s.secs ?? '–'} s</button>`
       : html`<button class="set-v" data-act="edit" aria-label="Gewicht ändern">${s.weight ? fmt(s.weight, 2) : '–'}</button><button class="set-v" data-act="edit" aria-label="Wiederholungen ändern">${s.reps ?? '–'}</button>`}
@@ -65,7 +71,7 @@ function dock(d, lastDone) {
   const secs = tr === 'time' ? s.secs : d.mode === 'vol' && !n.warm ? d.work || store.params().modes.vol.work : null;
   const reps = stepper('reps', s.reps ?? '–', e.m.unilateral ? 'je Seite' : 'Wdh.', 'Wiederholungen');
   return html`${timer}${rir}<div data-key="${n.it.key}" data-set="${s.id}"><p class="dock-t"><b>${e.name}</b><span>${s.type === 'warmup' ? 'Aufwärmen' : s.type === 'drop' ? 'Drop-Satz' : 'Satz'} ${same.indexOf(s) + 1} von ${same.length}</span></p>
-    <div class="dock-steps">${tr === 'time' ? stepper('secs', s.secs ?? '–', 'Sekunden', 'Zeit') : tr === 'bodyweight' && !s.weight ? reps : html`${stepper('weight', s.weight ? fmt(s.weight, 2) : '–', tr === 'assisted' ? 'kg Hilfe' : /_2x$/.test(n.it.load) ? 'kg/Hantel' : 'kg', 'Gewicht')}${reps}`}</div>
+    <div class="dock-steps ${fromApp(n.it, s) ? 'calc' : ''}">${tr === 'time' ? stepper('secs', s.secs ?? '–', 'Sekunden', 'Zeit') : tr === 'bodyweight' && !s.weight ? reps : html`${stepper('weight', s.weight ? fmt(s.weight, 2) : '–', tr === 'assisted' ? 'kg Hilfe' : /_2x$/.test(n.it.load) ? 'kg/Hantel' : 'kg', 'Gewicht')}${reps}`}</div>
     <div class="dock-go">${secs && t?.phase !== 'work' ? html`<button class="btn big dock-play" data-act="work" data-secs="${secs}" aria-label="${secs} Sekunden starten">${icon('play', 20)}${secs} s</button>` : ''}<button class="btn primary big dock-ok" data-act="done">Satz fertig</button></div></div>`;
 }
 /** Nächster sinnvoller Wert: Gewicht springt zur nächsten vorhandenen Hantel. */
@@ -180,7 +186,7 @@ const H = {
   prev: () => { D().at--; A.active.save(); },
   next: () => {
     const d = D();
-    d.items[d.at].sets.forEach(s => { s.done = true; });
+    d.items[d.at].sets.forEach(s => { s.done = true; s.at = new Date().toISOString(); });
     if (d.at < d.items.length - 1) { d.at++; A.active.save(); } else finish();
   },
   setMenu: el => {

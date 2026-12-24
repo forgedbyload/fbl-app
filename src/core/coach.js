@@ -4,7 +4,7 @@ import { DEFAULT_RACK } from '../config.js';
 import { currentWeek, weekSince } from './workout.js';
 import { localDate, weekdayOf, WEEKDAYS, weekStart, addDays, daysBetween } from '../engine/util.js';
 import { recommend } from '../engine/progression.js';
-import { lastTrained } from '../engine/volume.js';
+import { lastTrained, resumedOn } from '../engine/volume.js';
 import { learnTiming, estimate } from '../engine/duration.js';
 import { generatePlan, alternatives } from '../engine/planner.js';
 import { groupWorkouts } from '../engine/history.js';
@@ -38,11 +38,12 @@ export const sessionMinutes = s => (s.dup_mode === 'flexibility' ? (s.exercise_i
 const setsBy = () => keep('setsBy', [3], () => { const m = new Map(); for (const s of store.get('set_log')) { if (!m.has(s.exercise_id)) m.set(s.exercise_id, []); m.get(s.exercise_id).push(s); } return m; });
 export const setsOf = id => setsBy().get(id) || [];
 const lastDays = () => keep('lastDays', [0, 3, 4], () => lastTrained(store.get('set_log'), store.exMap(), localDate()));
+const resumedDays = () => keep('resumedDays', [0, 3, 4], () => resumedOn(store.get('set_log'), store.exMap(), localDate()));
 export function recommendFor(ex, mode, load = null, excludeWorkout = null) {
   const target = load || ex.m.load;
   const sets = setsOf(ex.id).filter(s => (s.equipment || ex.m.load) === target && (!excludeWorkout || s.workout_id !== excludeWorkout));
   const last = lastDays()[ex.m.primary[0]];
-  return recommend({ ex, sets, mode, params: store.params(), rack: rackFor(target), now: new Date(), muscleGap: last ? daysBetween(last, localDate()) : null });
+  return recommend({ ex, sets, mode, params: store.params(), rack: rackFor(target), now: new Date(), muscleGap: last ? daysBetween(last, localDate()) : null, resumed: resumedDays()[ex.m.primary[0]] || null });
 }
 
 /** Kontext für den Planer; `over` ergänzt minutes, base, mode, dupMode und einmalige Einschränkungen. */
@@ -86,6 +87,8 @@ export function agenda(date = localDate()) {
   const done = workouts().filter(x => x.date >= start && x.date <= date);
   const doneIds = new Set(done.map(x => x.session_id)), open = plan.filter(s => !doneIds.has(s.id));
   const day = s => WEEKDAYS.indexOf(s.weekday);
-  const now = open.filter(s => day(s) === today), from = since(), missed = open.filter(s => day(s) < today && (!from || addDays(start, day(s)) > from)), next = open.filter(s => day(s) > today);
+  // Hat das heutige Training den Wechsel ausgelöst, beginnt die neue Woche erst morgen
+  const flipped = done.some(x => x.date === date) && weekSince(store.get('training_log'), { ...store.setting('week_cycle', {}), since: null }) === date;
+  const now = flipped ? [] : open.filter(s => day(s) === today), from = since(), missed = open.filter(s => day(s) < today && (!from || addDays(start, day(s)) > from)), next = open.filter(s => day(s) > today);
   return { week: w, plan, done, today: now, missed, next, main: now[0] || missed.at(-1) || next[0] || plan[0] || null, days: WEEKDAYS.map((d, i) => ({ day: d, date: addDays(start, i), planned: plan.filter(s => s.weekday === d), done: done.filter(x => x.date === addDays(start, i)) })) };
 }

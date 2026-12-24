@@ -5,7 +5,7 @@
 import { GROUP_KEYS, GROUPS, REGIONS } from './taxonomy.js';
 import { localDate, parseDate, weekStart, weekdayOf, WEEKDAYS, addDays, daysBetween, clamp, groupBy } from './util.js';
 import { mergeParams } from './params.js';
-import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet, lastTrained } from './volume.js';
+import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet, lastTrained, resumedOn } from './volume.js';
 import { estimate, workSeconds } from './duration.js';
 import { recommend } from './progression.js';
 import { explain } from './explain.js';
@@ -96,7 +96,7 @@ function prepare(ctx) {
   });
 
   const setsByEx = groupBy(sets, s => s.exercise_id);
-  const lastDay = lastTrained(sets, exMap, date);
+  const lastDay = lastTrained(sets, exMap, date), resumed = resumedOn(sets, exMap, date);
   const muscleGap = c => { const d = lastDay[c.m.primary[0]]; return d ? daysBetween(d, date) : null; };
   const locked = new Set(settings.locked || []), excluded = new Set(settings.excluded || []), preferred = new Set(settings.preferred || []);
   const equipment = settings.equipment ? new Set(settings.equipment) : null;
@@ -154,7 +154,7 @@ function prepare(ctx) {
   for (const c of cands) c.unit = workSeconds(c, c.ex, params) * Math.min(1, ctx.timing?.perSet?.get(c.id) ?? ctx.timing?.factor ?? 1);
   return {
     ctx, params, P, W, M, dupMode, date, week, wi, base, baseItems, baseIds, exMap, planned, upcoming, missed, done, ready, chance, prob, perWeek, prio, target, have, before,
-    cum, maxSteps, setsByEx, muscleGap, cands, byId: new Map(cands.map(c => [c.id, c])), locked, sec: params.volume.secondaryCredit, trainedDays, pairs: new Map(),
+    cum, maxSteps, setsByEx, muscleGap, resumed, cands, byId: new Map(cands.map(c => [c.id, c])), locked, sec: params.volume.secondaryCredit, trainedDays, pairs: new Map(),
   };
 }
 
@@ -459,7 +459,7 @@ export function generatePlan(ctx) {
   const total = value(S, items);
   const out = result.a.map((it, i) => {
     const c = it.c;
-    const rec = recommend({ ex: c.ex, sets: S.setsByEx.get(c.id) || [], mode: c.recMode, params, rack: ctx.settings?.rack, now: ctx.now, muscleGap: S.muscleGap(c) });
+    const rec = recommend({ ex: c.ex, sets: S.setsByEx.get(c.id) || [], mode: c.recMode, params, rack: ctx.settings?.rack, now: ctx.now, muscleGap: S.muscleGap(c), resumed: S.resumed[c.m.primary[0]] || null });
     return {
       exercise_id: c.id, sets: it.sets, superset_group: it.superset_group, reps: c.reps, rir: S.M.rir, rest: c.rest, ...(c.work ? { work: c.work } : {}),
       weight: rec.weight, repsTarget: rec.reps, recommendation: rec, seconds: result.perItem[i].seconds,
