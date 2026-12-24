@@ -5,31 +5,56 @@ import { startWorkout } from '../active.js';
 import { uid, normalizeGroups } from '../../core/workout.js';
 import { sessionMinutes, week, workouts } from '../../core/coach.js';
 import { MODES, DAYS, WEEKDAYS, modeTag, go, plural, thumb, pickExercises, autoTitle, weekdayShort, clock, showMedia } from '../common.js';
-import { plannedVolume, volumeStatus } from '../../engine/volume.js';
+import { plannedVolume } from '../../engine/volume.js';
 import { GROUPS } from '../../engine/taxonomy.js';
-import { fmt, localDate, weekdayOf } from '../../engine/util.js';
+import { PROGRAMS, suggestProgram } from '../../engine/programs.js';
+import { localDate, weekdayOf } from '../../engine/util.js';
+import { check, hasHabit, usual, weekGrid } from '../planview.js';
+import { filled } from './programm.js';
 
 let root, off, tab = null, edit = null;
 const items = s => (s.exercise_ids || []).map(c => (typeof c === 'string' ? { exercise_id: c, sets: 3 } : { ...c, sets: c.sets || 3 }));
 const save = s => store.put('sessions', s);
 
-const row = (s, day = '', now = false) => html`<a class="plan-row ${now ? 'now' : ''}" href="#/plan/${s.id}"><span class="d">${day}</span><span><span class="t">${(s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '')}</span><br><span class="s">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}</span></span><span class="s">${sessionMinutes(s)} Min.</span></a>`;
+const short = s => (s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '');
+const row = (s, day = '', now = false) => html`<a class="plan-row ${now ? 'now' : ''}" href="#/plan/${s.id}"><span class="d">${day}</span><span><span class="t">${short(s)}</span><br><span class="s">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}</span></span><span class="s">${sessionMinutes(s)} Min.</span></a>`;
+
+const head = () => html`<header class="top"><h1>Plan</h1><button class="icon-btn" data-act="new" aria-label="Neue Session">${icon('plus')}</button></header>
+    <div class="seg" role="tablist">${[['A', 'Woche A'], ['B', 'Woche B'], ['TEMPLATE', 'Vorlagen'], ['ARCHIVE', 'Archiv']].map(([k, l]) => html`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${String(k === tab)}">${l}</button>`)}</div>`;
+
+/** Hauptmuskeln einer Session, meistbelastete zuerst. */
+function focus(s) {
+  const v = plannedVolume({ sessions: [s], exMap: store.exMap(), params: store.params() });
+  return Object.keys(GROUPS).filter(g => v[g].direct > 0).sort((a, b) => v[b].total - v[a].total).slice(0, 4).map(g => GROUPS[g]).join(', ');
+}
+/** Programme nach Trainingstagen geordnet, darunter selbst gespeicherte Vorlagen. */
+function templates(own) {
+  const best = hasHabit() ? suggestProgram(usual()) : 'ganz3';
+  render(root, html`${head()}
+    <section class="block"><h2>Programme</h2><p class="note">Vollständige Wochenpläne, geordnet nach Trainingstagen und gefüllt mit deinen Übungen. Beim Öffnen siehst du Aufbau, Begründung und welche Muskeln sie abdecken.</p>
+      <div class="list" style="margin-top:8px">${PROGRAMS.map(p => { const f = filled(p).weeks.A, c = check(f), min = f.map(sessionMinutes), a = Math.min(...min), b = Math.max(...min), on = new Set(p.plan.map(d => d.weekday)); return html`<a class="item prog" href="#/programm/${p.id}"><span class="grow"><span class="t">${p.name}</span>${p.id === best ? html`<span class="s fit">${hasHabit() ? 'Passt zu deiner bisherigen Häufigkeit' : 'Guter Anfang'}</span>` : ''}
+        <span class="s">${a === b ? a : `${a} bis ${b}`} Minuten${c ? `, ${c.reached} von ${c.keys.length} Wochenzielen` : ''}</span></span><span class="dots" role="img" aria-label="${p.plan.map(d => DAYS[d.weekday]).join(', ')}">${WEEKDAYS.map(d => html`<i class="${on.has(d) ? 'on' : ''}"></i>`)}</span></a>`; })}</div></section>
+    <section class="block"><h2>Eigene Vorlagen</h2>${own.length ? html`<div class="list">${own.map(s => html`<a class="item" href="#/plan/${s.id}"><span class="grow"><span class="t">${short(s)}</span><span class="s" style="display:block">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}, rund ${sessionMinutes(s)} Min.</span><span class="s" style="display:block">${focus(s)}</span></span></a>`)}</div>` : html`<p class="note">Noch keine. Du kannst jedes Training beim Beenden, im Zeitplaner oder aus einem Programm als Vorlage speichern.</p>`}</section>
+    <a class="btn" style="width:100%;margin-top:24px" href="#/programm/grundlagen">Was einen guten Plan ausmacht</a>`);
+}
 
 function list() {
   tab ??= week();
   const all = store.get('sessions'), ws = all.filter(s => s.week === tab), cw = week();
-  const other = tab === 'TEMPLATE' || tab === 'ARCHIVE';
-  render(root, html`<header class="top"><h1>Plan</h1><button class="icon-btn" data-act="new" aria-label="Neue Session">${icon('plus')}</button></header>
-    <div class="seg" role="tablist">${[['A', 'Woche A'], ['B', 'Woche B'], ['TEMPLATE', 'Vorlagen'], ['ARCHIVE', 'Archiv']].map(([k, l]) => html`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${String(k === tab)}">${l}</button>`)}</div>
+  if (tab === 'TEMPLATE') { templates(ws); return; }
+  const other = tab === 'ARCHIVE';
+  render(root, html`${head()}
     ${!other ? html`<div class="row-head" style="margin-top:8px"><p class="note">${cw === tab ? 'Aktuelle Woche' : `Aktuell ist Woche ${cw}`}</p>${cw !== tab ? html`<button class="link small" data-act="makeCurrent">Zu Woche ${tab} wechseln</button>` : ''}</div>
       <div class="list" style="margin-top:8px">${WEEKDAYS.map(d => { const ds = ws.filter(s => s.weekday === d), now = cw === tab && d === weekdayOf(localDate()); return ds.length ? ds.map((s, i) => row(s, i ? '' : weekdayShort(d), now)) : html`<button class="plan-row free ${now ? 'now' : ''}" data-act="new" data-day="${d}" aria-label="Session am ${DAYS[d]} hinzufügen"><span class="d">${weekdayShort(d)}</span><span>Frei</span>${icon('plus', 18)}</button>`; })}</div>
       ${ws.length ? volume(ws) : ''}`
-    : ws.length ? html`<div class="list" style="margin-top:16px">${ws.map(s => row(s))}</div>` : html`<p class="empty">${tab === 'TEMPLATE' ? html`<strong>Noch keine Vorlagen</strong>Speichere ein Training beim Beenden oder im Zeitplaner als Vorlage.` : html`<strong>Das Archiv ist leer</strong>Entfernte Sessions landen hier und lassen sich wiederherstellen.`}</p>`}`);
+    : ws.length ? html`<div class="list" style="margin-top:16px">${ws.map(s => row(s))}</div>` : html`<p class="empty"><strong>Das Archiv ist leer</strong>Entfernte Sessions landen hier und lassen sich wiederherstellen.</p>`}`);
 }
 function volume(ws) {
-  const p = store.params(), v = plannedVolume({ sessions: ws, exMap: store.exMap(), params: p });
-  const txt = { none: 'fehlt', under: 'unter Ziel', ok: 'im Ziel', over: 'über Ziel' };
-  return html`<section class="block"><h2>Geplante Sätze pro Muskel</h2><div class="list">${Object.keys(GROUPS).filter(g => (p.priorities[g] ?? 1) > 0).map(g => { const st = volumeStatus(v[g].total, p.targets[g]); return html`<div class="item slim"><span class="grow">${GROUPS[g]}</span><span class="tnum">${fmt(v[g].total)}</span><span class="muted small" style="width:130px;text-align:right">${st === 'ok' ? '' : `${txt[st]}, `}${p.targets[g].join('–')}</span></div>`; })}</div></section>`;
+  const c = check(ws);
+  if (!c) return '';
+  const open = c.rules.filter(r => !r.ok).length;
+  return html`<section class="block"><h2>Welcher Muskel wann drankommt</h2>${weekGrid(c)}<p class="note">Sätze pro Tag, Nebenmuskeln zählen halb. Rechts die Summe und dein unteres Wochenziel.</p>
+    <a class="btn" style="width:100%;margin-top:16px" href="#/programm/grundlagen">So funktioniert dein Plan</a><p class="note" style="margin-top:8px">${open ? `${4 - open} von 4 Grundregeln sind erfüllt.` : 'Alle vier Grundregeln sind erfüllt.'}</p></section>`;
 }
 
 function detail(id) {
@@ -55,6 +80,7 @@ function detail(id) {
 }
 
 let curId = null;
+const DAY_NAMES = new Set(PROGRAMS.flatMap(x => x.plan.map(d => d.name)));
 const change = fn => {
   const s = edit || { ...store.byId('sessions', curId) };
   s.exercise_ids = items(s); fn(s, s.exercise_ids); normalizeGroups(s.exercise_ids);
@@ -73,7 +99,7 @@ const H = {
   cancel: () => { const isNew = !store.byId('sessions', curId); edit = null; if (isNew) go('plan'); else detail(curId); },
   save: async () => {
     const s = edit; if (!s.exercise_ids.length) { toast('Bitte zuerst eine Übung hinzufügen'); return; }
-    s.title = autoTitle(s.dup_mode, s.exercise_ids.map(c => c.exercise_id)); edit = null;
+    s.title = DAY_NAMES.has(short(s)) ? `${MODES[s.dup_mode]}, ${short(s)}` : autoTitle(s.dup_mode, s.exercise_ids.map(c => c.exercise_id)); edit = null;
     await save(s); toast('Session gespeichert'); detail(s.id);
   },
   day: el => change(s => { s.weekday = el.dataset.k; }),
@@ -111,6 +137,8 @@ const H = {
 };
 export default {
   mount(el, [id]) {
+    const t = { a: 'A', b: 'B', vorlagen: 'TEMPLATE', archiv: 'ARCHIVE' }[id];
+    if (t) { tab = t; id = null; }
     root = el; curId = id || null;
     if (edit && edit.id !== id) edit = null;
     const draw = () => (curId ? detail(curId) : list());

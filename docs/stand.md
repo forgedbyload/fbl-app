@@ -1,6 +1,6 @@
 # Stand
 
-24.12.2026, Branch `overhaul`. Nichts davon ist veröffentlicht, die produktive Datenbank läuft unverändert auf Schema 001.
+24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft unverändert auf Schema 001. Überblick, Grundlagen und Programme liegen auf dem Branch `overhaul` und sind noch nicht veröffentlicht.
 
 ## Prüfstand
 «Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
@@ -17,10 +17,12 @@
 | Trennung der Vorschau von der echten App | Browser-Test: eigene Datenbank, eigener Cache, keine Verbindung nach aussen |
 | Zurück zur alten App (`tools/rollback-sw.js`) | In Chrome durchgespielt: Caches entfernt, lokale Daten erhalten |
 | Schnellerer Start als die ursprüngliche App | Messung mit echten Daten, siehe unten |
+| Programm in den Plan übernehmen und rückgängig machen | Browser-Test: alter Plan im Archiv, Verlauf unverändert, Rückgängig stellt den Plan wieder her |
 
 ### Umgesetzt, aber noch nicht ausreichend geprüft
 | Funktion | Was fehlt |
 |---|---|
+| Programme | Abdeckung, Erholung und Dauer mit einem echten Backup nachgerechnet. Die Zusammenstellung hat keine Fachperson beurteilt. |
 | Nutzung auf dem Telefon | Bisher nur Chrome auf dem Desktop. Vibration, Ton und Pausenende bei gesperrtem Bildschirm, Installation in Vanadium und Bedienung mit verschwitzten Händen zeigt erst das Gerät. |
 | Abgleich mit der echten Datenbank | Schreibend nur gegen eine Attrappe getestet |
 | Trainingsvorschläge | Verhalten in 15 mehrwöchigen Szenarien geprüft. Ob sie sich im Training gut anfühlen, zeigt erst die Nutzung. |
@@ -67,14 +69,14 @@ Chrome auf dem Desktop, 412 × 915, 150 ms Latenz, 1.6 Mbit/s, erfundener Verlau
 | Bibliothek laden, einmal pro Sitzung | – | 129 | 141 |
 | Bibliothek durchsuchen (1054 Einträge) | – | 1 | 1 |
 
-Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der Trainingsstart wird pro Durchgang nur einmal gemessen und lag in drei Durchgängen bei 171, 175 und 273 ms. «Übungen öffnen» und «Analyse öffnen» sind in den Medianen etwas langsamer als in Phase 1. Die Datenmenge pro Start blieb bei 300 kB. Mit 1021 eigenen Übungen startet die App in 648 ms, die Übungsliste öffnet in 407 ms und jede Eingabe in der Suche braucht 189 ms.
+Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der Trainingsstart wird pro Durchgang nur einmal gemessen und lag in drei Durchgängen bei 171, 175 und 273 ms. «Übungen öffnen» und «Analyse öffnen» sind in den Medianen etwas langsamer als in Phase 1. Die Datenmenge pro Start blieb bei 300 kB. Nach dem Einbau von Überblick und Programmen wurde auf einem ausgelasteten Rechner abwechselnd mit der veröffentlichten Fassung gemessen: Alle Werte lagen in derselben Streuung, die Tabelle stammt aus der ruhigen Messung davor. Mit 1021 eigenen Übungen startet die App in 648 ms, die Übungsliste öffnet in 407 ms und jede Eingabe in der Suche braucht 189 ms.
 
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 16 Abläufe in Chrome gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 17 Abläufe in Chrome gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 173 Tests, 16 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 24.12.2026: 180 Tests, 17 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 ## Unabhängige Prüfung
 Am 24.12.2026 hat ein separater Prüfer die App ohne Kenntnis der Umsetzung untersucht. Er fand zwei schwere und acht mittlere Fehler sowie kleinere Mängel, die alle Tests übersehen hatten. Die zehn schweren und mittleren sind behoben:

@@ -2,6 +2,9 @@
 
 Trainings-App für den Eigengebrauch auf Android (GrapheneOS, Vanadium). Sie soll beim Training weniger Aufmerksamkeit kosten als ein Notizbuch und bei der Planung die Arbeit abnehmen. Eine spätere Veröffentlichung bleibt möglich, bestimmt aber heute keine Entscheide.
 
+## Analyse, Plan und Programme
+Der Einstieg in die Analyse ist der Überblick mit Trainingskalender, Wochensäulen, Kraftkurven, Muskeln über acht Wochen und Balance. Der Plan zeigt je Muskel und Wochentag die Sätze und prüft vier Grundregeln, die Seite «So funktioniert dein Plan» erklärt sie. Unter «Vorlagen» stehen sechs Programme nach Trainingstagen geordnet, darunter eigene Vorlagen. Ein Programm ersetzt den Plan nur nach Bestätigung, die bisherigen Sessions kommen ins Archiv.
+
 ## Grundsätze
 1. Das Training geht vor: Satz erfassen, Gewicht und Wiederholungen ändern und Pause steuern gelingen mit dem Daumen, ohne Tastatur und ohne Internet.
 2. Verlauf und Übungsidentitäten gehen nie verloren. Trainierte Übungen und Sessions werden archiviert statt gelöscht.

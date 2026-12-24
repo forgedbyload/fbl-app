@@ -6,7 +6,9 @@ import { uid } from '../../core/workout.js';
 import { generate, substitutes, agenda, equipment, learn, sessionMinutes } from '../../core/coach.js';
 import { MODES, DAYS, modeTag, go, plural, thumb, showMedia, pickExercises, autoTitle, clock } from '../common.js';
 import { GROUPS, NEEDS, NEEDS_MORE } from '../../engine/taxonomy.js';
-import { fmt } from '../../engine/util.js';
+import { addDays, fmt, localDate, weekStart } from '../../engine/util.js';
+import { plannedVolume, weeklyVolume } from '../../engine/volume.js';
+import { goalBars } from '../planview.js';
 
 let root, st, plan;
 
@@ -17,6 +19,14 @@ function compute() {
     minutes: st.min, base, mode: base ? 'adapt' : 'generate', dupMode: st.mode || base?.dup_mode || null,
     settings: { equipment: st.equipment, excluded: [...store.setting('excluded', []), ...st.excluded], locked: [...st.locked], priorities: { ...p.priorities, ...st.prio } },
   });
+}
+
+/** Stand der laufenden Woche und Beitrag des Vorschlags, nur für beteiligte Muskeln. */
+function effect() {
+  const params = store.params(), exMap = store.exMap(), from = weekStart(localDate());
+  const done = weeklyVolume({ sets: store.get('set_log'), exMap, from, to: addDays(from, 6), params });
+  const add = plannedVolume({ sessions: [{ dup_mode: plan.dupMode, week: 'A', weekday: 'mo', exercise_ids: plan.items }], exMap, params });
+  return Object.keys(GROUPS).filter(g => add[g].total > 0).map(g => ({ label: GROUPS[g], before: done[g].total, add: add[g].total, target: params.targets[g] })).sort((a, b) => b.add - a.add);
 }
 
 function draw() {
@@ -35,7 +45,8 @@ function draw() {
         <div class="gen-main">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b><p class="small">${it.reps ? `${it.sets} × ${it.reps[0]}–${it.reps[1]}` : plural(it.sets, 'Satz', 'Sätze')}${it.weight ? `, ${fmt(it.weight, 2)} kg` : ''}</p></div>
         <div class="gen-act"><button class="icon-btn" data-act="lock" aria-pressed="${String(st.locked.has(it.exercise_id))}" aria-label="${e.name} fest einplanen">${icon('lock', 20)}</button><button class="icon-btn" data-act="swap" aria-label="${e.name} ersetzen oder weglassen">${icon('swap', 20)}</button></div></div><p class="note">${it.reasons[0]?.text || ''}</p></div>`; })}</div>
       <button class="link small" data-act="addLocked">Bestimmte Übung einplanen</button></section>
-      ${plan.summary.length ? html`<section class="block"><details><summary>Warum dieses Training</summary><ul class="why">${plan.summary.map(s => html`<li>${s.text}</li>`)}</ul></details></section>` : ''}
+      <section class="block"><div class="row-head"><h2>Warum dieses Training</h2><a class="link small" href="#/programm/grundlagen">Grundlagen</a></div>${plan.summary.length ? html`<ul class="why">${plan.summary.map(s => html`<li>${s.text}</li>`)}</ul>` : ''}
+        <h3 class="h2" style="margin-top:8px">Deine Sätze diese Woche</h3>${goalBars(effect())}</section>
       ${plan.removed.length || plan.redistribute.length ? html`<section class="block">${plan.removed.length ? html`<h2>Was dafür entfällt</h2><ul class="why" style="margin-bottom:16px">${plan.removed.map(r => html`<li>${r.text}</li>`)}</ul>` : ''}
         ${plan.redistribute.length ? html`<h3 class="h2">Vorschlag für den Rest der Woche</h3>${plan.redistribute.map((r, i) => html`<div class="item"><span class="grow small">${r.text}</span>${r.session_id ? html`<button class="btn slim" data-act="redist" data-i="${i}" ${st.applied.has(r.group + r.session_id) ? html`disabled` : ''}>${st.applied.has(r.group + r.session_id) ? 'Übernommen' : 'In Plan übernehmen'}</button>` : ''}</div>`)}` : ''}</section>` : ''}
       <div class="sticky-foot"><button class="btn" data-act="store">Speichern</button><button class="btn primary" data-act="start">Training starten</button></div>`

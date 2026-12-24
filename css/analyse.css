@@ -90,3 +90,34 @@
 /* ── Verlauf ── */
 .day { width: 40px; flex: none; display: grid; justify-items: center; }
 .day .num { font-size: 22px; }
+
+/* ── Felder nach Stärke: Kalender, Muskeln × Wochen, Wochenplan ── */
+.hc { border-radius: 4px; font-style: normal; } .hc.l0 { background: color-mix(in srgb, var(--text) 7%, var(--bg)); } .hc.l1 { background: color-mix(in srgb, var(--text) 28%, var(--bg)); } .hc.l2 { background: color-mix(in srgb, var(--text) 46%, var(--bg)); } .hc.l3 { background: color-mix(in srgb, var(--text) 70%, var(--bg)); } .hc.l4 { background: var(--text); }
+.cal { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 6px; font-size: 12px; color: var(--muted); }
+.cal-m { grid-column: 2; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; height: 16px; } .cal-m span { white-space: nowrap; }
+.cal-d { display: grid; grid-template-rows: repeat(7, 1fr); } .cal-d span { grid-row: span 2; line-height: 1.4; } .cal-d span:last-child { grid-row: 7; }
+.cal-g { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; } .cal-g > * { aspect-ratio: 1; min-width: 0; padding: 0; }
+.cal-g [aria-pressed='true'] { outline: 2px solid var(--text); outline-offset: 2px; } .cal-info { margin-top: var(--s2); }
+.heat { display: grid; } .heat-r { display: grid; grid-template-columns: 124px repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: center; min-height: 30px; text-align: left; width: 100%; padding: 0; font-size: 14px; } .heat-r .hc { height: 27px; }
+.heat-h { min-height: 20px; font-size: 11.5px; color: var(--muted); } .heat-h span { white-space: nowrap; display: flex; justify-content: flex-end; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); } .tiles .num { display: block; font-size: 34px; } .tiles .num small { font-size: 14px; } .tiles span { display: block; font-size: 13px; line-height: 1.35; }
+.block.first { margin-top: var(--s5); }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); } .card { display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-m); padding: 12px 0 0; color: inherit; text-decoration: none; overflow: hidden; } .card:active { opacity: .6; }
+.card > span:not(.trend) { padding: 0 12px; } .c-n { font-size: 14px; font-weight: 600; line-height: 1.25; min-height: 2.5em; flex: none; margin-bottom: 6px; } .c-v .num { font-size: 26px; } .c-v .num small { font-size: 13px; } .c-s { font-size: 12.5px; line-height: 1.4; color: var(--muted); } .c-s.up { color: var(--text); font-weight: 600; } .card > .c-s:last-child { padding-bottom: 12px; }
+.trend { position: relative; display: block; margin-top: auto; } .trend svg { display: block; width: 100%; height: 100%; } .trend i { position: absolute; right: 8%; width: 7px; height: 7px; margin: -3.5px -3.5px 0 0; border-radius: 50%; background: var(--text); }
+.trend .area, .chart .area { fill: color-mix(in srgb, var(--text) 10%, transparent); } .trend .line { fill: none; stroke: var(--text); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.bal { display: grid; gap: var(--s4); font-size: 15px; } .bal-t { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 6px; } .bal-t span { height: 12px; background: color-mix(in srgb, var(--text) 7%, var(--bg)); border-radius: 4px; overflow: hidden; display: flex; } .bal-t span:first-child { justify-content: flex-end; } .bal-t i { background: var(--text); } .bal-t span:last-child i { background: var(--faint); } .bal + .note { margin-top: var(--s3); }
+
+/* ── Plan erklären ── */
+.v-plan, .v-programm, .v-generator { --band: color-mix(in srgb, var(--text) 17%, var(--bg)); }
+.lead { font-size: 18px; line-height: 1.4; letter-spacing: -.01em; }
+.wg { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; } .wg th, .wg td { padding: 1.5px; font-weight: 400; text-align: center; } .wg thead th { font-size: 12px; color: var(--muted); padding-bottom: 4px; } .wg thead td { width: 28%; } .wg thead th:last-child { width: 17%; text-align: right; }
+.wg tbody th { text-align: left; font-size: 13.5px; line-height: 1.15; padding-left: 0; } .wg .hc { display: grid; place-items: center; height: 28px; font-size: 11.5px; font-weight: 600; } .wg .l2, .wg .l3, .wg .l4 { color: var(--bg); } [data-theme='light'] .wg .l2 { color: var(--text); }
+.wg-t { text-align: right !important; font-size: 13.5px; color: var(--muted); white-space: nowrap; } .wg-t.ok { color: var(--text); font-weight: 600 !important; } .wg-t small { font-size: 11.5px; font-weight: 400; color: var(--muted); } .wg + .note { margin-top: var(--s2); }
+.rules { display: grid; } .rule { padding: 14px 0; border-bottom: 1px solid var(--border); display: grid; gap: 4px; font-size: 15px; } .rule:last-child { border: 0; } .rule b { font-weight: 600; font-size: 16px; } .rule-m { font-size: 14px; font-weight: 600; flex: none; } .rule-m.ok { font-weight: 400; color: var(--muted); }
+.modes { width: 100%; margin-top: var(--s3); border-collapse: collapse; font-size: 15px; } .modes th, .modes td { text-align: right; padding: 10px 0; font-weight: 400; } .modes tbody tr { border-top: 1px solid var(--border); } .modes tbody th { text-align: left; font-weight: 500; } .modes thead th { font-size: 13px; color: var(--muted); }
+.stairs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; margin: var(--s4) 0 var(--s2); text-align: center; font-size: 13px; color: var(--muted); } .stairs b { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; } .stairs i { display: block; border-radius: 4px 4px 0 0; background: var(--faint); } .stairs i.more { background: var(--text); }
+.prog .t { white-space: normal; } .prog .s { display: block; } .prog .fit { color: var(--text); font-weight: 600; } .dots { display: flex; gap: 4px; flex: none; } .dots i { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 14%, var(--bg)); } .dots .on { background: var(--text); }
+.item.in-ss { box-shadow: -10px 0 var(--bg), -12px 0 var(--faint); }
+.v-generator .ranges .range { height: auto; }
+@media (max-width: 359px) { .heat-r { grid-template-columns: 108px repeat(var(--n), minmax(0, 1fr)); font-size: 13px; } .wg tbody th { font-size: 12.5px; } .tiles .num { font-size: 28px; } }

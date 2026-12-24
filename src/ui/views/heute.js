@@ -35,7 +35,7 @@ function weekBlock(a) {
 }
 function pinBlock() {
   const pins = store.setting('pins', []).map(id => store.exMap().get(id)).filter(Boolean);
-  if (!pins.length) return html`<section class="block"><h2>Angeheftete Übungen</h2><p class="note">Hefte Übungen an, um ihren Fortschritt hier zu sehen.</p><a class="link" href="#/analyse">Übungen auswählen</a></section>`;
+  if (!pins.length) return html`<section class="block"><h2>Angeheftete Übungen</h2><p class="note">Hefte Übungen an, um ihren Fortschritt hier zu sehen.</p><a class="link" href="#/analyse/fortschritt">Übungen auswählen</a></section>`;
   return html`<section class="block"><h2>Angeheftete Übungen</h2><div class="list">${pins.map(ex => {
     const r = analyzeExercise({ ex, sets: setsOf(ex.id), params: store.params(), now: localDate(), periodDays: 180 });
     const pts = r.series?.points || r.points || [], last = pts.at(-1);
@@ -66,7 +66,7 @@ export default {
       free: () => startWorkout({ items: [], mode: 'hyper', title: 'Freies Training', source: 'free' }),
       templates: () => {
         const all = store.get('sessions'), group = (t, l) => (l.length ? html`<h3 class="h2" style="margin-top:16px">${t}</h3><div class="list">${l.map(s => html`<button class="item" data-act="go" data-id="${s.id}"><span class="grow"><span class="t">${s.title || 'Ohne Titel'}</span><span class="s" style="display:block">rund ${sessionMinutes(s)} Min.</span></span>${modeTag(s.dup_mode)}</button>`)}</div>` : '');
-        const s = sheet({ title: 'Training wählen', content: html`${group('Vorlagen', all.filter(x => x.week === 'TEMPLATE'))}${group('Woche A', all.filter(x => x.week === 'A'))}${group('Woche B', all.filter(x => x.week === 'B'))}${group('Archiv', all.filter(x => x.week === 'ARCHIVE'))}`, handlers: { go: b => { s.close(); startWorkout({ session: store.byId('sessions', b.dataset.id) }); } } });
+        const s = sheet({ title: 'Training wählen', content: html`<button class="item" data-act="programs"><span class="grow"><span class="t">Programme ansehen</span><span class="s" style="display:block">Fertige Wochenpläne mit deinen Übungen</span></span></button>${group('Eigene Vorlagen', all.filter(x => x.week === 'TEMPLATE'))}${group('Woche A', all.filter(x => x.week === 'A'))}${group('Woche B', all.filter(x => x.week === 'B'))}${group('Archiv', all.filter(x => x.week === 'ARCHIVE'))}`, handlers: { programs: () => { s.close(); go('plan/vorlagen'); }, go: b => { s.close(); startWorkout({ session: store.byId('sessions', b.dataset.id) }); } } });
       },
     });
     off = [store.on(w => { if (w !== 'status' || !root.contains(document.activeElement)) draw(); }), active.on(w => { if (w === 'end') draw(); })];

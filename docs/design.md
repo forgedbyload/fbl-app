@@ -45,4 +45,4 @@ Keine Versalien, keine Rahmen um Beschriftungen, keine Mittelpunkt-Ketten.
 120 bis 220 ms, `cubic-bezier(.2,.8,.2,1)`, nur Transform und Deckkraft. Eine Eingabe wirkt sofort, die Animation läuft hinterher und blockiert nie. `prefers-reduced-motion` schaltet alles ab. Haptik ist einstellbar: kurz beim Satz-Haken, Muster am Pausenende.
 
 ## Sprache
-Kurz, konkret, Schweizer Rechtschreibung. Ein Erklärtext erscheint nur, wo sonst eine falsche Entscheidung droht. Begründungen stehen auf Nachfrage bereit.
+Kurz, konkret, Schweizer Rechtschreibung. Die Seite «So funktioniert dein Plan» und die Programmdetails dürfen ausführlicher erklären. Sonst gilt: Ein Erklärtext erscheint nur, wo sonst eine falsche Entscheidung droht. Begründungen stehen auf Nachfrage bereit.

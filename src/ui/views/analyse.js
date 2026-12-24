@@ -5,14 +5,14 @@ import { recommendFor, workouts as grouped } from '../../core/coach.js';
 import { analyzeExercise, fmtMetric, METRICS, personalRecords, suggestPins, thin, trackedExercises, workoutHistory } from '../../engine/analytics.js';
 import { GROUPS, GROUP_KEYS, loadFactor } from '../../engine/taxonomy.js';
 import { addDays, daysBetween, fmt, groupBy, localDate, weekdayOf, weekStart } from '../../engine/util.js';
-import { findings, recovery, volumeStatus, weekHistory, weeklyVolume } from '../../engine/volume.js';
-import { columnChart, dateLabel, lineChart, monthLabel, rangeBars, sparkline } from '../charts.js';
+import { findings, isWorkSet, recovery, volumeStatus, weekHistory, weeklyVolume } from '../../engine/volume.js';
+import { areaTrend, balanceBars, calendarHeat, columnChart, dateLabel, lineChart, monthLabel, muscleHeat, ramp, rangeBars } from '../charts.js';
 import { buzz, html, icon, on, render, settled, sheet, toast } from '../dom.js';
-import { muscleMap } from '../musclemap.js';
+import { fillShare, muscleMap } from '../musclemap.js';
 
-const TABS = [['fortschritt', 'Fortschritt'], ['muskeln', 'Muskeln'], ['verlauf', 'Verlauf']];
+const TABS = [['ueberblick', 'Überblick'], ['fortschritt', 'Fortschritt'], ['muskeln', 'Muskeln'], ['verlauf', 'Verlauf']];
 const PERIODS = [[91, '3 M'], [182, '6 M'], [365, '1 J'], [0, 'Alles']];
-const PAGE = 40, OVERVIEW = 91;
+const PAGE = 40, OVERVIEW = 182;
 
 let root, off, cleanup = [], state;
 
@@ -63,7 +63,58 @@ function draw() {
   if (state.exId) return drawExercise();
   if (state.tab === 'muskeln') return drawMuscles();
   if (state.tab === 'verlauf') return drawHistory();
-  return drawProgress();
+  if (state.tab === 'fortschritt') return drawProgress();
+  return drawOverview();
+}
+
+/* ── Überblick ─────────────────────────────────────────── */
+
+const CAL_WEEKS = 18, UPPER = ['chest', 'back', 'front_delts', 'side_delts', 'rear_delts', 'biceps', 'triceps'], LOWER = ['quads', 'hamstrings', 'glutes', 'calves'];
+
+function drawOverview() {
+  const exercises = store.exercises(), exMap = store.exMap(), params = store.params(), today = localDate();
+  const sets = store.get('set_log').filter(s => s.session_date <= today), work = sets.filter(isWorkSet);
+  if (!work.length) {
+    render(root, html`${header('ueberblick')}<div class="empty"><strong>Noch keine Trainingsdaten</strong>Nach dem ersten Training erscheinen hier Kalender, Muskeln und Kraftkurven.</div>`);
+    return;
+  }
+  const perDay = new Map(), monday = weekStart(today), from = addDays(monday, -7 * (CAL_WEEKS - 1));
+  for (const s of work) perDay.set(s.session_date, (perDay.get(s.session_date) || 0) + 1);
+  const weeks = Array.from({ length: 12 }, (_, i) => ({ start: addDays(monday, -7 * (11 - i)), value: 0, days: 0 }));
+  for (const [d, n] of perDay) { const w = weeks[11 - Math.round(daysBetween(weekStart(d), monday) / 7)]; if (w) { w.value += n; w.days++; } }
+  const now = weeks[11], before = k => fmt(weeks.slice(7, 11).reduce((a, w) => a + w[k], 0) / 4, k === 'days' ? 1 : 0);
+  const hist = weekHistory({ sets, exMap, weeks: 8, now: new Date(), params }), v = hist.at(-1).volume;
+  const month = weeklyVolume({ sets, exMap, from: addDays(today, -27), to: today, params }), tot = l => l.reduce((a, g) => a + month[g].total, 0);
+  const shown = GROUP_KEYS.filter(g => (params.priorities[g] ?? 1) > 0), hit = w => shown.filter(g => w[g].total >= params.targets[g][0]).length;
+  const list = (pins().length ? pins().map(id => exMap.get(id)).filter(Boolean) : suggestPins({ exercises, sets })).slice(0, 6);
+  const tile = (n, label, extra, of = '') => html`<div><b class="num">${n}${of ? html`<small>${of}</small>` : ''}</b><span>${label}</span><span class="muted">${extra}</span></div>`;
+  render(root, html`${header('ueberblick')}
+    <section class="block first"><h2>Diese Woche</h2><div class="tiles">${tile(now.days, now.days === 1 ? 'Trainingstag' : 'Trainingstage', `sonst ${before('days')}`)}${tile(now.value, 'Sätze', `sonst ${before('value')}`)}${tile(hit(v), 'Muskeln im Ziel', `letzte Woche ${hit(hist.at(-2).volume)}`, `von ${shown.length}`)}</div></section>
+    <section class="block"><h2>Trainingskalender</h2>${calendarHeat({ days: perDay, from, weeks: CAL_WEEKS, today, selected: state.day })}
+      ${state.day && perDay.has(state.day) ? dayLine(state.day, params, exMap) : ramp('frei', 'viele Sätze')}</section>
+    <section class="block"><h2>Sätze pro Woche</h2><div id="weeks"></div></section>
+    ${list.length ? html`<section class="block"><div class="row-head"><h2>Kraft und Leistung</h2><a class="link small" href="#/analyse/fortschritt">Alle Übungen</a></div>${trendCards(list, groupBy(sets, s => s.exercise_id), params)}</section>` : ''}
+    <section class="block"><div class="row-head"><h2>Muskeln, letzte 8 Wochen</h2><a class="link small" href="#/analyse/muskeln">Körperkarte</a></div>
+      ${muscleHeat({ heads: hist.map((w, i) => (i % 2 ? `${+w.start.slice(8)}.${+w.start.slice(5, 7)}.` : '')), rows: shown.map(g => ({ key: g, label: GROUPS[g], values: hist.map(w => fillShare(w.volume[g].total, params.targets[g])), text: `in ${hist.filter(w => w.volume[g].total >= params.targets[g][0]).length} von 8 Wochen im Ziel` })) })}
+      ${ramp('nichts', 'Ziel erreicht')}</section>
+    <section class="block"><h2>Balance, letzte 4 Wochen</h2>
+      ${balanceBars([{ a: 'Drücken', b: 'Ziehen', left: tot(['chest', 'front_delts']), right: tot(['back', 'rear_delts']) }, { a: 'Oberkörper', b: 'Beine', left: tot(UPPER), right: tot(LOWER) }])}
+      <p class="note">Sätze, Nebenmuskeln anteilig. Drücken umfasst Brust und vordere Schulter, Ziehen Rücken und hintere Schulter.</p></section>`);
+  cleanup.push(columnChart(root.querySelector('#weeks'), { weeks, height: 170, format: fmt, label: 'Sätze pro Woche' }));
+}
+function dayLine(date, params, exMap) {
+  return html`<div class="list cal-info">${grouped().filter(w => w.date === date).map(w => {
+    const n = w.sets.filter(isWorkSet), names = [...new Set(n.map(s => exMap.get(s.exercise_id)?.name).filter(Boolean))], m = n.find(s => s.dup_mode)?.dup_mode;
+    return html`<a class="item" href="#/training/${w.key}"><span class="grow"><span class="t">${dateLabel(date)}${m ? `, ${params.modes[m]?.label || m}` : ''}, ${plural(n.length, 'Satz', 'Sätze')}</span><span class="s">${names.join(', ')}</span></span></a>`;
+  })}</div>`;
+}
+/** Kacheln mit Kurve über sechs Monate. by: Map Übungs-ID → Sätze */
+function trendCards(list, by, params) {
+  return html`<div class="cards">${list.map(ex => {
+    const a = analyzeExercise({ ex, sets: by.get(ex.id) || [], params, periodDays: OVERVIEW }), c = a.latest && a.points.length ? change(a, true) : null;
+    return html`<a class="card" href="#/analyse/uebung/${ex.id}"><span class="c-n">${ex.name}</span>
+      ${a.latest ? html`<span class="c-v">${big(a.metric, a.latest.value)}</span><span class="c-s">${brief(a)}</span><span class="c-s ${a.progress?.verdict === 'up' ? 'up' : ''}">${c || ago(a.latest.date)}</span>${areaTrend(thin(a.points, a.meta.better, 20).map(p => p.value))}` : html`<span class="c-s">Noch keine Sätze</span>`}</a>`;
+  })}</div>`;
 }
 
 /* ── Fortschritt: Übersicht ────────────────────────────── */
@@ -76,12 +127,12 @@ function drawProgress() {
       Sobald du Sätze protokollierst, erscheint hier der Verlauf jeder Übung.</div>`);
     return;
   }
-  const by = new Map(tracked.map(t => [t.ex.id, t])), exMap = store.exMap();
+  const exMap = store.exMap();
   const pinned = pins().map(id => exMap.get(id)).filter(Boolean);
   const suggested = pinned.length ? [] : suggestPins({ exercises, sets });
   render(root, html`${header('fortschritt')}
-    <section class="block"><div class="row-head"><h2>Angeheftet</h2>${pinned.length ? html`<span class="note">3 Monate</span>` : ''}</div>
-      ${pinned.length ? html`<div class="list">${pinned.map(ex => pinRow(ex, by.get(ex.id)?.sets || [], params))}</div>` : html`
+    <section class="block"><div class="row-head"><h2>Angeheftet</h2>${pinned.length ? html`<span class="note">6 Monate</span>` : ''}</div>
+      ${pinned.length ? trendCards(pinned, new Map(tracked.map(t => [t.ex.id, t.sets])), params) : html`
         <p class="note">${suggested.length ? 'Deine häufigsten Übungen zum Anheften:' : 'Hefte unten Übungen an.'}</p>
         ${suggested.length ? html`<div class="chips pin-suggest">${suggested.map(ex => html`<button class="chip" data-act="pin" data-id="${ex.id}">${ex.name}</button>`)}</div>
           <button class="btn" data-act="pinAll" data-ids="${suggested.map(e => e.id).join()}">Alle anheften</button>` : ''}`}
@@ -89,16 +140,6 @@ function drawProgress() {
     <section class="block"><h2>Alle Übungen</h2>
       <input class="input" type="search" placeholder="Suchen" aria-label="Übung suchen" data-input="search" value="${state.q}">
       <div class="list search-list" id="ex-list">${exerciseRows(tracked)}</div></section>`);
-}
-
-function pinRow(ex, sets, params) {
-  const a = analyzeExercise({ ex, sets, params, periodDays: OVERVIEW });
-  if (!a.latest) return html`<a class="pin-row" href="#/analyse/uebung/${ex.id}"><span class="p-n"><span class="t">${ex.name}</span><span class="s">Noch keine Sätze</span></span></a>`;
-  const c = change(a, true), recent = a.points.length > 0;
-  return html`<a class="pin-row" href="#/analyse/uebung/${ex.id}">
-    <span class="p-n"><span class="t">${ex.name}</span><span class="s">${brief(a)}</span></span>
-    ${recent ? sparkline(thin(a.points, a.meta.better, 14).map(p => p.value)) : ''}
-    <span class="p-v">${big(a.metric, a.latest.value)}<span class="s ${a.progress?.verdict === 'up' ? 'up' : ''}">${recent ? c || ago(a.latest.date) : ago(a.latest.date)}</span></span></a>`;
 }
 
 function exerciseRows(tracked) {
@@ -342,6 +383,7 @@ const handlers = {
   load: el => again(() => { state.load = el.dataset.key; state.metric = null; }, `[data-act=load][data-key="${el.dataset.key}"]`),
   more: () => { state.limit += PAGE; draw(); },
   week: el => { state.weeksBack = Math.max(0, state.weeksBack + +el.dataset.step); draw(); },
+  calDay: el => { const y = scrollY, d = el.dataset.date; state.day = state.day === d ? null : d; draw(); scrollTo(0, y); root.querySelector(`[data-date="${d}"]`)?.focus({ preventScroll: true }); },
   rolling: () => { state.rolling = !state.rolling; state.weeksBack = 0; draw(); },
   group: el => openGroup(el.dataset.key),
   targets: () => openTargets(),
@@ -355,8 +397,8 @@ export default {
     root.className = 'analyse';
     el.append(root);
     state = {
-      tab: TABS.some(([k]) => k === params[0]) ? params[0] : 'fortschritt', exId: i >= 0 ? params[i + 1] : null,
-      q: '', period: 182, metric: null, load: null, fade: false, limit: i >= 0 ? 8 : PAGE, weeksBack: 0, rolling: false,
+      tab: TABS.some(([k]) => k === params[0]) ? params[0] : 'ueberblick', exId: i >= 0 ? params[i + 1] : null,
+      q: '', period: 182, metric: null, load: null, fade: false, limit: i >= 0 ? 8 : PAGE, weeksBack: 0, rolling: false, day: null,
     };
     if (state.exId) {
       // Standardzeitraum so wählen, dass etwas zu sehen ist

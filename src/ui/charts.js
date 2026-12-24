@@ -1,6 +1,6 @@
 // Diagramme als SVG ohne Abhängigkeiten. Geometrie und SVG-Aufbau sind rein und testbar;
 // lineChart/columnChart hängen sie an ein Element und kümmern sich um Breite und Berührung.
-import { clamp, daysBetween } from '../engine/util.js';
+import { addDays, clamp, daysBetween } from '../engine/util.js';
 import { html, raw, render } from './dom.js';
 
 const MONTHS = ['Jan.', 'Feb.', 'März', 'April', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
@@ -89,6 +89,7 @@ export function lineSvg(o) {
   return html`<svg class="chart" width="${g.width}" height="${g.height}" viewBox="0 0 ${g.width} ${g.height}" role="img" aria-label="${label}">
     <g class="grid">${g.ticks.map(t => html`<line x1="${g.L}" x2="${g.width - g.R}" y1="${f(g.y(t))}" y2="${f(g.y(t))}"/>`)}</g>
     <g class="ax">${g.ticks.map(t => html`<text x="${g.width}" y="${f(g.y(t) + 4)}" text-anchor="end">${num(t)}</text>`)}${xLabels}</g>
+    ${n > 1 && g.pos[n - 1].x > g.pos[0].x ? html`<path class="area" d="${smoothPath(g.pos)}L${f(g.pos[n - 1].x)} ${g.height - g.B}L${f(g.pos[0].x)} ${g.height - g.B}Z"/>` : ''}
     <path class="line" d="${smoothPath(g.pos)}"/>
     ${points.map((p, i) => (p.isPR && i !== n - 1 ? html`<circle class="pr" cx="${f(g.pos[i].x)}" cy="${f(g.pos[i].y)}" r="3.5"/>` : ''))}
     <circle class="end" cx="${f(g.pos[n - 1].x)}" cy="${f(g.pos[n - 1].y)}" r="4.5"/>
@@ -156,6 +157,42 @@ export function sparkline(values, { width = 72, height = 28 } = {}) {
     <path d="${smoothPath(pos)}"/><circle cx="${f(pos.at(-1).x)}" cy="${f(pos.at(-1).y)}" r="${r}"/></svg>`;
 }
 
+/** Fläche mit Kurve, füllt die Breite des Elternelements. */
+export function areaTrend(values, { height = 56 } = {}) {
+  if (values.length < 2) return html`<span class="trend" style="height:${height}px"></span>`;
+  const lo = Math.min(...values), hi = Math.max(...values), y = v => (hi > lo ? 6 + (1 - (v - lo) / (hi - lo)) * (height - 16) : height / 2);
+  const pos = values.map((v, i) => ({ x: i / (values.length - 1) * 92, y: y(v) })), d = smoothPath(pos);
+  return html`<span class="trend" style="height:${height}px" aria-hidden="true"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none"><path class="area" d="${d}L100 ${f(pos.at(-1).y)}L100 ${height}L0 ${height}Z"/><path class="line" d="${d}"/></svg><i style="top:${f(pos.at(-1).y)}px"></i></span>`;
+}
+
+export const ramp = (from, to) => html`<div class="ramp" aria-hidden="true"><span>${from}</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>${to}</span></div>`;
+
+/** Trainingskalender: Spalten sind Wochen, Zeilen Montag bis Sonntag. days: Map Datum → Sätze. */
+export function calendarHeat({ days, from, weeks, today, selected }) {
+  const level = n => (n <= 8 ? 1 : n <= 14 ? 2 : n <= 20 ? 3 : 4), starts = Array.from({ length: weeks }, (_, i) => addDays(from, i * 7));
+  // Monatsname über der ersten Woche des Monats; am Rand nur, wenn er Platz hat
+  const months = starts.map((s, i) => (i && s.slice(5, 7) === starts[i - 1].slice(5, 7)) || i > weeks - 2 || (!i && starts[1].slice(5, 7) !== s.slice(5, 7)) ? '' : html`<span style="grid-column:${i + 1}">${MONTHS[+s.slice(5, 7) - 1]}</span>`);
+  return html`<div class="cal" style="--n:${weeks}"><div class="cal-m" aria-hidden="true">${months}</div>
+    <div class="cal-d" aria-hidden="true"><span>Mo</span><span>Mi</span><span>Fr</span><span>So</span></div>
+    <div class="cal-g">${starts.map(s => Array.from({ length: 7 }, (_, d) => {
+      const date = addDays(s, d), n = days.get(date) || 0;
+      if (date > today) return html`<i></i>`;
+      return n ? html`<button class="hc l${level(n)}" data-act="calDay" data-date="${date}" aria-pressed="${String(date === selected)}" aria-label="${dateLabel(date)}, ${n} Sätze"></button>` : html`<i class="hc l0"></i>`;
+    }))}</div></div>`;
+}
+
+/** Muskeln × Wochen. rows: [{key, label, values:[0…1], text}]; heads: Beschriftung je Spalte. */
+export function muscleHeat({ rows, heads }) {
+  return html`<div class="heat" style="--n:${heads.length}"><div class="heat-r heat-h" aria-hidden="true"><span></span>${heads.map(h => html`<span>${h}</span>`)}</div>
+    ${rows.map(r => html`<button class="heat-r" data-act="group" data-key="${r.key}" aria-label="${r.label}: ${r.text}"><span>${r.label}</span>${r.values.map(v => html`<i class="hc l${Math.ceil(clamp(v, 0, 1) * 4 - 1e-9)}"></i>`)}</button>`)}</div>`;
+}
+
+/** Gegenüberstellung zweier Seiten, von der Mitte aus. pairs: [{a, b, left, right}] */
+export function balanceBars(pairs) {
+  return html`<div class="bal">${pairs.map(p => { const m = Math.max(p.left, p.right, 1); return html`<div><div class="row-head"><span>${p.a} <b class="tnum">${num(Math.round(p.left))}</b></span><span><b class="tnum">${num(Math.round(p.right))}</b> ${p.b}</span></div>
+    <div class="bal-t" aria-hidden="true"><span><i style="width:${f(p.left / m * 100)}%"></i></span><span><i style="width:${f(p.right / m * 100)}%"></i></span></div></div>`; })}</div>`;
+}
+
 const STATUS = { none: 'nicht trainiert', under: 'unter dem Ziel', ok: 'im Ziel', over: 'über dem Ziel' };
 /** Balken Ist gegen Zielband. rows: [{key,label,direct,indirect,target:[lo,hi],status,selected}] */
 export function rangeBars(rows, { act = 'group', format = num } = {}) {
@@ -182,7 +219,7 @@ export function columnSvg({ weeks, target, width, height = 160, format = num, la
     const x = L + i * band + (band - bw) / 2, h = height - B - y(w.value), r = Math.min(4, h), mid = f(x + bw / 2);
     return html`${w.value > 0 ? html`<path class="col${i === weeks.length - 1 ? ' now' : ''}" d="M${f(x)} ${height - B}v${f(r - h)}q0 ${f(-r)} ${f(r)} ${f(-r)}h${f(bw - 2 * r)}q${f(r)} 0 ${f(r)} ${f(r)}v${f(h - r)}z"/>
       <text class="val" x="${mid}" y="${f(y(w.value) - 5)}" text-anchor="middle">${format(w.value)}</text>` : ''}
-      ${(weeks.length - 1 - i) % every === 0 ? html`<text class="lbl" x="${mid}" y="${height - 7}" text-anchor="middle">${+w.start.slice(8)}.${+w.start.slice(5, 7)}.</text>` : ''}`;
+      ${(weeks.length - 1 - i) % every === 0 ? html`<text class="lbl" x="${f(Math.min(x + bw / 2, width - 16))}" y="${height - 7}" text-anchor="middle">${+w.start.slice(8)}.${+w.start.slice(5, 7)}.</text>` : ''}`;
   };
   return html`<svg class="chart" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"
     aria-label="${label}: ${weeks.map(w => `Woche ab ${dateLabel(w.start)} ${format(w.value)}`).join(', ')}">

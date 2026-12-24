@@ -87,6 +87,7 @@ Alle Module sind gebaut. Umfang und Grundsätze stehen in `docs/produkt.md`. Fes
 - Kraftübungen können bis zu 5 Gewichtsfelder mit `working_weight` und `personal_record` haben (`strength_weights`)
 - Badge in der Bibliothek: `A`, `B` oder `A + B`, abgeleitet aus dem Plan (`syncAssignment`)
 - Session-Titel automatisch: "[DUP-Modus], [Körperregionen]", zum Beispiel "Kraft, Schultern, Arme"
+- Trainings aus Programmen (`src/engine/programs.js`) behalten ihren Namen, zum Beispiel "Kraft, Ganzkörper schwer"
 - Flexibility hat keinen Timer und zählt nicht ins Muskelvolumen
 
 ---

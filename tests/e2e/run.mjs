@@ -197,6 +197,19 @@ await scenario('Altes Schema, zweites Gerät: Bibliotheksübung behält Muskeln 
   await until(page, async id => { const { store } = await import('./src/core/app-store.js'); return store.exMap().get(id)?.m.needs.includes('anchor'); }, uuid(50), { timeout: 8000 }); await synced();
 });
 
+await scenario('Programm übernehmen: alter Plan im Archiv, Verlauf unverändert, rückgängig', 2, async ({ page, fake, go, synced }) => {
+  const logs = JSON.stringify([...fake.T.set_log.values()]), old = [...fake.T.sessions.keys()], weeks = () => [...fake.T.sessions.values()].reduce((m, s) => ({ ...m, [s.week]: (m[s.week] || 0) + 1 }), {});
+  const start = weeks();
+  await go('#/plan'); await page.click('[data-k=TEMPLATE]'); await page.click('a[href="#/programm/ganz3"]'); await page.waitForSelector('.wg');
+  await page.click('[data-act=adopt]'); await page.waitForSelector('.sheet'); assert.deepEqual(weeks(), start, 'vor der Bestätigung ändert sich nichts');
+  await page.click('.sheet [data-act=ok]'); await page.waitForSelector('.plan-row:has-text("Ganzkörper schwer")'); await page.waitForTimeout(1800); await synced();
+  assert.deepEqual(weeks(), { ARCHIVE: old.length, A: 3, B: 3 }); assert.ok(old.every(i => fake.T.sessions.has(i)), 'keine Session gelöscht');
+  assert.equal(JSON.stringify([...fake.T.set_log.values()]), logs, 'Verlauf unverändert');
+  assert.equal(await page.evaluate(async () => (await import('./src/core/coach.js')).week()), 'A');
+  await page.click('#toast button'); await page.waitForTimeout(1800); await synced(); assert.deepEqual(weeks(), start, 'rückgängig stellt den alten Plan her');
+  await go('#/analyse'); await page.waitForSelector('.cal'); await page.locator('.cal [data-act=calDay]').last().click(); await page.waitForSelector('.cal-info a');
+});
+
 await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline', 2, async ({ page, fake, ctx, go, synced }) => {
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
   await go('#/uebungen'); assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('assets/library')).length), 0, 'Bibliothek lädt nicht beim Start');
@@ -229,7 +242,7 @@ await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async
 await scenario('Keine Ansicht läuft bei 380 px seitlich über, beide Themen', 2, async ({ page, go }) => {
   for (const theme of ['dark', 'light']) {
     await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
-    for (const h of ['heute', 'plan', `plan/${uuid(100)}`, 'generator?min=45', 'uebungen', `uebungen/${uuid(1)}`, 'uebungen/neu', 'einstellungen', 'analyse/fortschritt', 'analyse/muskeln', 'analyse/verlauf', `analyse/uebung/${uuid(1)}`, `training/${uuid(200)}`]) {
+    for (const h of ['heute', 'plan', `plan/${uuid(100)}`, 'generator?min=45', 'uebungen', `uebungen/${uuid(1)}`, 'uebungen/neu', 'einstellungen', 'analyse', 'plan/vorlagen', 'programm/ganz3', 'programm/grundlagen', 'analyse/fortschritt', 'analyse/muskeln', 'analyse/verlauf', `analyse/uebung/${uuid(1)}`, `training/${uuid(200)}`]) {
       await go(`#/${h}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${h} (${theme})`);
       assert.ok((await page.locator('#app').innerText()).length > 20, `${h} ist leer`);

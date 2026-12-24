@@ -70,6 +70,21 @@ In grossen Bibliotheken kommen pro Hauptmuskel die zehn aussichtsreichsten Übun
 | `planner.noveltyPenalty` | 0.6 | Zurückhaltung bei nie trainierten Übungen |
 | `planner.easyVariantPenalty` | 1.2 | Abzug für einfache Körpergewichtsvarianten, wenn dieselbe Bewegung mit Gewicht möglich ist |
 
+## Programme und Plan-Prüfung (`programs.js`)
+
+Ein Programm legt Wochentage, Modus und Bewegungen mit Sätzen fest, zum Beispiel «Rudern, 4 Sätze». Die Übungen setzt `fillProgram` aus der eigenen Liste ein: passende Geräte sind Bedingung, danach zählen Vertrautheit, Eignung für den Modus und Abwechslung innerhalb der Woche. Woche B verwendet dieselben Bewegungen und nach Möglichkeit andere Übungen. Fehlt für eine Bewegung eine Übung, nimmt die App eine verwandte Bewegung oder nennt die Lücke. Krafttage enthalten nur Mehrgelenkübungen.
+
+| Programm | Tage | Aufbau |
+|---|--:|---|
+| `ganz2` | 2 | Ganzkörper |
+| `ganz3` | 3 | Ganzkörper mit Kraft, Hypertrophie und Volumen im Wechsel |
+| `kurz3` | 3 | Ganzkörper, fast alles als Supersatz |
+| `oberunter4` | 4 | Ober- und Unterkörper im Wechsel |
+| `arme4` | 4 | Ganzkörper als Grundlage, dazu zwei Tage für Arme und Schultern |
+| `fuenf5` | 5 | Drücken, Ziehen, Beine, dann Ober- und Unterkörper |
+
+`checkWeek` prüft einen Wochenplan gegen vier Regeln: Wochenziele erreicht (höchstens ein Muskel darunter, keiner mehr als 15 Prozent darüber), nicht deutlich mehr als `maxSetsPerMuscle` Sätze pro Muskel und Tag, genügend Abstand zwischen zwei Tagen mit demselben Hauptmuskel, Verhältnis von Drücken zu Ziehen höchstens 1.6. Die Oberfläche ergänzt den Vergleich mit den tatsächlichen Trainingstagen der letzten acht Wochen. Auswahl und Satzzahlen der Programme sind Trainerregeln und nicht einzeln durch Studien belegt.
+
 ## Was belegt ist und was nicht
 
 Gelesen wurden die Abstracts, die Volltexte nicht. Die Studien beschreiben Gruppenmittelwerte, häufig von jungen und mehrheitlich männlichen Teilnehmenden.
