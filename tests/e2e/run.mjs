@@ -1,0 +1,141 @@
+// Browser-Tests der ganzen App gegen eine Supabase-Attrappe. Aufruf: npm run build:sw && npm run test:e2e
+// Benötigt ein installiertes Google Chrome. Alle Daten sind erfunden.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { serve } from '../../tools/serve.mjs';
+import { fakeSupabase } from './server.mjs';
+
+const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const NAMES = [['DB Bench Press', ['chest'], 'horizontal_push'], ['DB Bent-Over Row', ['back'], 'horizontal_pull'], ['DB Overhead Press', ['shoulders'], 'vertical_push'], ['Goblet Squat', ['legs'], 'squat'], ['DB Romanian Deadlift', ['legs'], 'hip_hinge'], ['DB Bicep Curl', ['arms'], 'isolation'], ['DB Lateral Raise', ['shoulders'], 'isolation'], ['Plank', ['core'], 'isometrie']];
+const DAYS = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'], iso = d => new Date(Date.now() - d * 864e5);
+const day = d => { const x = iso(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function data() {
+  const exercises = NAMES.map(([name, body_regions, p], i) => ({ id: uuid(i + 1), name, body_regions, movement_patterns: [p], muscle_groups_anatomical: [], dup_modes: ['kraft', 'hyper', 'vol'], week_assignment: ['A'], strength_weights: null, created_at: iso(100).toISOString() }));
+  const sessions = DAYS.map((weekday, i) => ({ id: uuid(100 + i), week: 'A', weekday, dup_mode: 'hyper', title: 'Hypertrophie, Test', rest_seconds: 60, work_seconds: null, created_at: iso(90).toISOString(), exercise_ids: [{ exercise_id: uuid(1), sets: 2, superset_group: 'A' }, { exercise_id: uuid(2), sets: 2, superset_group: 'A' }, { exercise_id: uuid(3), sets: 1 }] }));
+  const set_log = [], training_log = [];
+  [20, 13].forEach((d, k) => {
+    training_log.push({ id: uuid(200 + k), date: day(d), session_id: uuid(100), duration_minutes: 40, exercises_skipped: [], created_at: iso(d).toISOString() });
+    [1, 2, 3].forEach((e, j) => [1, 2].forEach(n => set_log.push({ id: uuid(300 + k * 10 + j * 2 + n), exercise_id: uuid(e), session_id: uuid(100), session_date: day(d), set_number: n, total_sets_in_session: 2, weight_kg: 20, reps: 10, rir: null, equipment: 'dumbbell_2x', dup_mode: 'hyper', week: 'A', created_at: new Date(+iso(d) + n * 6e4 + j).toISOString() })));
+  });
+  return { exercises, sessions, set_log, training_log, app_state: [{ id: uuid(900), current_week: 'A' }] };
+}
+
+const PORT = 8791, server = await serve(PORT);
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+let failed = 0;
+async function scenario(name, schema, fn) {
+  const fake = fakeSupabase(data(), { schema }), errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 380, height: 800 }, isMobile: true, hasTouch: true, locale: 'de-CH' });
+  await ctx.route('https://*.supabase.co/**', fake.handle);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(250); };
+  const synced = () => page.waitForFunction(async () => { const { store } = await import('./src/core/app-store.js'); return !store.status.pending && store.status.state === 'idle'; }, null, { timeout: 15000 });
+  try {
+    await page.goto(`http://localhost:${PORT}/`);
+    await page.fill('[name=email]', 'test@example.com'); await page.fill('[name=password]', 'geheim'); await page.click('form .btn');
+    await page.waitForSelector('.v-heute .week');
+    await fn({ page, fake, ctx, go, synced });
+    assert.deepEqual(errors, [], 'Fehler auf der Seite');
+    console.log(`✔ ${name}`);
+  } catch (e) { failed++; console.log(`✖ ${name}\n  ${e.message.split('\n').slice(0, 6).join('\n  ')}`); await page.screenshot({ path: `test-results/${name.replace(/\W+/g, '-')}.png` }).catch(() => {}); }
+  await ctx.close();
+}
+const own = f => [...f.T.set_log.values()].filter(s => !s.id.startsWith('00000000'));
+
+for (const schema of [1, 2]) await scenario(`Training offline, Neustart, Abgleich ohne Verlust (Schema ${schema})`, schema, async ({ page, fake, ctx, synced }) => {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  await page.click('.dock-ok'); // Satz 1, online
+  await page.waitForSelector('.set.done');
+  fake.offline = true; await ctx.setOffline(true);
+  await page.click('.dock-ok');
+  await page.reload(); // App wird beendet, während kein Netz da ist
+  await page.waitForSelector('.dock-ok');
+  assert.equal(await page.locator('.set.done').count(), 2, 'Sätze nach Neustart');
+  await page.locator('.dock-v').click();
+  await page.click('.rack button:text-is("22")'); await page.click('.grid-n button:text-is("9")');
+  assert.equal(await page.locator('.rack [aria-pressed=true]').innerText(), '22');
+  await page.click('.values [data-act=done]');
+  for (let i = 0; i < 2; i++) await page.click('.dock-ok');
+  await page.waitForSelector('text=Alle Sätze erledigt');
+  await page.click('.dock [data-act=finish]'); await page.fill('#note', 'Gut gelaufen'); await page.click('[data-act=save]');
+  await page.waitForSelector('.v-heute .week');
+  assert.equal([...fake.T.training_log.values()].length, 2);
+  fake.offline = false; await ctx.setOffline(false);
+  await page.evaluate(async () => (await import('./src/core/app-store.js')).store.sync()); await synced();
+  const s = own(fake);
+  assert.equal(s.length, 5, 'Sätze auf dem Server'); assert.equal(fake.T.training_log.size, 3);
+  assert.ok(s.some(x => x.weight_kg === 22 && x.reps === 9));
+  assert.equal(s.every(x => 'workout_id' in x), schema === 2);
+  await page.evaluate(async () => (await import('./src/core/app-store.js')).store.sync()); await synced();
+  assert.equal(own(fake).length, 5, 'kein doppeltes Senden');
+});
+
+await scenario('Zeitplaner ändert den Plan nur nach Bestätigung', 2, async ({ page, fake, go, synced }) => {
+  const before = JSON.stringify([...fake.T.sessions.values()]);
+  await go('#/generator?min=30'); await page.waitForSelector('.gen-row');
+  const n30 = await page.locator('.gen-row').count();
+  for (let i = 0; i < 3; i++) await page.click('[data-act=min][data-d="-5"]');
+  assert.ok(await page.locator('.gen-row').count() <= n30);
+  const first = await page.locator('.gen-row').first().getAttribute('data-id');
+  await page.locator('[data-act=swap]').first().click(); await page.click('[data-act=skip]'); await page.waitForTimeout(300);
+  assert.equal(await page.locator(`.gen-row[data-id="${first}"]`).count(), 0, 'weggelassene Übung');
+  await synced(); assert.equal(JSON.stringify([...fake.T.sessions.values()]), before, 'Plan unverändert');
+  await page.click('[data-act=store]'); await page.click('[data-act=tpl]'); await page.waitForTimeout(1800); await synced();
+  assert.equal([...fake.T.sessions.values()].filter(s => s.week === 'TEMPLATE').length, 1);
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+});
+
+await scenario('Plan bearbeiten, duplizieren, archivieren', 2, async ({ page, fake, go, synced }) => {
+  await go(`#/plan/${uuid(100)}`);
+  await page.locator('[data-act=sets][data-d="1"]').last().click(); await page.click('[data-act=save]');
+  await page.waitForTimeout(200);
+  await page.click('[data-act=more]'); await page.click('[data-act=dup]'); await page.waitForTimeout(500);
+  const hash = await page.evaluate(() => location.hash);
+  assert.ok(hash.startsWith('#/plan/') && !hash.includes(uuid(100)), `Kopie ist offen (${hash})`);
+  await page.click('[data-act=more]'); await page.click('[data-act=archive]'); await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => location.hash), '#/plan');
+  await page.waitForTimeout(1500); await synced();
+  assert.equal(fake.T.sessions.size, 8); assert.equal([...fake.T.sessions.values()].filter(s => s.week === 'ARCHIVE').length, 1);
+  assert.equal(fake.T.sessions.get(uuid(100)).exercise_ids[2].sets, 2);
+});
+
+await scenario('Übung anlegen, anheften, Verlauf korrigieren', 2, async ({ page, fake, go, synced }) => {
+  await go('#/uebungen/neu'); await page.fill('[data-input=name]', 'Testheben');
+  await page.click('[data-f=primary][data-k=glutes]'); await page.click('[data-act=save]'); await page.waitForSelector('h1:has-text("Testheben")');
+  await page.click('[data-act=pin]');
+  await go(`#/training/${uuid(200)}`); await page.waitForSelector('.set'); await page.locator('[data-act=edit]').first().click();
+  await page.click('.grid-n button:text-is("12")'); await page.goBack(); await page.waitForTimeout(1800); await synced();
+  assert.ok((await page.evaluate(() => location.hash)).includes('training/'), 'Zurück schliesst nur das Sheet');
+  assert.equal([...fake.T.set_log.values()].filter(s => s.reps === 12).length, 1);
+  assert.equal(fake.T.user_settings.get('pins').value.length, 1); assert.equal(fake.T.exercises.size, 9);
+});
+
+await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async ({ page, go }) => {
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  const menu = async (i, act) => { await page.locator('.ex [data-act=itemMenu]').nth(i).click(); await page.click(`.menu [data-act=${act}]`); await page.waitForTimeout(350); };
+  const n = await page.locator('.set').count();
+  await menu(0, 'warm'); assert.ok(await page.locator('.set').count() > n, 'Aufwärmsätze');
+  await menu(0, 'drop'); await menu(2, 'swap'); await page.locator('.picker-top').waitFor();
+  await page.locator('.rows .item').first().click(); await page.waitForTimeout(350);
+  assert.equal(await page.locator('.ex h2:text-is("DB Overhead Press")').count(), 0, 'ersetzt');
+  await menu(0, 'ss'); assert.equal(await page.locator('.ss-label').count(), 0, 'Supersatz gelöst');
+  await menu(0, 'rest'); assert.equal(await page.locator('.grid-n.wide').count(), 1, 'zweites Sheet bleibt offen');
+  await page.goBack(); await page.waitForTimeout(300);
+  await page.click('.dock-ok'); await go('#/heute'); assert.equal(await page.locator('.wo-bar').count(), 1);
+});
+
+await scenario('Keine Ansicht läuft bei 380 px seitlich über, beide Themen', 2, async ({ page, go }) => {
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
+    for (const h of ['heute', 'plan', `plan/${uuid(100)}`, 'generator?min=45', 'uebungen', `uebungen/${uuid(1)}`, 'uebungen/neu', 'einstellungen', 'analyse/fortschritt', 'analyse/muskeln', 'analyse/verlauf', `analyse/uebung/${uuid(1)}`, `training/${uuid(200)}`]) {
+      await go(`#/${h}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${h} (${theme})`);
+      assert.ok((await page.locator('#app').innerText()).length > 20, `${h} ist leer`);
+    }
+  }
+});
+await browser.close(); server.close();
+console.log(failed ? `${failed} fehlgeschlagen` : 'Alle Browser-Tests bestanden'); process.exit(failed ? 1 : 0);

@@ -1,0 +1,115 @@
+// Einstieg: Anmeldung, Router, Navigationsleiste, laufendes Training, Service Worker.
+import { store } from './core/app-store.js';
+import { auth } from './core/api.js';
+import { html, render, on, icon, sheetPop, toast } from './ui/dom.js';
+import { active, elapsed, remaining } from './ui/active.js';
+import { clock } from './ui/common.js';
+
+const VIEWS = {
+  heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
+  analyse: () => import('./ui/views/analyse.js'), uebungen: () => import('./ui/views/uebungen.js'), einstellungen: () => import('./ui/views/einstellungen.js'),
+  training: () => import('./ui/views/training.js'), protokoll: () => import('./ui/views/protokoll.js'),
+};
+const TABS = [['heute', 'Heute', 'today'], ['plan', 'Plan', 'plan'], ['analyse', 'Analyse', 'chart'], ['uebungen', 'Übungen', 'dumbbell']];
+const main = document.getElementById('app'), nav = document.getElementById('nav'), bar = document.getElementById('bar');
+let view = null, current = '', seq = 0;
+const scroll = new Map();
+
+async function route() {
+  if (!main.dataset.ready) return;
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  let name = VIEWS[parts[0]] ? parts[0] : 'heute';
+  if (name === 'training' && parts.length > 1) name = 'protokoll';
+  const me = ++seq;
+  let mod;
+  try { mod = await VIEWS[name](); } catch { toast('Diese Ansicht konnte nicht geladen werden. Bitte neu laden.'); return; }
+  if (me !== seq) return; // inzwischen weiter navigiert
+  if (current) scroll.set(current, scrollY);
+  view?.unmount?.();
+  const root = document.createElement('div');
+  root.className = `view v-${name}`;
+  main.replaceChildren(root);
+  view = mod.default; current = path;
+  render(nav, TABS.map(([k, l, i]) => html`<a href="#/${k}" ${k === name || (k === 'plan' && name === 'generator') || (k === 'analyse' && name === 'protokoll') ? html`aria-current="page"` : ''}>${icon(i)}${l}</a>`));
+  drawBar(name);
+  await view.mount(root, parts.slice(1), new URLSearchParams(query));
+  scrollTo(0, scroll.get(path) || 0);
+}
+addEventListener('popstate', () => { sheetPop(); });
+addEventListener('hashchange', route);
+
+/** Leiste über der Navigation, solange ein Training läuft. */
+function drawBar(name = current.split('/')[0]) {
+  const d = active.draft, show = d && name !== 'training';
+  document.body.classList.toggle('has-bar', !!show);
+  render(bar, show ? html`<a class="wo-bar" href="#/training" data-mode="${d.mode}"><span class="grow"><b>${d.title}</b><span id="barTime"></span></span><span class="btn primary slim">Fortsetzen</span></a>` : '');
+  tickBar();
+}
+function tickBar() {
+  const el = document.getElementById('barTime');
+  if (el) el.textContent = active.draft?.timer ? `Pause ${clock(Math.ceil(remaining()))}` : `Läuft seit ${clock(Math.floor(elapsed()))}`;
+}
+active.on(w => { if (w === 'tick') tickBar(); else if (w === 'end') drawBar(); });
+
+function login(message = '') {
+  nav.hidden = true; delete main.dataset.ready;
+  view?.unmount?.(); view = null;
+  render(main, html`<form class="login" data-act="none"><h1>FBL</h1><p class="muted">Melde dich einmal an. Danach funktioniert das Training auch ohne Internet.</p>
+    <label class="field"><span>E-Mail</span><input class="input" type="email" name="email" autocomplete="username" required></label>
+    <label class="field"><span>Passwort</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
+    <p class="bad small" id="loginErr" role="alert">${message}</p><button class="btn primary big">Anmelden</button></form>`);
+  main.querySelector('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target, btn = f.querySelector('button'), err = f.querySelector('#loginErr');
+    btn.disabled = true; btn.textContent = 'Anmelden …'; err.textContent = '';
+    try {
+      const s = await auth.login(f.email.value.trim(), f.password.value);
+      const before = await store.kv.get('userId');
+      if (before && before !== s.user.id) await store.wipe();
+      await store.kv.set('userId', s.user.id);
+      btn.textContent = 'Daten werden geladen …';
+      if (!(await store.sync()) && !store.get('exercises').length) throw Object.assign(new Error(store.status.error), { kind: 'offline' });
+      start();
+    } catch (x) {
+      err.textContent = x.kind === 'offline' ? 'Keine Verbindung zum Server. Bitte Internet prüfen und erneut versuchen.' : x.status === 429 ? 'Zu viele Versuche. Bitte kurz warten.' : 'E-Mail oder Passwort stimmt nicht.';
+      btn.disabled = false; btn.textContent = 'Anmelden';
+    }
+  });
+}
+
+function start() {
+  main.dataset.ready = '1'; nav.hidden = false;
+  route();
+}
+export const showLogin = login;
+
+async function boot() {
+  on(document.body, { login: () => login() });
+  await active.restore();
+  if (!store.get('exercises').length && !auth.user()) { login(); return; }
+  if (!store.get('exercises').length) { // angemeldet, aber noch keine lokalen Daten (erster Start nach dem Update)
+    render(main, html`<div class="login"><h1>FBL</h1><p class="muted">Deine Daten werden auf dieses Gerät geladen …</p></div>`);
+    if (!(await store.sync()) && !store.get('exercises').length) { login(store.status.state === 'offline' ? 'Keine Verbindung. Für den ersten Start wird Internet benötigt.' : 'Bitte neu anmelden.'); return; }
+  } else store.sync();
+  if (active.draft && !location.hash) location.hash = '#/training';
+  start();
+  navigator.storage?.persist?.();
+}
+store.on(w => { if (w === 'status' && store.status.state === 'storage') toast('Speichern auf diesem Gerät fehlgeschlagen. Bitte Speicherplatz prüfen.'); });
+addEventListener('online', () => store.sync());
+let last = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (store.status.pending) store.sync(); last = Date.now(); } else if (Date.now() - last > 5 * 60000) store.sync();
+});
+
+if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const offer = w => toast('Eine neue Version ist bereit', { label: 'Aktualisieren', run: () => w.postMessage('skip') });
+    if (reg.waiting) offer(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); }); });
+  }).catch(() => {});
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
+}
+boot();

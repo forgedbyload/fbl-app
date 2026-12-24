@@ -1,0 +1,16 @@
+# Supabase Free pausiert Projekte nach 7 Tagen ohne Aktivität. Zwei harmlose Lesezugriffe pro Woche verhindern das.
+# Der Schlüssel ist der öffentliche (publishable) Key, der ohnehin im Frontend steht; RLS liefert ohne Login nichts.
+# Achtung: GitHub deaktiviert Zeitpläne in öffentlichen Repos nach 60 Tagen ohne Commit – dann unter «Actions» reaktivieren.
+name: Supabase wach halten
+on:
+  schedule: [{ cron: '17 5 * * 1,4' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: >
+          curl --fail --silent --show-error --retry 3 --output /dev/null
+          -H "apikey: sb_publishable_diAOa1sPJmdVUXeoY_6lhw_1BHxExT3"
+          "https://qbmoclbzhixsfvkazjpd.supabase.co/rest/v1/app_state?select=id&limit=1"

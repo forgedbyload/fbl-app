@@ -1,1 +1,7 @@
 .env
+node_modules/
+backups/
+media-import/
+media-out/
+test-results/
+.claude/settings.local.json

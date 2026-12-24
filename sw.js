@@ -1,0 +1,77 @@
+// Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
+// VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
+/* manifest:start */
+const VERSION = '9d4eda1847';
+const FILES = [
+  "assets/fonts/bebas-neue.woff2",
+  "assets/fonts/dm-sans.woff2",
+  "assets/icons/apple-touch-180.png",
+  "assets/icons/icon-192.png",
+  "assets/icons/icon-512.png",
+  "assets/icons/icon.svg",
+  "assets/icons/maskable-512.png",
+  "assets/icons/monochrome-512.png",
+  "assets/icons/monochrome.svg",
+  "css/analyse.css",
+  "css/app.css",
+  "css/views.css",
+  "index.html",
+  "manifest.webmanifest",
+  "src/app.js",
+  "src/config.js",
+  "src/core/api.js",
+  "src/core/app-store.js",
+  "src/core/coach.js",
+  "src/core/export.js",
+  "src/core/idb.js",
+  "src/core/store.js",
+  "src/core/workout.js",
+  "src/engine/analytics.js",
+  "src/engine/catalog.js",
+  "src/engine/duration.js",
+  "src/engine/explain.js",
+  "src/engine/history.js",
+  "src/engine/params.js",
+  "src/engine/planner.js",
+  "src/engine/progression.js",
+  "src/engine/taxonomy.js",
+  "src/engine/util.js",
+  "src/engine/volume.js",
+  "src/theme.js",
+  "src/ui/active.js",
+  "src/ui/charts.js",
+  "src/ui/common.js",
+  "src/ui/dom.js",
+  "src/ui/figure.js",
+  "src/ui/musclemap.js",
+  "src/ui/views/analyse.js",
+  "src/ui/views/einstellungen.js",
+  "src/ui/views/generator.js",
+  "src/ui/views/heute.js",
+  "src/ui/views/plan.js",
+  "src/ui/views/protokoll.js",
+  "src/ui/views/training.js",
+  "src/ui/views/uebungen.js"
+];
+/* manifest:end */
+const CACHE = `fbl-${VERSION}`;
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', ...FILES].map(f => new Request(f, { cache: 'reload' })))));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fbl-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Supabase nie zwischenspeichern
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    const hit = await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });
+    return hit || fetch(e.request);
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(w => (w[0] ? w[0].focus() : self.clients.openWindow('./#/training'))));
+});
