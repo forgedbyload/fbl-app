@@ -97,6 +97,7 @@
 .r-t .indirect { background: var(--faint); border-radius: 0 3px 3px 0; margin-left: 2px; }
 .findings { list-style: none; border-top: 1px solid var(--border); }
 .findings li { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+.findings li.warn { color: var(--text); box-shadow: -10px 0 var(--bg), -13px 0 var(--warn); }
 .recov .meter { width: 84px; }
 .recov .tnum { width: 44px; text-align: right; }
 .targets { display: grid; }

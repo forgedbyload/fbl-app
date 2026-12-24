@@ -11,11 +11,12 @@ App-Name ist noch nicht definiert – alle Komponenten sind branding-neutral ben
 
 ## Technischer Stack
 
-- **Frontend:** Vanilla HTML/CSS/JS (single file zu Beginn, später modular)
-- **Backend:** Supabase (PostgreSQL + Auth + RLS aktiviert)
-- **Hosting:** GitHub Pages → PWA installierbar
-- **GIF-Speicherung:** Base64 in Supabase DB (keine externen Dienste, vollständig lokal)
-- **Deployment:** git push → GitHub Pages auto-deploy
+- **Frontend:** Vanilla HTML/CSS/JS als ES-Module, kein Build-Schritt, keine Laufzeit-Abhängigkeiten
+- **Daten:** IndexedDB als Arbeitsspeicher, Abgleich mit Supabase im Hintergrund (`src/core/store.js`)
+- **Trainingslogik:** reine Funktionen in `src/engine/`, konfigurierbar über `params.js`
+- **Backend:** Supabase (PostgreSQL + Auth + RLS), Migrationen in `supabase/migrations/`
+- **Hosting:** GitHub Pages liefert `master` direkt aus, ein Push auf `master` ist eine Veröffentlichung
+- **Dokumentation:** `README.md` und `docs/` (Architektur, Umsetzung, Algorithmus, Datenbank, Medien)
 
 ## Supabase Konfiguration
 
@@ -38,7 +39,7 @@ Konsistent durch alle Module:
 
 - **Font Display:** Bebas Neue (Google Fonts)
 - **Font Body:** DM Sans (Google Fonts)
-- **Theme:** Dark
+- **Theme:** Dark (Standard), Light wählbar
 - **Background:** #0d0d0d
 - **Surface:** #161616
 - **Border:** #242424
@@ -49,10 +50,12 @@ Konsistent durch alle Module:
 
 | Modus | Farbe |
 |---|---|
-| Kraft | #c8a96e |
-| Hypertrophie | #5daab0 |
-| Volumen | #9b8ab4 |
-| Flexibility | #e8a598 |
+| Kraft | #c2851a |
+| Hypertrophie | #0f9f9a |
+| Volumen | #9a6cf0 |
+| Flexibility | #e0604f |
+
+Werte für das dunkle Thema, auf Farbfehlsichtigkeit geprüft. Das helle Thema steht in `css/app.css`.
 
 ---
 
@@ -323,15 +326,17 @@ create table app_state (
 
 ---
 
-## Buildanweisungen für Claude Code
+## Arbeitsanweisungen für Claude Code
 
-1. Immer mit Modul 1 beginnen – keine anderen Module ohne funktionierende Bibliothek
-2. Nach jedem Modul: `git add . && git commit -m "modul X: beschreibung" && git push`
-3. `.env` niemals committen – in `.gitignore` eintragen
-4. Bestehender Timer-Code ist in `workout-timer.html` vorhanden – bei Modul 3 integrieren
-5. Alle Texte auf Deutsch (UI-Labels, Kommentare)
-6. Mobile-first: alle Komponenten für 380px Viewport optimiert
-7. Kein externes CSS-Framework – alles vanilla
+1. Abhängigkeiten nur von `ui` über `core` nach `engine`; die Logik bleibt frei von DOM und Speicher
+2. Nach Änderungen an `index.html`, `src`, `css` oder `assets`: `npm run build:sw`, dann `npm test` und `npm run test:e2e`
+3. `.env`, `backups/` und `media-out/` niemals committen
+4. Vor destruktiven Datenbankänderungen und vor einem Push auf `master` nachfragen
+5. Historische Daten nie löschen: Sessions und trainierte Übungen werden archiviert
+6. Alle Texte auf Deutsch in Schweizer Rechtschreibung (UI-Labels, Kommentare)
+7. Mobile-first: alle Komponenten für 380px Viewport optimiert
+8. Kein externes CSS-Framework – alles vanilla
+9. Übungs-GIFs gehören wegen ungeklärter Rechte nicht ins öffentliche Repository
 
 ---
 

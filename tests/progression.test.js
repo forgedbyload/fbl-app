@@ -82,7 +82,7 @@ test('Aufwärmsätze beeinflussen nichts; Rack als Liste oder Objekt', () => {
   assert.equal(rackFor(undefined, 'barbell'), null);
 });
 test('leichteres Gewicht: bereits erreichte Wiederholungen werden nicht unterboten', () => {
-  const sets = [...days('bench', [[3, 34, [2, 4]]]), ...days('bench', [[3, 32, [8]]])];
+  const sets = [...days('bench', [[3, 34, [2, 4], { dup_mode: 'kraft' }]]), ...days('bench', [[3, 32, [8], { dup_mode: 'kraft' }]])];
   const r = rec('bench', sets, { mode: 'kraft' });
   assert.equal(r.code, 'reduce_low');
   assert.deepEqual([r.weight, r.reps], [32, 6]);
