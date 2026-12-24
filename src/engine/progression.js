@@ -71,7 +71,8 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
     const src = own.filter(s => s.reps > 0).map(s => ({ ...s, weight_kg: s.weight_kg || 0 }));
     if (!src.length) return mk('start', 'start', null, lo);
     const R = rackFor(rack, src[0].equipment || ex.m.load), days = byDay(src, s => `${s.session_date}|${s.dup_mode || ''}`).map(([, r]) => summarise(r[0].session_date, r, params));
-    const cur = days[0], w = cur.weight, gone = daysBetween(cur.date, localDate(now)), more = up(w, R, ex) ?? w;
+    const cur = days.find(s => !s.mode || s.mode === mode) || days[0], w = cur.weight, gone = daysBetween(days[0].date, localDate(now)), next = up(w, R, ex) ?? w;
+    const more = gone >= 3 * P.layoffDays ? up(next, R, ex) ?? next : next; // sehr lange Pause: zwei Stufen
     if (gone >= P.layoffDays && !(muscleGap != null && muscleGap <= P.rotationDays && gone < 3 * P.layoffDays)) return mk(more > w ? 'reduce' : 'hold', more > w ? 'layoff' : 'layoff_hold', more, lo, { days: gone });
     const same = days.filter(s => !s.mode || s.mode === mode), last = same.slice(0, P.confirmSessions);
     if (cur.med < lo && more > w && (cur.min <= lo - 2 || (same[1] && same[1].weight <= w + EPS && same[1].med < lo))) return mk('reduce', 'assist_up', more, lo, { from: w, to: more, lo });
@@ -107,8 +108,13 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
   // Keine (aktuellen) Daten in diesem Modus: aus der geschätzten Leistung ableiten
   if (!same.length || daysBetween(same[0].date, all[0].date) > P.modeStaleDays) {
     const ref = all.slice(0, 3).reduce((a, b) => (b.best > a.best ? b : a));
-    const w = floorTo(ref.best / (1 + (hi + M.rir) / 30), R, ex);
-    if (gap >= P.layoffDays) return layoff(w);
+    const est = floorTo(ref.best / (1 + (hi + M.rir) / 30), R, ex);
+    // Ein bewusst leichter Wiedereinstieg sagt wenig über die anderen Modi. War die Pause nicht sehr lang, gilt dort das frühere Gewicht mit dem üblichen Abzug.
+    const old = every.slice(all.length).find(s => s.mode === mode && s.med >= lo && daysBetween(s.date, localDate(now)) < 3 * P.layoffDays);
+    const keep = old ? floorTo(old.weight * (1 - P.layoffPct / 100), R, ex) : 0;
+    if (gap >= P.layoffDays) return keep >= est ? mk('reduce', 'layoff', keep, lo, { days: gap }, base) : layoff(est);
+    if (keep > est) return mk('reduce', 'layoff', keep, lo, { days: daysBetween(old.date, localDate(now)) }, base);
+    const w = est;
     return mk('hold', 'from_e1rm', w, lo, { weight: ref.bestSet.weight_kg, reps: ref.bestSet.reps }, base);
   }
   const cur = same[0], w = cur.weight;

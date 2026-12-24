@@ -6,7 +6,7 @@ import { fanChart, dateLabel } from '../charts.js';
 import { trackedExercises } from '../../engine/analytics.js';
 import { goalStep, suggestGoal } from '../../engine/forecast.js';
 import { addDays, fmt, localDate } from '../../engine/util.js';
-import { go, thumb } from '../common.js';
+import { go, redirect, thumb } from '../common.js';
 import { chanceText, etaOf, HORIZON, horizonLabel, outlook, saveGoal, unitOf, whyNot } from '../goals.js';
 
 let root, off, stop, id, edit, value;
@@ -18,18 +18,18 @@ const chart = (o, goal) => {
 };
 
 function drawPick() {
-  const list = trackedExercises({ exercises: store.exercises(), sets: store.get('set_log') }).sort((a, b) => b.sessions - a.sessions).map(t => outlook(t.ex, null)).filter(Boolean);
+  const list = trackedExercises({ exercises: store.exercises(), sets: store.get('set_log') }).filter(t => !store.setting('archived', []).includes(t.ex.id)).sort((a, b) => b.sessions - a.sessions).map(t => outlook(t.ex, null)).filter(Boolean);
   const ready = list.filter(o => o.fc.ok), soon = list.filter(o => !o.fc.ok && o.fc.reason === 'few').slice(0, 5);
   render(root, html`${top('Neues Ziel')}
     ${ready.length ? html`<p class="lead">Für welche Übung?</p><div class="list">${ready.map(o => html`<a class="item" href="#/ziel/${o.ex.id}/setzen">${thumb(o.ex)}<span class="grow"><span class="t">${o.ex.name}</span><span class="s" style="display:block">heute rund ${fmt(o.fc.level, 0)} ${unitOf(o.a)}</span></span></a>`)}</div>`
-    : html`<div class="empty"><strong>Noch zu wenig Daten</strong>Eine Prognose braucht mindestens sechs Trainings mit derselben Übung in den letzten sechs Monaten.</div>`}
+    : html`<div class="empty"><strong>Noch zu wenig Daten</strong>Eine Prognose braucht mindestens sechs Trainings mit derselben Übung, verteilt über mindestens vier Wochen.</div>`}
     ${soon.length ? html`<section class="block"><h2>Bald möglich</h2><div class="list">${soon.map(o => html`<div class="item"><span class="grow"><span class="t">${o.ex.name}</span><span class="s" style="display:block">${o.fc.need === 1 ? 'noch 1 Training' : `noch ${o.fc.need} Trainings`}</span></span></div>`)}</div></section>` : ''}`);
 }
 
 function drawEdit(o) {
   const { a, fc, ex } = o;
   if (!fc.ok) { render(root, html`${top('Neues Ziel')}<div class="empty"><strong>${ex.name}</strong>${whyNot(fc)}</div>`); return; }
-  value ??= o.goal?.value ?? suggestGoal({ fc, record: a.record, metric: a.metric, weeks: HORIZON() });
+  value ??= (o.reached ? null : o.goal?.value) ?? suggestGoal({ fc, record: a.record, metric: a.metric, weeks: HORIZON() });
   render(root, html`${top(ex.name)}
     <p class="note">${a.metric === 'e1rm' ? 'Geschätztes Maximum für eine Wiederholung' : a.meta.label}, heute rund ${fmt(fc.level, 0)} ${unitOf(a)}</p>
     <div class="time-set goal-set"><button class="icon-btn" data-act="step" data-d="-1" aria-label="Ziel verringern">${icon('minus')}</button><div aria-live="polite"><b class="num" id="gv"></b><span>${unitOf(a)}</span></div><button class="icon-btn" data-act="step" data-d="1" aria-label="Ziel erhöhen">${icon('plus')}</button></div>
@@ -53,7 +53,7 @@ function advice({ a }) {
 }
 function drawGoal(o) {
   const { a, fc, goal, ex } = o, u = unitOf(a), menu = html`<button class="icon-btn" data-act="menu" aria-label="Ziel ändern oder entfernen">${icon('more')}</button>`;
-  if (!goal) { go(`ziel/${ex.id}/setzen`); return; }
+  if (!goal) { history.replaceState(null, '', `#/ziel/${ex.id}/setzen`); edit = true; value = null; drawEdit(o); return; } // zum Beispiel auf einem anderen Gerät entfernt
   const head = o.reached ? html`<p class="goal-lead">Dein Ziel von ${fmt(goal.value, 0)} ${u} hast du erreicht</p><b class="when">am ${dateLabel(o.reached, true)}</b><button class="btn" style="width:100%;margin-top:16px" data-act="edit">Neues Ziel setzen</button>`
     : fc.ok ? html`<p class="goal-lead">Dein Ziel von ${fmt(goal.value, 0)} ${u} ${o.eta.weeks == null ? 'ist' : 'erreichst du voraussichtlich'}</p><b class="ahead when">${o.eta.text}</b><p class="note">Chance im ${horizonLabel()}: ${chanceText(fc.chance(goal.value, HORIZON()))}</p>`
       : html`<p class="goal-lead">Dein Ziel: ${fmt(goal.value, 0)} ${u}</p><p class="note">${whyNot(fc)}</p>`;
@@ -71,21 +71,21 @@ function draw() {
   if (!o) { render(root, html`${top('Ziel')}<div class="empty"><strong>Für diese Übung gibt es keine Prognose</strong>Möglich ist sie für Gewicht, Wiederholungen mit dem Körpergewicht und Haltezeit.</div>`); return; }
   if (edit) drawEdit(o); else drawGoal(o);
 }
-const cur = () => outlook(store.exMap().get(id), store.setting('goals', {})[id] || null);
+const cur = () => { const ex = store.exMap().get(id); return ex && outlook(ex); };
 
 const H = {
   back: () => (history.length > 1 ? history.back() : go('analyse')),
-  step: el => { const o = cur(), s = goalStep(o.a.metric), v = Math.min(1000, Math.max(s, value + s * +el.dataset.d)); if (v !== value) { value = v; update(o); } },
+  step: el => { const o = cur(); if (!o) { draw(); return; } const s = goalStep(o.a.metric), v = Math.min(1000, Math.max(Math.floor(o.fc.level / s) * s + s, value + s * +el.dataset.d)); if (v !== value) { value = v; update(o); } },
   save: () => {
-    const { a } = cur();
-    saveGoal(id, { value, metric: a.metric, load: a.load, start: a.latest.value, at: addDays(localDate(), a.latest.date === localDate() && a.latest.value < value ? 0 : 1) });
+    const { a } = cur() || {}; if (!a) { draw(); return; }
+    saveGoal(id, { value, metric: a.metric, load: a.load, start: a.latest.value, at: addDays(localDate(), a.allPoints.some(p => p.date === localDate() && p.value >= value) ? 1 : 0) });
     history.replaceState(null, '', `#/ziel/${id}`); edit = false; draw(); toast('Ziel gespeichert');
   },
-  edit: () => go(`ziel/${id}/setzen`),
+  edit: () => redirect(`ziel/${id}/setzen`),
   menu: () => {
     const s = sheet({ title: 'Ziel', content: html`<div class="menu"><button data-act="edit">Zielwert ändern</button><button class="bad" data-act="rm">Ziel entfernen</button></div>`, handlers: {
-      edit: () => { s.close(); go(`ziel/${id}/setzen`); },
-      rm: () => { s.close(); const old = store.setting('goals', {})[id], ex = id; saveGoal(ex, null); go('analyse'); toast('Ziel entfernt', { label: 'Rückgängig', run: () => saveGoal(ex, old) }); },
+      edit: () => { s.close(); redirect(`ziel/${id}/setzen`); },
+      rm: () => { s.close(); const old = store.setting('goals', {})[id], ex = id; off?.(); off = null; saveGoal(ex, null); go('analyse'); toast('Ziel entfernt', { label: 'Rückgängig', run: () => saveGoal(ex, old) }); },
     } });
   },
   how: () => sheet({ title: 'So wird gerechnet', content: html`<div class="explain"><p>Die App nimmt deinen Verlauf der letzten sechs Monate und bestimmt, wie schnell du dich steigerst. Bei wenigen Trainings mischt sie einen vorsichtigen Durchschnittswert dazu.</p><p>Der Zuwachs flacht mit der Zeit ab, weil Fortschritte mit wachsender Kraft langsamer werden.</p><p>Die Bandbreite enthält deine normalen Schwankungen von Tag zu Tag und die Unsicherheit über dein Tempo. Sie gilt, wenn du ähnlich weitertrainierst. Verletzungen und Pausen kann sie nicht vorhersehen.</p><p class="note">Dies ist eine statistische Schätzung.</p></div>` }),

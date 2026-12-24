@@ -295,5 +295,9 @@ await scenario('Zeitplaner behält Anpassungen, Bestwert folgt der Korrektur, Be
   });
   assert.deepEqual({ best, after }, { best: true, after: false });
 });
+await scenario('Ziel ohne Eintrag führt nicht in eine Schleife', 2, async ({ page, go }) => {
+  await go('#/analyse'); await go(`#/ziel/${uuid(1)}`); await page.waitForTimeout(200); await page.goBack(); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => location.hash), '#/analyse');
+});
 await browser.close(); server.close();
 console.log(failed ? `${failed} fehlgeschlagen` : 'Alle Browser-Tests bestanden'); process.exit(failed ? 1 : 0);

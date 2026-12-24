@@ -123,7 +123,9 @@ test('Nach langer Pause gilt der Wiedereinstieg in jedem Modus; Übungswechsel a
   const ex = exMap.get('bench'), rack = [20, 22, 24, 26, 28, 30, 33, 36, 38], base = { ex, params, rack, now };
   const old = [...log(ago(40), 'bench', 38, [5, 5, 5], { dup_mode: 'kraft' }), ...log(ago(42), 'bench', 33, [9, 9, 9])], back = log(ago(2), 'bench', 28, [8, 8, 8]);
   const r = recommend({ ...base, sets: [...old, ...back], mode: 'kraft', resumed: ago(2) });
-  assert.ok(r.weight < 33, `nicht wieder altes Gewicht: ${r.weight}`);
+  assert.ok(r.weight < 38 && r.weight > 28, `weniger als vor der Pause, aber kein Absturz: ${r.weight}`);
+  const long = [...log(ago(200), 'bench', 38, [5, 5, 5], { dup_mode: 'kraft' }), ...log(ago(202), 'bench', 33, [9, 9, 9]), ...back];
+  assert.ok(recommend({ ...base, sets: long, mode: 'kraft', resumed: ago(2) }).weight <= 30, 'nach sehr langer Pause zählt nur der Wiedereinstieg');
   // Muskel durchgehend trainiert (resumed: null): die eigene Lücke der Übung löscht den Verlauf nicht
   assert.ok(recommend({ ...base, sets: [...old, ...back], mode: 'kraft', resumed: null }).weight >= r.weight);
 });
@@ -136,4 +138,11 @@ test('Unterstützte Übung: Pause und Verfehlen führen zu mehr Hilfe, ohne Hilf
 test('Grosser Sprung: nie ein Gewicht über dem geschätzten Maximum', () => {
   const ex = exMap.get('bench'), sets = [...log(ago(7), 'bench', 16, [14, 14, 14]), ...log(ago(3), 'bench', 16, [14, 14, 14])];
   assert.equal(recommend({ ex, sets, params, now, mode: 'hyper', rack: [16, 24] }).weight, 16);
+});
+
+test('Unterstützte Übung: jeder Modus behält seine eigene Hilfe', () => {
+  const ex = mk('dip', 'Assisted Dip', { meta: { primary: ['chest'], secondary: ['triceps'], load: 'bodyweight', tracking: 'assisted' }, movement_patterns: ['vertical_push'] });
+  const sets = [9, 6].flatMap(d => log(ago(d), 'dip', 12, [5, 5], { dup_mode: 'kraft' })).concat(log(ago(3), 'dip', 26, [10, 10]));
+  assert.equal(recommend({ ex, sets, params, now, mode: 'kraft', rack: null }).weight, 12);
+  assert.equal(recommend({ ex, sets, params, now, mode: 'hyper', rack: null }).weight, 26);
 });

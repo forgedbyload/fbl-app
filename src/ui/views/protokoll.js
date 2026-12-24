@@ -55,7 +55,9 @@ const H = {
     off?.(); off = null;
     // Die A/B-Woche zählt Trainings: Ein älteres zu löschen darf die laufende Woche nicht verschieben
     const cyc = store.setting('week_cycle', {}), begun = weekSince(store.get('training_log'), cyc), every = cyc.every || 6;
-    if (w.log && begun && w.log.date < begun) store.saveSetting('week_cycle', { ...cyc, shift: ((cyc.shift || 0) + 1) % (2 * every) });
+    const logs = [...store.get('training_log')].sort((a, b) => (a.date + (a.created_at || '')).localeCompare(b.date + (b.created_at || '')));
+    const older = logs.findIndex(l => l.id === w.log?.id) < logs.length - (logs.length + (cyc.shift || 0)) % every;
+    if (w.log && begun && older && (w.log.date < begun || begun === cyc.since)) store.saveSetting('week_cycle', { ...cyc, shift: ((cyc.shift || 0) + 1) % (2 * every) });
     await store.removeMany('set_log', w.sets.map(s => s.id)); if (w.log) await store.remove('training_log', w.log.id);
     go('analyse/verlauf'); toast('Training gelöscht');
   },
