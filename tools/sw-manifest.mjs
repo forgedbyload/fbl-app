@@ -10,8 +10,10 @@ export function build() {
   const h = crypto.createHash('sha256');
   for (const f of files) { let b = fs.readFileSync(path.join(root, f)); if (!/\.(woff2|png)$/.test(f)) b = Buffer.from(b.toString('utf8').replace(/\r\n/g, '\n')); h.update(f).update(b); }
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  const block = `/* manifest:start */\nconst VERSION = '${h.digest('hex').slice(0, 10)}';\nconst FILES = ${JSON.stringify(files, null, 2)};\n/* manifest:end */`;
-  return { sw, next: sw.replace(/\/\* manifest:start \*\/[\s\S]*?\/\* manifest:end \*\//, block), files };
+  const lib = fs.existsSync(path.join(root, 'assets/library')) ? walk('assets/library').filter(f => f.endsWith('.json')).sort() : [], hl = crypto.createHash('sha256');
+  for (const f of lib) hl.update(f).update(fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'));
+  const block = `/* manifest:start */\nconst VERSION = '${h.digest('hex').slice(0, 10)}';\nconst LIBRARY = '${hl.digest('hex').slice(0, 10)}';\nconst FILES = ${JSON.stringify(files, null, 2)};\n/* manifest:end */`;
+  return { sw, next: sw.replace(/\/\* manifest:start \*\/[\s\S]*?\/\* manifest:end \*\//, block), files, lib };
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { sw, next, files } = build();

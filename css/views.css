@@ -89,3 +89,8 @@ body.focus #app { padding-bottom: calc(300px + var(--safe-b)); }
 details .chips { margin-top: var(--s2); } summary { cursor: pointer; list-style: none; min-height: 48px; display: flex; align-items: center; font-weight: 600; } summary::-webkit-details-marker { display: none; }
 summary::after { content: ''; width: 8px; height: 8px; border-right: 1.75px solid var(--muted); border-bottom: 1.75px solid var(--muted); transform: rotate(45deg); margin: 0 4px 0 auto; transition: transform .14s; } details[open] > summary::after { transform: rotate(-135deg); }
 .sw { display: grid; grid-template-columns: 1fr 84px 84px; gap: var(--s2); align-items: center; margin-top: var(--s2); }
+
+/* Bibliothek */
+.steps { display: grid; gap: 10px; padding-left: 20px; margin-top: var(--s3); min-height: 60px; } .steps li::marker { color: var(--muted); } .steps li { padding-left: 4px; }
+.media.none { aspect-ratio: auto; background: var(--surface); } .media.none .note { color: var(--muted); padding: var(--s4); }
+.picker-foot { margin-top: auto; } .sheet .item .grow { min-width: 0; }

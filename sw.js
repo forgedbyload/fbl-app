@@ -1,7 +1,8 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '51370413db';
+const VERSION = '26758dfb8f';
+const LIBRARY = '25032d93c5';
 const FILES = [
   "assets/fonts/inter.woff2",
   "assets/icons/apple-touch-180.png",
@@ -23,6 +24,7 @@ const FILES = [
   "src/core/coach.js",
   "src/core/export.js",
   "src/core/idb.js",
+  "src/core/library.js",
   "src/core/store.js",
   "src/core/workout.js",
   "src/engine/analytics.js",
@@ -42,6 +44,7 @@ const FILES = [
   "src/ui/common.js",
   "src/ui/dom.js",
   "src/ui/figure.js",
+  "src/ui/library.js",
   "src/ui/musclemap.js",
   "src/ui/views/analyse.js",
   "src/ui/views/einstellungen.js",
@@ -54,16 +57,27 @@ const FILES = [
 ];
 /* manifest:end */
 const CACHE = `fbl-${VERSION}`;
+const LIB = `fbl-lib-${LIBRARY}`; // Bibliotheksdaten: erst bei Bedarf geladen, danach offline verfügbar, unabhängig von App-Updates
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', ...FILES].map(f => new Request(f, { cache: 'reload' })))));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fbl-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fbl-') && k !== CACHE && k !== LIB).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Supabase nie zwischenspeichern
+  if (/\/assets\/library\/[^/]+\.json$/.test(u.pathname)) {
+    e.respondWith((async () => {
+      const c = await caches.open(LIB), hit = await c.match(e.request, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(e.request, { cache: 'no-cache' });
+      if (res.ok) await c.put(e.request, res.clone());
+      return res;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     const hit = await c.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });

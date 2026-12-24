@@ -35,11 +35,19 @@ export const PATTERNS = {
 export const LOADS = {
   barbell: 'Langhantel', dumbbell_1x: '1 Kurzhantel', dumbbell_2x: '2 Kurzhanteln',
   kettlebell_1x: '1 Kettlebell', kettlebell_2x: '2 Kettlebells', bodyweight: 'Körpergewicht',
+  cable: 'Kabelzug', machine: 'Maschine', band: 'Band', plate: 'Hantelscheibe', medicine_ball: 'Medizinball',
 };
 export const LOADS_SHORT = {
   barbell: 'LH', dumbbell_1x: '1 KH', dumbbell_2x: '2 KH', kettlebell_1x: '1 KB', kettlebell_2x: '2 KB', bodyweight: 'KG',
 };
 export const NEEDS = { dumbbell: 'Kurzhanteln', kettlebell: 'Kettlebell', bench: 'Bank', barbell: 'Langhantel', anchor: 'Zugturm/Band' };
+/** Weitere Geräte aus der Bibliothek; in den Einstellungen unter «Weitere Geräte». */
+export const NEEDS_MORE = {
+  pullup_bar: 'Klimmzugstange', dip_bars: 'Barren', machine: 'Maschine', smith: 'Multipresse', ez_bar: 'SZ-Stange', trap_bar: 'Trap Bar', landmine: 'Landmine', plate: 'Hantelscheibe', rack: 'Rack',
+  box: 'Kiste', step: 'Stufe', low_bar: 'Niedrige Stange', rings: 'Ringe', suspension: 'Schlingentrainer', stability_ball: 'Gymnastikball', medicine_ball: 'Medizinball', sliders: 'Gleitscheiben',
+  preacher: 'Scottbank', hyper_bench: 'Rückenstreckerbank', ghd: 'GHD-Gerät', safety_bar: 'Safety Bar', ab_wheel: 'Bauchroller', foam_roller: 'Faszienrolle', stick: 'Stab', towel: 'Handtuch',
+  rope: 'Springseil', battle_rope: 'Battle Rope', sled: 'Schlitten', sandbag: 'Sandsack', gripper: 'Griffkrafttrainer', pushup_bars: 'Liegestützgriffe', anchor_feet: 'Fussfixierung',
+};
 export const TRACKING = { weight: 'Gewicht × Wdh.', bodyweight: 'Körpergewicht × Wdh.', assisted: 'Unterstützt', time: 'Zeit' };
 
 const COMPOUND = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'hip_hinge', 'squat', 'lunge']);

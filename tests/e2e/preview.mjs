@@ -1,0 +1,24 @@
+// Prüft die Vorschau-Version: Start mit Beispieldaten, keine Verbindung nach aussen, eigener Speicher, offline nutzbar.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { buildPreview } from '../../tools/preview.mjs';
+import { serve } from '../../tools/serve.mjs';
+const { out } = buildPreview(), srv = await serve(8798, out), base = 'http://localhost:8798/';
+const b = await chromium.launch({ channel: 'chrome' }), ctx = await b.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage();
+const foreign = [], errors = [];
+ctx.on('request', r => { if (!r.url().startsWith(base) && !/^(blob|data):/.test(r.url())) foreign.push(r.url()); });
+page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+try {
+  await page.goto(base); await page.click('text=Mit Beispieldaten starten');
+  await page.waitForSelector('text=Vorschau'); await page.click('[data-act=start]'); await page.click('.dock-ok'); await page.waitForSelector('.set.done');
+  await page.waitForTimeout(800);
+  assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name)), ['fbl-preview'], 'eigene Datenbank');
+  await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(500);
+  await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.set.done');
+  await ctx.setOffline(false);
+  const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => 'offen', () => 'gesperrt'));
+  assert.equal(blocked, 'gesperrt', 'Content-Security-Policy sperrt fremde Server');
+  assert.deepEqual(foreign.filter(u => !u.startsWith('https://example.com')), [], 'keine Anfragen nach aussen');
+  assert.deepEqual(errors.filter(e => !/example\.com|Content Security|ERR_INTERNET/.test(e)), []);
+  console.log('✔ Vorschau: getrennt, ohne Aussenverbindung, offline nutzbar');
+} finally { await b.close(); srv.close(); }

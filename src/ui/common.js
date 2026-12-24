@@ -2,6 +2,7 @@
 import { html, raw, render, icon, sheet, toast, settled } from './dom.js';
 import { store } from '../core/app-store.js';
 import { figure } from './figure.js';
+import { openLibrary, ready, owned, find, libRow, adopt } from './library.js';
 import { rackFor } from '../core/coach.js';
 import { fmt, parseDate, WEEKDAYS } from '../engine/util.js';
 import { PARAMS } from '../engine/params.js';
@@ -36,7 +37,7 @@ export async function fillMedia(el, ex) {
   if (url && store.mediaMime(ex.id)?.startsWith('video/')) { render(el, html`<video src="${url}" muted loop playsinline autoplay aria-label="Ausführung: ${ex.name}"></video>`); el.firstChild.play?.().catch(() => {}); }
   else if (url) render(el, html`<img src="${url}" alt="Ausführung: ${ex.name}">`);
   else if (f) render(el, html`${raw(f)}`);
-  else render(el, html`<p class="note">${store.thumb(ex.id) ? 'Die Animation ist noch nicht auf diesem Gerät. Mit Internetverbindung wird sie einmalig geladen.' : 'Für diese Übung ist noch keine Animation hinterlegt.'}</p>`);
+  else { el.classList.toggle('none', !store.thumb(ex.id)); render(el, html`<p class="note">${store.thumb(ex.id) ? 'Die Animation ist noch nicht auf diesem Gerät. Mit Internetverbindung wird sie einmalig geladen.' : 'Für diese Übung ist noch keine Animation hinterlegt.'}</p>`); }
 }
 export function showMedia(ex) {
   const s = sheet({ title: ex.name, content: html`<div class="media"></div>${store.setting('notes', {})[ex.id] ? html`<p class="sheet-text" style="margin-top:12px">${store.setting('notes', {})[ex.id]}</p>` : ''}` });
@@ -53,9 +54,25 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
       const sug = !q && !region ? suggested.map(s => ({ ...s, ex: store.exMap().get(s.exercise_id) })).filter(s => s.ex) : [];
       const row = (e, sub) => html`<button class="item" data-act="pick" data-id="${e.id}" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span>${sub ? html`<span class="s" style="display:block">${sub}</span>` : ''}</span>${sel.has(e.id) ? icon('check') : ''}</button>`;
       return html`${sug.length ? html`<h3 class="h2" style="margin-top:12px">Passende Alternativen</h3><div class="list">${sug.map(s => row(s.ex, s.text))}</div><h3 class="h2" style="margin-top:20px">Alle Übungen</h3>` : ''}
-        ${hit.length ? html`<div class="list">${hit.filter(e => !mode || (e.dup_modes || []).includes(mode)).map(e => row(e))}${mode ? hit.filter(e => !(e.dup_modes || []).includes(mode)).map(e => row(e, 'Nicht für diesen Modus markiert')) : ''}</div>` : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`}`;
+        ${hit.length ? html`<div class="list">${hit.filter(e => !mode || (e.dup_modes || []).includes(mode)).map(e => row(e))}${mode ? hit.filter(e => !(e.dup_modes || []).includes(mode)).map(e => row(e, 'Nicht für diesen Modus markiert')) : ''}</div>` : q ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`}${library(hit.length)}`;
     };
-    const s = sheet({
+    // Bibliothek erst beim Suchen laden; offline ohne früheren Abruf bleibt es bei den eigenen Übungen
+    let failed = false;
+    const refresh = () => { if (s?.body.isConnected) render(s.body.querySelector('.rows'), rows()); };
+    const library = own => {
+      if (q.length < 2) return '';
+      if (failed) return own ? '' : html`<p class="empty">Keine eigene Übung passt. Die Bibliothek ist offline noch nicht verfügbar.</p>`;
+      if (!ready()) { openLibrary().then(refresh, () => { failed = true; refresh(); }); return ''; }
+      const mine = owned(), hit = find(q, { region, limit: 60 }).rows.filter(e => !mine.has(e.id)).slice(0, 15);
+      return hit.length ? html`<h3 class="h2" style="margin-top:20px">Aus der Bibliothek</h3><div class="list">${hit.map(e => libRow(e, { act: 'pickLib', mark: sel.has(`lib:${e.id}`) ? icon('check') : '' }))}</div>` : own ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`;
+    };
+    let s = null;
+    const toggle = id => {
+      if (!sel.delete(id)) sel.add(id);
+      refresh();
+      const b = s.body.querySelector('[data-act=done]'); b.disabled = !sel.size; b.textContent = sel.size ? `${plural(sel.size, 'Übung', 'Übungen')} hinzufügen` : 'Auswählen';
+    };
+    s = sheet({
       title, className: 'tall', onClose: () => res(result),
       content: html`<div class="picker-top"><input class="input" type="search" placeholder="Übung suchen" data-input="q" aria-label="Übung suchen">
         <div class="chips scroll">${[['', 'Alle'], ...Object.entries(REGIONS)].map(([k, l]) => html`<button class="chip" data-act="region" data-k="${k}" aria-pressed="${k === ''}">${l}</button>`)}</div></div>
@@ -66,11 +83,10 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
         pick: el => {
           const id = el.dataset.id;
           if (!multi) { result = [id]; s.close(); return; }
-          if (!sel.delete(id)) sel.add(id);
-          render(s.body.querySelector('.rows'), rows());
-          const b = s.body.querySelector('[data-act=done]'); b.disabled = !sel.size; b.textContent = sel.size ? `${plural(sel.size, 'Übung', 'Übungen')} hinzufügen` : 'Auswählen';
+          toggle(id);
         },
-        done: () => { result = [...sel]; s.close(); },
+        pickLib: async el => { if (multi) { toggle(`lib:${el.dataset.id}`); return; } result = [await adopt(el.dataset.id)]; s.close(); },
+        done: async () => { result = []; for (const id of sel) result.push(id.startsWith('lib:') ? await adopt(id.slice(4)) : id); s.close(); },
       },
     });
   });

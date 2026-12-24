@@ -159,6 +159,21 @@ await scenario('Werte im Dock: tippen, halten, Reserve, Vorschlag', 2, async ({ 
   await page.click('.dock-ok'); await page.click('.dock-rir [data-v="2"]'); await page.waitForSelector('.set.done .set-prev:has-text("RIR 2")'); assert.equal(await page.locator('.dock-rir').count(), 0);
 });
 
+await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline', 2, async ({ page, fake, ctx, go, synced }) => {
+  await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await go('#/uebungen'); assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('assets/library')).length), 0, 'Bibliothek lädt nicht beim Start');
+  await page.click('[data-act=tab][data-k=lib]'); await page.waitForSelector('[data-act=lib]');
+  await page.fill('input[type=search]', 'goblet squat'); await page.waitForSelector('[data-act=lib] svg');
+  await page.locator('[data-act=lib]').first().click(); await page.click('.sheet [data-act=take]'); await page.waitForFunction(() => /uebungen\/0000/.test(location.hash)); // schon vorhanden, kein Duplikat
+  assert.equal((await synced(), fake.T.exercises.size), 8);
+  await go('#/uebungen'); await page.fill('input[type=search]', 'arnold press'); await page.locator('[data-act=lib]').first().click(); await page.waitForSelector('.steps li:nth-child(2)');
+  await page.click('.sheet [data-act=take]'); await page.waitForSelector('#how:not([hidden])'); await page.waitForTimeout(1500); await synced();
+  const neu = [...fake.T.exercises.values()].find(e => e.meta?.library_id); assert.ok(neu && neu.meta.primary.includes('front_delts')); assert.equal(fake.T.exercises.size, 9);
+  await ctx.setOffline(true); fake.offline = true; await go('#/heute'); await page.reload(); await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  await page.click('text=Übung hinzufügen'); await page.fill('.sheet input[type=search]', 'kurzhantel curl'); await page.locator('[data-act=pickLib]').first().click(); await page.click('.picker-foot [data-act=done]');
+  await page.waitForFunction(() => document.querySelectorAll('.ex').length === 4); await ctx.setOffline(false); fake.offline = false;
+});
+
 await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async ({ page, go }) => {
   await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
   const menu = async (i, act) => { await page.locator('.ex [data-act=itemMenu]').nth(i).click(); await page.click(`.menu [data-act=${act}]`); await page.waitForTimeout(350); };
