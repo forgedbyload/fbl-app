@@ -1,11 +1,11 @@
 // Prüft die Vorschau-Version: Start mit Beispieldaten, keine Verbindung nach aussen, eigener Speicher, offline nutzbar.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { chromium } from 'playwright-core';
+import { launch } from '../browser.mjs';
 import { buildPreview } from '../../tools/preview.mjs';
 import { serve } from '../../tools/serve.mjs';
 const { out } = buildPreview(), srv = await serve(8798, out), base = 'http://localhost:8798/';
-const b = await chromium.launch({ channel: 'chrome' }), ctx = await b.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage();
+const b = await launch(), ctx = await b.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage();
 const foreign = [], errors = [];
 ctx.on('request', r => { if (!r.url().startsWith(base) && !/^(blob|data):/.test(r.url())) foreign.push(r.url()); });
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

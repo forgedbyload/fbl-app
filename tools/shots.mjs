@@ -1,7 +1,7 @@
 // Screenshots aller Hauptansichten mit erfundenen Daten. node tools/shots.mjs <Ausgabeordner> [--root <App-Ordner>] [--only name,…] [--w 412 --h 915] [--theme dark,light]
 import path from 'node:path';
 import fs from 'node:fs';
-import { chromium } from 'playwright-core';
+import { launch } from '../tests/browser.mjs';
 import { serve } from './serve.mjs';
 import { demo } from './preview-demo.js';
 import { fakeSupabase } from '../tests/e2e/server.mjs';
@@ -9,7 +9,7 @@ const opt = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ?
 const out = process.argv[2], W = +opt('w', 412), H = +opt('h', 915), only = opt('only', '').split(',').filter(Boolean);
 fs.mkdirSync(out, { recursive: true });
 const d = demo(), port = 8860 + Math.floor(Math.random() * 30), server = await serve(port, path.resolve(opt('root', '.')));
-const browser = await chromium.launch({ channel: 'chrome', headless: true }), ex = n => d.exercises.find(e => e.name === n).id;
+const browser = await launch(), ex = n => d.exercises.find(e => e.name === n).id;
 const VIEWS = { heute: '#/heute', plan: '#/plan', session: `#/plan/${d.sessions[2].id}`, zeitplaner: '#/generator?min=40', uebungen: '#/uebungen', uebung: `#/uebungen/${ex('DB Bench Press')}`, formular: '#/uebungen/neu', fortschritt: '#/analyse/fortschritt', verlauf_uebung: `#/analyse/uebung/${ex('DB Bench Press')}`, muskeln: '#/analyse/muskeln', verlauf: '#/analyse/verlauf', programme: '#/plan/vorlagen', programm: '#/programm/oberunter4', grundlagen: '#/programm/grundlagen', ueberblick: '#/analyse', ziel: `#/ziel/${ex('DB Bench Press')}`, ziel_setzen: `#/ziel/${ex('DB Bench Press')}/setzen`, ziel_neu: '#/ziel/neu', protokoll: `#/training/${d.training_log.at(-1).id}`, einstellungen: '#/einstellungen' };
 for (const theme of opt('theme', 'dark,light').split(',')) {
   const fake = fakeSupabase({ ...d, user_settings: d.user_settings.map(x => ({ ...x })) }, { schema: 2 }), ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-CH', serviceWorkers: 'block' });

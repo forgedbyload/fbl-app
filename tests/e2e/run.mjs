@@ -1,7 +1,7 @@
 // Browser-Tests der ganzen App gegen eine Supabase-Attrappe. Aufruf: npm run build:sw && npm run test:e2e
 // Benötigt ein installiertes Google Chrome. Alle Daten sind erfunden.
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { launch } from '../browser.mjs';
 import { serve } from '../../tools/serve.mjs';
 import { fakeSupabase } from './server.mjs';
 /** waitForFunction wartet bei asynchronen Bedingungen nicht auf «true»; deshalb hier selbst abfragen. */
@@ -29,7 +29,7 @@ function data() {
 }
 
 const PORT = 8791, server = await serve(PORT);
-const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const browser = await launch();
 let failed = 0;
 async function scenario(name, schema, fn) {
   if (process.argv[2] && !name.includes(process.argv[2])) return;
