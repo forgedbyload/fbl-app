@@ -1,5 +1,6 @@
 // Prüft die Vorschau-Version: Start mit Beispieldaten, keine Verbindung nach aussen, eigener Speicher, offline nutzbar.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { buildPreview } from '../../tools/preview.mjs';
 import { serve } from '../../tools/serve.mjs';
@@ -22,5 +23,13 @@ try {
   assert.ok((await page.evaluate(() => caches.keys())).every(k => k.startsWith('vorschau-')), 'eigener Cache-Name, auch wenn beide Fassungen auf derselben Adresse liegen');
   const sw = (await import('node:fs')).readFileSync(`${out}/sw.js`, 'utf8'); assert.ok(!/['`]fbl-/.test(sw), 'Vorschau fasst Caches der echten App nicht an');
   assert.deepEqual(errors.filter(e => !/example\.com|Content Security|ERR_INTERNET/.test(e)), []);
+  // Update noch in der allerersten Sitzung: die Seite muss neu laden, sonst mischen sich alte und neue Module
+  const c2 = await b.newContext(), p2 = await c2.newPage(), sw2 = `${out}/sw.js`;
+  await p2.goto(base); await p2.click('text=Mit Beispieldaten starten'); await p2.waitForFunction(() => navigator.serviceWorker.controller);
+  await p2.evaluate(() => { window.alt = true; });
+  fs.writeFileSync(sw2, fs.readFileSync(sw2, 'utf8').replace(/VERSION = '[^']*'/, "VERSION = 'vorschau-test'"));
+  await p2.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await p2.click('#toast button:has-text("Aktualisieren")'); await p2.waitForFunction(() => !window.alt);
+  await p2.click('#nav a[href="#/analyse"]'); await p2.waitForSelector('.v-analyse .cal');
   console.log('✔ Vorschau: getrennt, ohne Aussenverbindung, offline nutzbar');
-} finally { await b.close(); srv.close(); }
+} finally { await b.close(); srv.close(); buildPreview(); }

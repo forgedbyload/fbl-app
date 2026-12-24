@@ -26,7 +26,7 @@ async function route() {
   if (name === 'training' && parts.length > 1) name = 'protokoll';
   const me = ++seq;
   let mod;
-  try { mod = await VIEWS[name](); } catch { toast('Diese Ansicht konnte nicht geladen werden. Bitte neu laden.'); return; }
+  try { mod = await VIEWS[name](); } catch { toast('Diese Ansicht konnte nicht geladen werden', { label: 'Neu laden', run: async () => { await store.flush(); location.reload(); } }); return; }
   if (me !== seq) return; // inzwischen weiter navigiert
   if (current) scroll.set(current, scrollY);
   view?.unmount?.();
@@ -160,7 +160,8 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
     if (reg.waiting) offer(reg.waiting);
     reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); }); });
   }).catch(() => {});
-  const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); });
+  // Die erste Übernahme gehört zur Installation. Jede weitere ist ein Update: ohne Neuladen träfen alte Module auf neue.
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
 }
 boot();
