@@ -1,6 +1,6 @@
 # Stand
 
-24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 sind getestet und warten auf Freigabe.
+24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 folgten am selben Tag, 67 Animationen liegen im Dateispeicher (8,6 statt 67 MB). Die Originale stehen zusätzlich noch in `gif_base64`.
 
 ## Prüfstand
 «Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
