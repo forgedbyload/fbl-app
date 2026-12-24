@@ -30,6 +30,6 @@ try {
   fs.writeFileSync(sw2, fs.readFileSync(sw2, 'utf8').replace(/VERSION = '[^']*'/, "VERSION = 'vorschau-test'"));
   await p2.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
   await p2.click('#toast button:has-text("Aktualisieren")'); await p2.waitForFunction(() => !window.alt);
-  await p2.click('#nav a[href="#/analyse"]'); await p2.waitForSelector('.v-analyse .cal');
+  await p2.click('#nav a[href="#/analyse"]'); await p2.waitForSelector('.v-analyse .ring');
   console.log('✔ Vorschau: getrennt, ohne Aussenverbindung, offline nutzbar');
 } finally { await b.close(); srv.close(); buildPreview(); }

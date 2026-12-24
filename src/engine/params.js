@@ -64,6 +64,9 @@ export const PARAMS = {
     flattenWeeks: 26,              // so schnell flacht der Zuwachs ab (logarithmischer Verlauf)
     horizonWeeks: 26, maxWeeks: 104, // Ausblick; spätere Termine gelten als nicht absehbar
   },
+  curves: { minPoints: 5, minSpanDays: 28, smoothDays: 18, aheadWeeks: 12 }, // Verlauf je Übung: Schwelle, Glättung, Ausblick
+  // Trainingsreiz im Jahresring: Aufbau ab buildSets pro Woche im Schnitt, Erhalt bis keepWeeks ohne Reiz
+  stimulus: { buildSets: 5, averageWeeks: 4, minSets: 0.5, keepWeeks: 3 },
   duration: {
     repSeconds: 3.5, setup: 45, transition: 40, supersetSwitch: 20, warmupSet: 60, generalWarmup: 120,
     holdSeconds: 40,          // Dauer eines Halte-Satzes

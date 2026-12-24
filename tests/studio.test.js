@@ -62,6 +62,7 @@ test('Ablauf: Referenz, Datei, Analyse, Freigabe, Export, Duplikat', { timeout: 
   const up = (await post('upload?name=goblet%20squat.mp4', null, fs.readFileSync(src))).body; await s.idle(); let a = s.lib.get(up.id);
   assert.equal(a.exercise.name, 'Goblet Squat'); assert.ok(Math.abs(a.suggestion.period - 3) < 0.2, `Periode ${a.suggestion.period}`);
   assert.equal((await post(`asset/${a.id}/approve`)).status, 400); // Lizenzstatus ist Pflicht
+  for (const status of ['erfunden', 'constructor']) assert.equal((await post(`asset/${a.id}/edit`, { rights: { status } })).status, 400);
   await post(`asset/${a.id}/edit`, { rights: { status: 'ungeklärt' } }); const ok = await post(`asset/${a.id}/approve`); assert.equal(ok.status, 200, ok.body.error); a = s.lib.get(a.id);
   const info = await F.probe(path.join(dir, a.output.file)); assert.equal(info.audio, false); assert.equal(info.codec, 'vp9'); assert.ok(Math.abs(info.duration - (a.edit.end - a.edit.start)) < 0.15); assert.match(a.output.thumb, /^data:image\/webp;base64,/);
   const p = previewFile(s.lib); assert.deepEqual(Object.keys(p.media[0]), ['id', 'mime', 'data', 'thumb']); assert.equal(p.media[0].mime, 'video/webm');

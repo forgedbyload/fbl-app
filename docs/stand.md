@@ -20,12 +20,16 @@
 | Persönliche Ziele mit Prognose | Browser-Test mit Abgleich auf ein zweites Gerät; Bandbreite an einem echten Verlauf zurückgerechnet ([algorithmus.md](algorithmus.md)) |
 | Programm in den Plan übernehmen und rückgängig machen | Browser-Test: alter Plan im Archiv, Verlauf unverändert, Rückgängig stellt den Plan wieder her |
 
+| Analyse mit Jahresring, Kurven und Punktmatrix | Browser-Test mit Filter, Suche, Lücken und Tastatur, dazu Sichtprüfung mit einem echten Backup |
+| Getrennte Konten, Teilabgleich | Browser-Tests, Migrationen in lokaler PostgreSQL-Instanz geprüft und produktiv eingespielt |
+
 ### Umgesetzt, aber noch nicht ausreichend geprüft
 | Funktion | Was fehlt |
 |---|---|
 | Programme | Abdeckung, Erholung und Dauer mit einem echten Backup nachgerechnet. Die Zusammenstellung hat keine Fachperson beurteilt. |
 | Nutzung auf dem Telefon | Bisher nur Chrome auf dem Desktop. Vibration, Ton und Pausenende bei gesperrtem Bildschirm, Installation in Vanadium und Bedienung mit verschwitzten Händen zeigt erst das Gerät. |
-| Abgleich mit der echten Datenbank | Schreibend nur gegen eine Attrappe getestet |
+| Konto in der App erstellen | Browser-Test gegen eine Attrappe. Auf dem echten Server wurde noch kein Konto auf diesem Weg erstellt. |
+| Zonen der Körperkarte | Zuordnung über die ganze Bibliothek automatisch geprüft und stichprobenweise gelesen. Die Stufen sind Faustwerte ([algorithmus.md](algorithmus.md)). |
 | Trainingsvorschläge | Verhalten in 15 mehrwöchigen Szenarien geprüft. Ob sie sich im Training gut anfühlen, zeigt erst die Nutzung. |
 | Metadaten der Bibliothek | Aufbau automatisch geprüft, rund 120 Einträge gelesen. Eine fachkundige Durchsicht aller 1054 fehlt. |
 | Media Studio | Ablauf im Browser und Erkennung mit synthetischen Clips geprüft, dazu nur drei echte Videos. Upload nie gegen die echte Datenbank ausgeführt. |
@@ -40,8 +44,8 @@
 
 ### Nicht umgesetzt
 - Übernahme eines in der alten App begonnenen Trainings. Vor dem Umstieg beenden.
-- Inkrementeller Abgleich. Jeder Start lädt alle Sätze, heute rund 0.3 MB.
-- Mehrere Konten, Android-Paket für den Play Store.
+- Android-Paket für den Play Store.
+- Passwort per E-Mail zurücksetzen.
 
 ### Bekannte Grenzen
 - Nur mit einer Langhantel und ohne Bank fehlt im Startplan eine Trizepsübung, weil die Bibliothek dafür immer eine Bank verlangt.
@@ -73,12 +77,14 @@ Chrome auf dem Desktop, 412 × 915, 150 ms Latenz, 1.6 Mbit/s, erfundener Verlau
 
 Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der Trainingsstart wird pro Durchgang nur einmal gemessen und lag in drei Durchgängen bei 171, 175 und 273 ms. «Übungen öffnen» und «Analyse öffnen» sind in den Medianen etwas langsamer als in Phase 1. Die Datenmenge pro Start blieb bei 300 kB. Nach dem Einbau von Überblick und Programmen wurde auf einem ausgelasteten Rechner abwechselnd mit der veröffentlichten Fassung gemessen: Alle Werte lagen in derselben Streuung, die Tabelle stammt aus der ruhigen Messung davor. Mit 1021 eigenen Übungen startet die App in 648 ms, die Übungsliste öffnet in 407 ms und jede Eingabe in der Suche braucht 189 ms.
 
+Die neue Analyse wurde am 24.12.2026 auf einem ausgelasteten Rechner geprüft, deshalb zählt nur der Vergleich. Im selben Browser abwechselnd gemessen (je neun Läufe, CPU 4x) lagen Neustart und Öffnen der Analyse im Median bei 1293 und 511 ms, in der Fassung davor bei 1914 und 988 ms. Daraus folgt nur, dass nichts langsamer wurde. Die Tabelle oben stammt aus der Zeit davor.
+
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 24 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 25 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 203 Tests, 24 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 24.12.2026: 218 Tests, 25 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 Browser-Skripte starten nur über `tests/browser.mjs`. Das installierte Chrome löst bei jedem frischen Profil eine fehlgeschlagene Windows-Anmeldung aus und führte am 24.12.2026 achtmal zur Kontosperre.
 
@@ -110,11 +116,11 @@ Vier Prüfer haben Logik, Abgleich, Oberfläche und die neuen Ziele getrennt unt
 | Beweglichkeits-Training wiederholen führte zu einer leeren Ansicht | Die Übungen der Session werden übernommen |
 | Bei unterstützten Übungen rechnete die App in die falsche Richtung | Eigene Regeln, Unterstützung zählt nicht als bewegtes Gewicht |
 
-Offen aus der ersten Prüfung: Im Media Studio führt ein unbekannter Rechtestatus zu Fehler 500 statt 400, die Eingabe wird trotzdem abgelehnt. Nicht geprüft wurden ein echtes Android-Gerät, TalkBack, der Upload von MP4 und das Einlesen von Medien in der Vorschau.
+Ein unbekannter Rechtestatus im Media Studio ergibt jetzt Fehler 400 statt 500. Nicht geprüft wurden ein echtes Android-Gerät, TalkBack, der Upload von MP4 und das Einlesen von Medien in der Vorschau.
 
 ## Fahrplan
-1. Vorschau auf dem Telefon ausprobieren und Rückmeldungen einarbeiten
-2. Nach Freigabe veröffentlichen, einige Tage nutzen, dann Migration 002 ([deployment.md](deployment.md))
-3. GIFs ersetzen: eigene Aufnahmen über das Media Studio oder eigene Animationen, sofern die zehn Muster fachlich bestehen
+1. App auf dem Telefon nutzen und Rückmeldungen einarbeiten, dabei Installation, Ton bei gesperrtem Bildschirm und TalkBack prüfen
+2. Original-GIFs aus der Datenbank entfernen (Migration 003), sobald eine Sicherung bestätigt ist. Das lässt sich nicht rückgängig machen.
+3. GIFs mit ungeklärten Rechten ersetzen: eigene Aufnahmen über das Media Studio oder eigene Animationen
 4. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
-5. Bei Bedarf: Körpergewicht erfassen, inkrementeller Abgleich ab etwa 5000 Sätzen, Android-Paket
+5. Bei Bedarf: Körpergewicht erfassen, Android-Paket

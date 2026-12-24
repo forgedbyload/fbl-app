@@ -3,7 +3,7 @@
 Trainings-App für den Eigengebrauch auf Android (GrapheneOS, Vanadium). Sie soll beim Training weniger Aufmerksamkeit kosten als ein Notizbuch und bei der Planung die Arbeit abnehmen. Eine spätere Veröffentlichung bleibt möglich, bestimmt aber heute keine Entscheide.
 
 ## Analyse, Plan und Programme
-Der Einstieg in die Analyse ist der Überblick mit den persönlichen Zielen und ihrer Prognose, Trainingskalender, Wochensäulen, Kraftkurven, Muskeln über acht Wochen und Balance. Der Plan zeigt je Muskel und Wochentag die Sätze und prüft vier Grundregeln, die Seite «So funktioniert dein Plan» erklärt sie. Unter «Vorlagen» stehen sechs Programme nach Trainingstagen geordnet, darunter eigene Vorlagen. Ein Programm ersetzt den Plan nur nach Bestätigung, die bisherigen Sessions kommen ins Archiv.
+Die Analyse hat vier Ansichten. Der **Überblick** zeigt den Jahresring, die persönlichen Ziele mit Prognose und die laufende Woche. **Fortschritt** zeigt die Kurven der häufigsten Planübungen, dazu Suche und Filter; Übungen mit zu wenig Daten stehen in einer Liste. **Muskeln** vergleicht die letzten vier Wochen mit den Wochenzielen als Punktmatrix, zeigt Lücken mit passenden Übungen und die Wirkung des Plans. **Verlauf** enthält Trainingskalender, Sätze pro Woche und alle Trainings mit Korrektur. Der Plan zeigt je Muskel und Wochentag die Sätze und prüft vier Grundregeln, die Seite «So funktioniert dein Plan» erklärt sie. Unter «Vorlagen» stehen sechs Programme nach Trainingstagen geordnet, darunter eigene Vorlagen. Ein Programm ersetzt den Plan nur nach Bestätigung, die bisherigen Sessions kommen ins Archiv.
 
 ## Grundsätze
 1. Das Training geht vor: Satz erfassen, Gewicht und Wiederholungen ändern und Pause steuern gelingen mit dem Daumen, ohne Tastatur und ohne Internet.
@@ -19,7 +19,7 @@ Der Einstieg in die Analyse ist der Überblick mit den persönlichen Zielen und 
 | **Training** | Satzliste, Dock mit Gewicht, Wiederholungen, Pause und Reserve (RIR), Aufwärm- und Drop-Sätze, Supersätze, Ersetzen, Notizen, Wiederaufnahme nach Neustart |
 | **Plan** | Wochen A und B mit festen Wochentagen, Vorlagen, Archiv, geplante Sätze pro Muskel |
 | **Zeitplaner** | 10 bis 120 Minuten, ganze Woche berücksichtigt, Übungen fixieren, tauschen oder ausschliessen, Begründung auf Wunsch |
-| **Analyse** | Fortschritt pro Übung, Muskelkarte mit Wochenzielen, Trainingsverlauf mit Korrektur |
+| **Analyse** | Jahresring, Ziele, Kurven aller Übungen, Punktmatrix der Muskeln, Trainingsverlauf mit Korrektur |
 | **Übungen** | eigene Liste und Bibliothek mit 1054 Einträgen, Anleitungen, ähnliche Übungen, eigene Medien |
 | **Einstellungen** | Darstellung, Verhalten im Training, Geräte und Gewichte, Trainingslogik, Export und Import |
 
@@ -27,4 +27,4 @@ Der Einstieg in die Analyse ist der Überblick mit den persönlichen Zielen und 
 Daily Undulating Periodization mit vier Modi: Kraft, Hypertrophie, Volumen und Flexibility. Die ersten drei zählen als volle Einheiten, Flexibility läuft als geführte Abfolge ohne Timer. Woche A und B enthalten dieselben Muskelgruppen mit anderen Übungen und wechseln nach dem Rhythmus in `week_cycle`. Regeln und Quellen stehen in [algorithmus.md](algorithmus.md).
 
 ## Bewusst nicht enthalten
-Konten für mehrere Personen, soziale Funktionen, Ernährung, Herzfrequenz, automatisches Herunterladen fremder Videos und Benachrichtigungen, die zum Training auffordern.
+Soziale Funktionen, Ernährung, Herzfrequenz, automatisches Herunterladen fremder Videos und Benachrichtigungen, die zum Training auffordern.

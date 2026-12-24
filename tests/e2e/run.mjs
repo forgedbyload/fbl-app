@@ -209,7 +209,7 @@ await scenario('Programm übernehmen: alter Plan im Archiv, Verlauf unverändert
   assert.equal(JSON.stringify([...fake.T.set_log.values()]), logs, 'Verlauf unverändert');
   assert.equal(await page.evaluate(async () => (await import('./src/core/coach.js')).week()), 'A');
   await page.click('#toast button'); await page.waitForTimeout(1800); await synced(); assert.deepEqual(weeks(), start, 'rückgängig stellt den alten Plan her');
-  await go('#/analyse'); await page.waitForSelector('.cal'); await page.locator('.cal [data-act=calDay]').last().click(); await page.waitForSelector('.cal-info a');
+  await go('#/analyse/verlauf'); await page.waitForSelector('.cal'); await page.locator('.cal [data-act=calDay]').last().click(); await page.waitForSelector('.cal-info a');
 });
 
 await scenario('Ziel setzen, Prognose sehen, auf dem zweiten Gerät abgleichen, entfernen', 2, async ({ page, fake, go, synced }) => {
@@ -265,6 +265,23 @@ await scenario('Keine Ansicht läuft bei 380 px seitlich über, beide Themen', 2
       assert.ok((await page.locator('#app').innerText()).length > 20, `${h} ist leer`);
     }
   }
+});
+await scenario('Analyse: Ring, Kurven mit Filter und Suche, Punktmatrix mit Lücken und Plan', 2, async ({ page, fake, go, synced }) => {
+  const base = [...fake.T.set_log.values()][0];
+  for (let k = 0; k < 8; k++) fake.T.set_log.set(uuid(700 + k), { ...base, id: uuid(700 + k), workout_id: null, session_id: null, session_date: day(52 - k * 7), weight_kg: 20 + k, reps: 8, created_at: iso(52 - k * 7).toISOString() });
+  await page.reload(); await page.waitForTimeout(500); await synced(); await page.waitForTimeout(500);
+  const lead = () => page.innerText('#lead'), name = fake.T.exercises.get(base.exercise_id).name;
+  await go('#/analyse'); await page.waitForSelector('.ring'); const text = await lead(); await page.click('[data-act=scenario][data-key=plan]'); assert.notEqual(await lead(), text);
+  await go('#/analyse/fortschritt'); await page.click('[data-act=filter][data-key=all]'); await page.waitForSelector('.lifts'); const box = await page.locator('.lifts').boundingBox();
+  await page.mouse.move(box.x + box.width - 2, box.y + 60); assert.match(await lead(), /[+−]\d+ %/); await page.waitForSelector('#lead a');
+  await page.fill('[data-input=search]', name.slice(0, 8)); assert.ok((await page.textContent('.lifts')).includes(name)); await page.fill('[data-input=search]', 'zzzz'); assert.match(await lead(), /Noch keine Kurve/);
+  await go('#/analyse/muskeln'); await page.waitForSelector('.dotmap .muscle'); await page.waitForTimeout(700);
+  const orange = () => page.evaluate(() => { const c = document.querySelector('.dotmap canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 225 && d[i + 2] < 90) n++; return n; });
+  assert.equal(await orange(), 0, 'der heutige Stand enthält nichts Vorausberechnetes');
+  await page.click('[data-act=view][data-key=gaps]'); await page.locator('[data-act=add]').first().click(); await page.waitForTimeout(700); assert.match(await lead(), /Schliesst \d+ % der Lücke/); assert.ok(await orange() > 50);
+  await page.locator('.muscle[data-key=chest] path').first().click(); assert.match(await lead(), /Brust: .*obere/s); await page.click('#lead [data-act=group]'); await page.waitForSelector('.sheet #trend svg'); await page.goBack(); await page.waitForTimeout(300);
+  await page.locator('.muscle[data-key=back]').focus(); await page.keyboard.press('Enter'); assert.match(await lead(), /Rücken/); assert.equal(await page.evaluate(() => document.activeElement.dataset.key), 'back', 'Fokus bleibt auf dem Muskel');
+  await page.click('details[data-open=numbers] summary'); await page.click('[data-act=rolling]'); assert.ok(await page.locator('details[data-open=numbers] .ranges').isVisible(), 'Bereich bleibt offen');
 });
 await scenario('Doppeltipp löscht kein Training, Zurück bleibt nicht hängen', 2, async ({ page, go, fake }) => {
   const n = fake.T.training_log.size;

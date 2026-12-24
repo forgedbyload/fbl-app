@@ -49,11 +49,11 @@ Heute und voraussichtlich weiterhin **0 CHF pro Monat**. Grenzen laut Anbieter, 
 | | Pause nach 1 Woche Inaktivität, keine Backups | `keepalive.yml` und `npm run backup` |
 | GitHub Pages | 1 GB Seite, 100 GB pro Monat | unter 1 MB |
 
-Neue Sätze belegen auch nach Jahren nur wenige Megabyte. Beim Verkehr wächst der Abgleich mit der Zahl der Sätze, weil jeweils alle geladen werden. Bei zehnfacher Historie wären es grob 2.5 MB pro Start. Erst dann lohnt sich ein inkrementeller Abgleich.
+Neue Sätze belegen auch nach Jahren nur wenige Megabyte. Seit dem Teilabgleich lädt ein Start nur Geändertes, ein voller Abgleich folgt einmal pro Woche.
 
 ## Grenzen
 - Ein Browser kann den Pausenton bei gesperrtem Bildschirm verzögern. Die Restzeit stimmt trotzdem, weil sie aus der Endzeit berechnet wird.
-- Die App ist für ein Konto gebaut. Mehrere Nutzer brauchen `user_id` und eigene Zugriffsregeln auf allen Tabellen.
+- Die Datenbank erlaubt höchstens vier Konten (Migration 006). Die Daten sind je Konto getrennt (Migration 005).
 - Die Nutzungsbedingungen von GitHub Pages schliessen den Betrieb eines kommerziellen Dienstes aus. Vor einer Monetarisierung braucht es ein anderes Hosting, zum Beispiel Cloudflare Pages.
 - Die vorhandenen GIFs haben keine geklärten Rechte und verhindern eine Veröffentlichung im Play Store ([medien.md](medien.md)).
 

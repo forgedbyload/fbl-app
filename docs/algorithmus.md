@@ -108,6 +108,37 @@ Die Fälle stammen von einer Person und wenigen Übungen und überlappen sich. W
 
 Quellen: [Steele et al.](https://pure.solent.ac.uk/en/publications/long-term-time-course-of-strength-adaptation-to-minimal-dose-resi/) (14 690 Personen, starkes Abflachen nach ein bis zwei Jahren), [Latella et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7448836/) (Stärkere legen langsamer zu), [Grgic et al. 2020](https://pubmed.ncbi.nlm.nih.gov/32681399/) (1RM-Tests schwanken im Median um 4.2 Prozent). Startwert, Streuung und Abflachung sind eigene Setzungen.
 
+## Zonen innerhalb eines Muskels (`zones.js`)
+
+Die Körperkarte unterscheidet bei neun Muskelgruppen zwei bis vier Zonen, zum Beispiel obere, mittlere und untere Brust. Die drei Schulterköpfe sind bereits eigene Gruppen.
+
+1. Aus Name, Bibliothekskürzel und Bewegungsmuster einer Übung folgt ihr Profil. Die am stärksten trainierte Zone zählt 1, die übrigen 0.75, 0.5, 0.25 oder 0.1.
+2. Ohne belegten oder anatomisch naheliegenden Schwerpunkt zählt eine Übung in allen Zonen gleich. Ein schwach, aber vollständig trainierter Muskel erhält so wenige, gleichmässig verteilte Punkte.
+3. Zonensätze = Satz-Gutschrift × Zonengewicht. Gemessen wird am unteren Wochenziel der ganzen Muskelgruppe, im Schnitt der letzten 28 Tage. Ein eigenes Ziel pro Zone gibt es nicht, weil Studien dafür fehlen.
+4. Der Anteil am Ziel bestimmt die Dichte. Jeder Punkt hat einen festen Rang in einer gleichmässig gestreuten Folge (`tools/bodydots.mjs`), er leuchtet ab seinem Rang. An den Grenzen gehen die Zonen weich ineinander über.
+5. «Lücken» wählt schrittweise bis zu drei Übungen mit je drei Sätzen pro Woche, die den grössten nach Fläche gewichteten Fehlbetrag schliessen. Geräte sind Bedingung, bekannte Übungen werden leicht bevorzugt. «Schliesst x %» vergleicht diesen Fehlbetrag vorher und nachher.
+
+| Schwerpunkt | Grundlage |
+|---|---|
+| Schrägbank: obere Brust, Flachbank: mittlere | [Chaves et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7449336) (Volltext): Nach acht Wochen wuchs die obere Messstelle mit 44° Neigung mehr als flach, an den anderen zwei Stellen gab es keinen gesicherten Unterschied. [Rodríguez-Ridao et al. 2020](https://pubmed.ncbi.nlm.nih.gov/33049982/): Aktivierung oben am höchsten bei 30°, Mitte und unten bei 0°. |
+| Negativbank, Dips: untere Brust | [Übersicht 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10203828/), einzelne Studien widersprechen. Für Dips abgeleitet. |
+| Trizeps: Strecken trifft den langen Kopf, Drücken die kurzen | [Brandão et al. 2020](https://pubmed.ncbi.nlm.nih.gov/32149887/) (Volltext), [Maeo et al. 2023](https://pubmed.ncbi.nlm.nih.gov/35819335/). Beim medialen Kopf fand Brandão keinen Unterschied. |
+| Rudern: Mitte, Klimmzug und Latzug: Latissimus, vorgebeugt mehr unterer Rücken | [Lehman et al. 2004](https://pmc.ncbi.nlm.nih.gov/articles/PMC449729), [Edelburg](https://minds.wisconsin.edu/handle/1793/76924), nur Muskelaktivierung |
+| Beinbeugen: innen | [PMC7969179](https://pmc.ncbi.nlm.nih.gov/articles/PMC7969179), vor allem für Nordic Curls gezeigt |
+| Waden stehend: Zwillingsmuskel | [Kinoshita et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10753835). Der Schollenmuskel wuchs stehend und sitzend ähnlich, die tiefere Wertung im Stehen ist vorsichtig gewählt. |
+| Seitliches Gesäss: Abduktion | [PubMed 33344003](https://pubmed.ncbi.nlm.nih.gov/33344003/). Einbeinige Übungen zählen gleichmässig. |
+| Bizeps: Untergriff | [PubMed 36976950](https://pubmed.ncbi.nlm.nih.gov/36976950/), Aktivierung. Der Armbeuger bei Hammercurls ist nur biomechanisch begründet. |
+| Beinstrecker: gerader Muskel, Kniebeuge: seitliche Anteile | nur Zusammenfassungen von Studien gelesen |
+| Oberer Trapez bei Shrugs, schräge Bauchmuskeln bei seitlichen Übungen | Anatomie, keine eigene Studie gefunden |
+
+Obere und untere Bauchmuskeln trennt die App nicht, weil [Messungen](https://pubmed.ncbi.nlm.nih.gov/12930172/) keinen verlässlichen Unterschied zeigen. Bis auf die zwei bezeichneten Volltexte wurden nur Abstracts oder Zusammenfassungen gelesen. Belegt ist höchstens die Richtung. Die Stufen selbst sind Faustwerte.
+
+## Kurven und Jahresring (`curves.js`)
+
+Eine Kurve gibt es ab fünf Trainings über mindestens vier Wochen. Sie glättet das geschätzte 1RM, die Wiederholungen oder die Haltezeit und beginnt beim ersten Training mit 0 Prozent. Der orange Teil übernimmt den mittleren Verlauf der Prognose für zwölf Wochen und erscheint nur, wenn deren Bedingungen erfüllt sind. Sortiert wird nach der Häufigkeit im Plan.
+
+Der Jahresring zeigt je Körperregion und Woche den Trainingsreiz: **Aufbau** ab fünf Sätzen im Schnitt von vier Wochen, sonst **Erhalt**, und **Pause** nach mehr als drei Wochen fast ohne Sätze. Der Ausblick rechnet entweder mit dem Schnitt der letzten 28 Tage oder mit dem Plan. Die Schwellen sind Vereinfachungen aus [Pelland et al.](https://sportrxiv.org/index.php/server/preprint/view/460), [Spiering et al. 2021](https://pubmed.ncbi.nlm.nih.gov/33629972/), [Bickel et al. 2011](https://pubmed.ncbi.nlm.nih.gov/21131862/) (wenig Volumen erhält) und [McMaster et al. 2013](https://link.springer.com/doi/10.1007/s40279-013-0031-3) (Kraft bleibt etwa drei Wochen). Muskelmasse misst der Ring nicht.
+
 ## Was belegt ist und was nicht
 
 Gelesen wurden die Abstracts, die Volltexte nicht. Die Studien beschreiben Gruppenmittelwerte, häufig von jungen und mehrheitlich männlichen Teilnehmenden.

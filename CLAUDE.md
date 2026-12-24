@@ -194,6 +194,5 @@ Massgebend sind die Dateien in `supabase/migrations/`, erklärt in `docs/datenba
 ## Offene Entscheidungen
 
 - [ ] Finaler App-Name (Branding)
-- [ ] Mehrbenutzerbetrieb (braucht `user_id` und Regeln auf allen Tabellen)
 - [ ] Eigene Animationen in Serie (Empfehlung und Bedingungen in `docs/animation.md`)
 - [ ] Ersatz der 67 GIFs mit ungeklärten Rechten

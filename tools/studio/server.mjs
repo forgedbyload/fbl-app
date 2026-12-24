@@ -12,7 +12,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import * as F from './ffmpeg.mjs';
 import * as A from './analyse.mjs';
-import { associate, createLibrary, distributable, exportDistributable, knownRights, parseReference, previewFile, rightsProblems } from './library.mjs';
+import { associate, createLibrary, distributable, exportDistributable, knownRights, parseReference, previewFile, RIGHTS, rightsProblems } from './library.mjs';
 import { installPose, poseReady } from './pose.mjs';
 import { slug } from '../media.mjs';
 
@@ -69,6 +69,7 @@ export function createStudio({ dir = path.join(ROOT, 'studio-data'), exercises =
   }
   function edit(id, p) {
     const a = lib.get(id), out = {}; if (p.exercise !== undefined) out.exercise = exercises.find(e => e.id === p.exercise) || null;
+    if (p.rights?.status != null && !Object.hasOwn(RIGHTS, p.rights.status)) throw Object.assign(new Error('Unbekannter Lizenzstatus.'), { status: 400 });
     if (p.rights) out.rights = { ...a.rights, ...Object.fromEntries(Object.entries(p.rights).filter(([k]) => ['status', 'holder', 'evidence', 'note'].includes(k)).map(([k, v]) => [k, v == null ? null : String(v).slice(0, 500)])) };
     if (p.timestamp !== undefined && a.reference) out.reference = { ...a.reference, timestamp: Math.max(0, +p.timestamp || 0) };
     if (p.edit && a.info) { const e = { ...a.edit, ...p.edit }, d = a.info.duration; e.start = Math.max(0, Math.min(d - 0.3, +e.start || 0)); e.end = Math.max(e.start + 0.3, Math.min(d, +e.end || d)); e.crop = A.clampBox(e.crop); if (!(e.crop.w > 0.05 && e.crop.h > 0.05)) e.crop = { x: 0, y: 0, w: 1, h: 1 }; if (!F.FORMATS[e.format]) e.format = 'webm'; out.edit = e; }

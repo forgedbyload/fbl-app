@@ -33,8 +33,10 @@ for (let i = 0; i < RUNS; i++) {
   add('Plan öffnen', await tap('.nav a[href="#/plan"]', '.v-plan a[href^="#/plan/"]'));
   add('Übungen öffnen', await tap('.nav a[href="#/uebungen"]', '.v-uebungen .item'));
   add('Suche pro Eingabe', await p.evaluate(() => new Promise(r => { const e = document.querySelector('.v-uebungen input[type=search]'), t = performance.now(); e.value = 'press'; e.dispatchEvent(new Event('input', { bubbles: true })); requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t))); })));
-  add('Analyse öffnen', await tap('.nav a[href="#/analyse"]', '.v-analyse svg'));
-  add('Verlauf einer Übung mit Diagramm', await tap('.v-analyse a[href^="#/analyse/uebung/"]', '.v-analyse svg'));
+  add('Analyse öffnen', await tap('.nav a[href="#/analyse"]', '.ring'));
+  add('Fortschritt öffnen', await tap('[data-act=tab][data-key=fortschritt]', '.lifts'));
+  add('Muskeln öffnen', await tap('[data-act=tab][data-key=muskeln]', '.dotmap canvas')); await tap('[data-act=tab][data-key=fortschritt]', '.lifts');
+  add('Verlauf einer Übung mit Diagramm', await tap('.v-analyse a[href^="#/analyse/uebung/"]', '#chart svg'));
   add('Zurück zu Heute', await tap('.nav a[href="#/heute"]', '.v-heute .week'));
 }
 for (const m of [20, 45, 60]) for (let i = 0; i < RUNS; i++) add(`Training erstellen, ${m} Min.`, await p.evaluate(async m => { const { generate } = await import('./src/core/coach.js'); const t = performance.now(); generate({ minutes: m, mode: 'generate' }); return performance.now() - t; }, m));

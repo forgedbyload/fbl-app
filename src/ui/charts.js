@@ -182,14 +182,6 @@ export function sparkline(values, { width = 72, height = 28 } = {}) {
     <path d="${smoothPath(pos)}"/><circle cx="${f(pos.at(-1).x)}" cy="${f(pos.at(-1).y)}" r="${r}"/></svg>`;
 }
 
-/** Fläche mit Kurve, füllt die Breite des Elternelements. */
-export function areaTrend(values, { height = 56 } = {}) {
-  if (values.length < 2) return html`<span class="trend" style="height:${height}px"></span>`;
-  const lo = Math.min(...values), hi = Math.max(...values), y = v => (hi > lo ? 6 + (1 - (v - lo) / (hi - lo)) * (height - 16) : height / 2);
-  const pos = values.map((v, i) => ({ x: i / (values.length - 1) * 92, y: y(v) })), d = smoothPath(pos);
-  return html`<span class="trend" style="height:${height}px" aria-hidden="true"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none"><path class="area" d="${d}L100 ${f(pos.at(-1).y)}L100 ${height}L0 ${height}Z"/><path class="line" d="${d}"/></svg><i style="top:${f(pos.at(-1).y)}px"></i></span>`;
-}
-
 export const ramp = (from, to) => html`<div class="ramp" aria-hidden="true"><span>${from}</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>${to}</span></div>`;
 
 /** Trainingskalender: Spalten sind Wochen, Zeilen Montag bis Sonntag. days: Map Datum → Sätze. */
