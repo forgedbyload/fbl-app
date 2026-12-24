@@ -97,10 +97,12 @@ export function confirmSheet({ title, text, confirm, danger = false, cancel = 'A
     const s = sheet({
       title, onClose: () => res(result),
       content: html`<p class="sheet-text">${text}</p><div class="stack">
-        <button class="btn ${danger ? 'danger' : 'primary'}" data-act="ok">${confirm}</button>
+        <button class="btn ${danger ? 'danger' : 'primary'}" data-act="ok" disabled>${confirm}</button>
         <button class="btn" data-act="__close">${cancel}</button></div>`,
       handlers: { ok: () => { result = true; s.close(); } },
     });
+    // Ein Doppeltipp auf den Auslöser darf nicht gleich bestätigen
+    setTimeout(() => { s.body.querySelector('[data-act=ok]').disabled = false; }, 500);
   });
 }
 

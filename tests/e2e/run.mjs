@@ -264,5 +264,36 @@ await scenario('Keine Ansicht läuft bei 380 px seitlich über, beide Themen', 2
     }
   }
 });
+await scenario('Doppeltipp löscht kein Training, Zurück bleibt nicht hängen', 2, async ({ page, go, fake }) => {
+  const n = fake.T.training_log.size;
+  await go('#/analyse/verlauf'); await go(`#/training/${uuid(200)}`); await page.waitForSelector('[data-act=rm]');
+  const b = page.locator('[data-act=rm]'); await b.scrollIntoViewIfNeeded(); await b.click();
+  await page.waitForTimeout(260); // zweiter Tipp genau auf die Bestätigung
+  const box = await page.locator('.sheet [data-act=ok]').boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.sheet [data-act=ok]').count(), 1, 'Rückfrage ist noch offen');
+  await page.click('.sheet [data-act=ok]'); await page.waitForTimeout(1800);
+  assert.equal(fake.T.training_log.size, n - 1);
+  await go('#/plan'); await go('#/training'); await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => location.hash), '#/heute');
+  await page.goBack(); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => location.hash), '#/plan', 'Zurück führt weiter');
+});
+
+await scenario('Zeitplaner behält Anpassungen, Bestwert folgt der Korrektur, Bereiche bleiben offen', 2, async ({ page, go }) => {
+  await go('#/generator?min=30'); await page.waitForSelector('.gen-row');
+  for (let i = 0; i < 4; i++) await page.click('[data-act=min][data-d="5"]');
+  await go('#/programm/grundlagen'); await page.goBack(); await page.waitForSelector('.gen-row');
+  assert.ok((await page.locator('#app').innerText()).includes('50'), 'Minuten bleiben');
+  await go('#/einstellungen'); await page.click('summary.h2');
+  await page.locator('.num-row button').last().click(); await page.waitForTimeout(100);
+  assert.ok(await page.locator('.num-row').last().isVisible(), 'Trainingslogik bleibt offen');
+  await go('#/heute'); await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  const { best, after } = await page.evaluate(async () => {
+    const A = await import('./src/ui/active.js'), it = A.active.draft.items[0], s = it.sets[0];
+    s.weight = 90; s.reps = 5; A.completeSet(it, s); const best = !!s.pr; A.editSet(it, s, 'weight', 2); return { best, after: !!s.pr };
+  });
+  assert.deepEqual({ best, after }, { best: true, after: false });
+});
 await browser.close(); server.close();
 console.log(failed ? `${failed} fehlgeschlagen` : 'Alle Browser-Tests bestanden'); process.exit(failed ? 1 : 0);

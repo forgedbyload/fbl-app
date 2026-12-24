@@ -5,7 +5,7 @@
 import { GROUP_KEYS, GROUPS, REGIONS } from './taxonomy.js';
 import { localDate, parseDate, weekStart, weekdayOf, WEEKDAYS, addDays, daysBetween, clamp, groupBy } from './util.js';
 import { mergeParams } from './params.js';
-import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet, lastTrained, resumedOn } from './volume.js';
+import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet, muscleHistory } from './volume.js';
 import { estimate, workSeconds } from './duration.js';
 import { recommend } from './progression.js';
 import { explain } from './explain.js';
@@ -96,7 +96,7 @@ function prepare(ctx) {
   });
 
   const setsByEx = groupBy(sets, s => s.exercise_id);
-  const lastDay = lastTrained(sets, exMap, date), resumed = resumedOn(sets, exMap, date);
+  const { last: lastDay, resumed } = muscleHistory(sets, exMap, date);
   const muscleGap = c => { const d = lastDay[c.m.primary[0]]; return d ? daysBetween(d, date) : null; };
   const locked = new Set(settings.locked || []), excluded = new Set(settings.excluded || []), preferred = new Set(settings.preferred || []);
   const equipment = settings.equipment ? new Set(settings.equipment) : null;

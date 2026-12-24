@@ -17,7 +17,7 @@ export function groupWorkouts(sets, logs) {
 export const isWork = s => (s.set_type || 'work') !== 'warmup';
 export function tonnage(sets, exMap) {
   let v = 0;
-  for (const s of sets) if (isWork(s) && s.weight_kg && s.reps) v += s.weight_kg * s.reps * loadFactor(s.equipment || exMap.get(s.exercise_id)?.m.load);
+  for (const s of sets) if (isWork(s) && s.weight_kg && s.reps && exMap.get(s.exercise_id)?.m.tracking !== 'assisted') v += s.weight_kg * s.reps * loadFactor(s.equipment || exMap.get(s.exercise_id)?.m.load);
   return Math.round(v);
 }
 /** Letzte Einheit einer Übung (nur Arbeitssätze), optional nur mit gleichem Gerät. */

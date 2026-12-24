@@ -3,7 +3,7 @@ import { html, render, on, icon, sheet, confirmSheet, toast, buzz } from '../dom
 import { store } from '../../core/app-store.js';
 import * as A from '../active.js';
 import * as W from '../../core/workout.js';
-import { thumb, setText, clock, showMedia, fillMedia, valueSheet, pickExercises, go, plural, autoTitle } from '../common.js';
+import { thumb, setText, clock, showMedia, fillMedia, valueSheet, pickExercises, go, plural, autoTitle, sessionTitle, redirect } from '../common.js';
 import { recommendFor, rackFor, substitutes } from '../../core/coach.js';
 import { LOADS, loadFactor } from '../../engine/taxonomy.js';
 import { fmt } from '../../engine/util.js';
@@ -102,6 +102,8 @@ function onStepKey(e) {
   e.preventDefault(); step({ f: b.dataset.f, dir: +b.dataset.step });
   root.querySelector(`[data-step="${b.dataset.step}"][data-f="${b.dataset.f}"]`)?.focus();
 }
+/** Unterstützung ist kein bewegtes Gewicht. */
+const moved = (load, it) => (store.exMap().get(it.exercise_id)?.m.tracking === 'assisted' ? 0 : loadFactor(load));
 const stopHold = () => { clearTimeout(hold); clearInterval(hold); hold = null; setTimeout(() => { viaPointer = false; }, 80); };
 /** Screenreader lösen nur «click» aus, ohne Zeigerereignis davor. */
 function onStepClick(e) {
@@ -112,7 +114,7 @@ function onStepClick(e) {
 function draw() {
   const d = D();
   if (!d) return;
-  const st = W.stats(d, loadFactor), isFlex = d.mode === 'flexibility';
+  const st = W.stats(d, moved), isFlex = d.mode === 'flexibility';
   patch(root.querySelector('#head'), html`<button class="icon-btn" data-act="leave" aria-label="Verkleinern">${icon('down')}</button>
     <div class="grow"><b id="clock" class="num">0:00</b><span>${isFlex ? d.title : `${st.done} von ${plural(st.total, 'Satz', 'Sätzen')}`}</span></div>
     <button class="btn slim" data-act="finish">Beenden</button><i></i>`);
@@ -275,7 +277,7 @@ export function editNote(e) {
 }
 
 function finish() {
-  const d = D(), st = W.stats(d, loadFactor), isFlex = d.mode === 'flexibility', open = st.total - st.done, empty = !st.done;
+  const d = D(), st = W.stats(d, moved), isFlex = d.mode === 'flexibility', open = st.total - st.done, empty = !st.done;
   const prs = d.items.flatMap(i => i.sets).filter(s => s.pr).length;
   const ses = d.session_id && store.byId('sessions', d.session_id), changed = !isFlex && A.planChanged();
   const stat = (v, l) => html`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -292,7 +294,7 @@ function finish() {
       save: async () => {
         d.note = s.body.querySelector('#note').value.trim();
         const plan = A.asPlan(), title = autoTitle(d.mode, plan.map(p => p.exercise_id));
-        if (s.body.querySelector('#toPlan')?.checked) store.put('sessions', { ...ses, exercise_ids: plan, title });
+        if (s.body.querySelector('#toPlan')?.checked) store.put('sessions', { ...ses, exercise_ids: plan, title: sessionTitle(ses, d.mode, plan.map(p => p.exercise_id)) });
         if (s.body.querySelector('#toTpl')?.checked) store.put('sessions', { id: W.uid(), week: 'TEMPLATE', weekday: 'mo', dup_mode: d.mode, exercise_ids: plan, rest_seconds: d.rest, work_seconds: d.work, title, created_at: new Date().toISOString() });
         s.close(); await A.finishWorkout(); toast('Training gespeichert'); go('heute');
       },
@@ -308,7 +310,7 @@ export default {
   mount(el) {
     root = el; recs = new Map();
     const d = D();
-    if (!d) { go('heute'); return; }
+    if (!d) { redirect('heute'); return; }
     document.body.classList.add('focus');
     render(root, html`<header class="wo-head" id="head"></header><div id="items"></div>${d.mode === 'flexibility' ? '' : html`<button class="btn big" style="margin-top:24px" data-act="add">Übung hinzufügen</button>`}<div class="dock" id="dock"></div>`);
     on(root, H); draw();

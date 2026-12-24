@@ -30,7 +30,7 @@ const chooser = () => html`<section class="block"><h2>Training nach Zeit</h2><di
 
 function weekBlock(a) {
   const t = localDate();
-  return html`<section class="block"><div class="row-head"><h2>Woche ${a.week}</h2><span class="note">${a.done.length} von ${plural(a.plan.length, 'Session', 'Sessions')}</span></div>
+  return html`<section class="block"><div class="row-head"><h2>Woche ${a.week}</h2><span class="note">${a.plan.filter(s => a.done.some(w => w.session_id === s.id)).length} von ${plural(a.plan.length, 'Session', 'Sessions')}</span></div>
     <div class="week">${a.days.map(d => html`<div class="day ${d.date === t ? 'now' : ''}"><span>${weekdayShort(d.day)}</span><i role="img" class="${d.done.length ? 'is-done' : d.planned.length ? 'is-plan' : 'is-free'}" aria-label="${d.done.length ? 'trainiert' : d.planned.length ? 'geplant' : 'frei'}">${d.done.length ? icon('check', 16) : ''}</i></div>`)}</div></section>`;
 }
 function pinBlock() {

@@ -4,7 +4,7 @@ import { store } from '../../core/app-store.js';
 import { uid, weekSince } from '../../core/workout.js';
 import { startWorkout, active } from '../active.js';
 import { workouts, setsOf } from '../../core/coach.js';
-import { go, dateLong, setText, thumb, valueSheet, pickExercises, autoTitle } from '../common.js';
+import { go, dateLong, setText, thumb, valueSheet, pickExercises, autoTitle, redirect } from '../common.js';
 import { tonnage } from '../../engine/history.js';
 import { groupBy, fmt } from '../../engine/util.js';
 
@@ -15,8 +15,8 @@ const title = w => w.log?.title || store.byId('sessions', w.session_id)?.title |
 
 function draw() {
   const w = get();
-  if (!w) { go('analyse/verlauf'); return; }
-  if (active.draft && w.sets.some(s => s.workout_id === active.draft.id)) { go('training'); return; } // läuft noch: dort bearbeiten
+  if (!w) { redirect('analyse/verlauf'); return; }
+  if (active.draft && w.sets.some(s => s.workout_id === active.draft.id)) { redirect('training'); return; } // läuft noch: dort bearbeiten
   const ex = store.exMap(), work = w.sets.filter(s => s.set_type !== 'warmup');
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${dateLong(w.date)}</h1></header>
     <p class="muted" style="margin-bottom:24px">${title(w)}</p>
@@ -27,11 +27,13 @@ function draw() {
     ${w.log ? html`<section class="block stack loose"><label class="field"><span>Dauer in Minuten</span><input class="input" inputmode="numeric" data-change="min" value="${w.log.duration_minutes ?? ''}"></label><label class="field"><span>Notiz</span><textarea class="input" data-change="note">${w.log.note || ''}</textarea></label></section>` : ''}
     <section class="block stack"><button class="btn" data-act="addEx">Übung nachtragen</button><button class="btn" data-act="repeat">Dieses Training wiederholen</button><button class="btn" data-act="tpl">Als Vorlage speichern</button><button class="btn danger" data-act="rm">Training löschen</button></section>`);
 }
-const plan = w => [...groupBy(w.sets.filter(s => s.set_type !== 'warmup'), s => s.exercise_id)].filter(([id]) => store.exMap().has(id)).map(([exercise_id, s]) => ({ exercise_id, sets: s.length }));
+/** Übungen eines Trainings; Beweglichkeit hat keine Sätze, dort gelten die Übungen der Session. */
+const plan = w => { const l = logged(w); return l.length ? l : (store.byId('sessions', w.session_id)?.exercise_ids || []).filter(c => store.exMap().has(c.exercise_id || c)); };
+const logged = w => [...groupBy(w.sets.filter(s => s.set_type !== 'warmup'), s => s.exercise_id)].filter(([id]) => store.exMap().has(id)).map(([exercise_id, s]) => ({ exercise_id, sets: s.length }));
 function addSet(id) {
   const w = get(), mine = w.sets.filter(s => s.exercise_id === id && s.set_type !== 'warmup'), p = mine.at(-1) || setsOf(id).at(-1), e = store.exMap().get(id);
   const at = w.sets.at(-1)?.created_at || w.log?.created_at || new Date().toISOString();
-  store.put('set_log', { id: uid(), workout_id: w.log?.id || w.sets[0]?.workout_id || null, exercise_id: id, session_id: w.session_id, session_date: w.date, set_number: mine.length + 1, total_sets_in_session: mine.length + 1, weight_kg: p?.weight_kg ?? null, reps: p?.reps ?? 10, rir: null, rpe: null, equipment: p?.equipment || e.m.load, dup_mode: mode(w), week: w.sets[0]?.week || null, set_type: 'work', duration_seconds: p?.duration_seconds ?? null, created_at: new Date(+new Date(at) + 1000).toISOString() });
+  store.put('set_log', { id: uid(), workout_id: w.log?.id || w.sets[0]?.workout_id || null, exercise_id: id, session_id: w.session_id, session_date: w.date, set_number: mine.length + 1, total_sets_in_session: mine.length + 1, weight_kg: p?.weight_kg ?? null, reps: p?.reps ?? (e.m.tracking === 'time' ? null : 10), rir: null, rpe: null, equipment: p?.equipment || e.m.load, dup_mode: mode(w), week: w.sets[0]?.week || null, set_type: 'work', duration_seconds: p?.duration_seconds ?? (e.m.tracking === 'time' ? 30 : null), created_at: new Date(+new Date(at) + 1000).toISOString() });
 }
 const H = {
   back: () => (history.length > 1 ? history.back() : go('analyse/verlauf')),

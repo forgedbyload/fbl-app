@@ -126,7 +126,7 @@ export function stats(d, factor) {
   const done = d.items.flatMap(it => it.sets.filter(s => s.done && work(s)).map(s => ({ it, s })));
   return {
     done: done.length, total: d.items.flatMap(it => it.sets).filter(work).length,
-    volume: Math.round(done.reduce((v, { it, s }) => v + (s.weight || 0) * (s.reps || 0) * factor(it.load), 0)),
+    volume: Math.round(done.reduce((v, { it, s }) => v + (s.weight || 0) * (s.reps || 0) * factor(it.load, it), 0)),
   };
 }
 

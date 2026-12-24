@@ -77,6 +77,7 @@ body.focus #app { padding-bottom: calc(300px + var(--safe-b)); }
 .ed-tools { display: flex; align-items: center; margin-left: -14px; } .ed-tools .step { margin-right: auto; } .ed-tools .icon-btn { width: 44px; color: var(--muted); } .ed-tools .icon-btn:last-child { margin-right: -12px; } .ed-tools .icon-btn:disabled { opacity: .25; }
 .ss-link { min-height: 44px; font-size: 13.5px; color: var(--muted); padding-left: 56px; } .ss-link[aria-pressed='true'] { color: var(--text); font-weight: 600; }
 .sticky-foot { position: sticky; bottom: calc(var(--nav) + var(--safe-b)); display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--s2); padding: var(--s3) 0; margin-top: var(--s5); background: var(--bg); } .sticky-foot .btn { min-height: 54px; }
+body.has-bar .sticky-foot { bottom: calc(var(--nav) + var(--safe-b) + 65px); }
 .picker-top { position: sticky; top: -8px; z-index: 2; background: var(--raised); padding: 8px 0; display: grid; gap: var(--s2); } .picker-foot { position: sticky; bottom: calc(-1 * var(--s5) - var(--safe-b)); background: var(--raised); padding: var(--s3) 0 var(--s4); } .tall .sheet { height: 92dvh; }
 
 /* Zeitplaner */
@@ -95,3 +96,6 @@ summary::after { content: ''; width: 8px; height: 8px; border-right: 1.75px soli
 .media.none { aspect-ratio: auto; background: var(--surface); } .media.none .note { color: var(--muted); padding: var(--s4); }
 .picker-foot { margin-top: auto; } .sheet .item .grow { min-width: 0; }
 @media (max-width: 359px) { .grid-n, .rack { grid-template-columns: repeat(5, 1fr); } }
+
+/* Sehr lange Wörter dürfen die Seite nicht verbreitern */
+.item .t, .plan-row .t, .ed-row b, .gen-main b, .ex-head h2 { overflow-wrap: anywhere; }

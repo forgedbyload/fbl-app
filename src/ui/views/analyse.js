@@ -86,7 +86,7 @@ function drawOverview() {
   const now = weeks[11], before = k => fmt(weeks.slice(7, 11).reduce((a, w) => a + w[k], 0) / 4, k === 'days' ? 1 : 0);
   const hist = weekHistory({ sets, exMap, weeks: 8, now: new Date(), params }), v = hist.at(-1).volume;
   const month = weeklyVolume({ sets, exMap, from: addDays(today, -27), to: today, params }), tot = l => l.reduce((a, g) => a + month[g].total, 0);
-  const shown = GROUP_KEYS.filter(g => (params.priorities[g] ?? 1) > 0), hit = w => shown.filter(g => w[g].total >= params.targets[g][0]).length;
+  const shown = GROUP_KEYS.filter(g => (params.priorities[g] ?? 1) > 0), hit = w => shown.filter(g => ['ok', 'over'].includes(volumeStatus(w[g].total, params.targets[g]))).length;
   const list = (pins().length ? pins().map(id => exMap.get(id)).filter(Boolean) : suggestPins({ exercises, sets })).slice(0, 6);
   const tile = (n, label, extra, of = '') => html`<div><b class="num">${n}${of ? html`<small>${of}</small>` : ''}</b><span>${label}</span><span class="muted">${extra}</span></div>`;
   render(root, html`${header('ueberblick')}

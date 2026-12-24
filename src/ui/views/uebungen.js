@@ -47,7 +47,7 @@ function list() {
 }
 function detail(id) {
   const e = store.exMap().get(id);
-  if (!e) { go('uebungen'); return; }
+  if (!e) { redirect('uebungen'); return; }
   const m = e.m, note = store.setting('notes', {})[id], pins = store.setting('pins', []), n = setsOf(id).length;
   const line = (k, v) => (v ? html`<div class="item slim"><span class="muted small" style="width:120px">${k}</span><span class="grow">${v}</span></div>` : '');
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${e.name}</h1><button class="icon-btn" data-act="pin" aria-pressed="${String(pins.includes(id))}" aria-label="${pins.includes(id) ? 'Loslösen' : 'Anheften'}">${icon('pin')}</button><a class="icon-btn" href="#/uebungen/${id}/bearbeiten" aria-label="Bearbeiten">${icon('edit')}</a></header>
@@ -69,14 +69,14 @@ function detail(id) {
 let form = null;
 function openForm(id) {
   const e = id === 'neu' ? { id: uid(), name: '', dup_modes: ['hyper'], body_regions: [], movement_patterns: [], muscle_groups_anatomical: [], week_assignment: null, strength_weights: null, created_at: new Date().toISOString() } : store.byId('exercises', id);
-  if (!e) { go('uebungen'); return; }
+  if (!e) { redirect('uebungen'); return; }
   const m = resolveMeta(e);
   form = { e: structuredClone(e), isNew: id === 'neu', media: null, own: e.meta || null, meta: { primary: [...m.primary], secondary: [...m.secondary], load: m.load, needs: [...m.needs], tracking: m.tracking, unilateral: m.unilateral, difficulty: m.difficulty, fatigue: m.fatigue }, touched: !!e.meta };
   drawForm();
 }
 const chips = (field, opts, sel) => html`<div class="chips">${Object.entries(opts).map(([k, l]) => html`<button type="button" class="chip" data-act="tog" data-f="${field}" data-k="${k}" aria-pressed="${String(sel.includes(k))}">${Array.isArray(l) ? l[0] : l}</button>`)}</div>`;
 function drawForm() {
-  const { e, meta } = form, y = scrollY;
+  const { e, meta } = form, y = scrollY, open = [...root.querySelectorAll('details')].map(x => x.open);
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${form.isNew ? 'Neue Übung' : 'Übung bearbeiten'}</h1></header>
     <div class="stack loose">
     <label class="field"><span>Name</span><input class="input" data-input="name" value="${e.name}" placeholder="Zum Beispiel DB Romanian Deadlift" autocomplete="off"></label>
@@ -96,6 +96,7 @@ function drawForm() {
     <details><summary class="link">Einzelne Muskeln (für die Detailansicht)</summary>${chips('muscle_groups_anatomical', MUSCLES, e.muscle_groups_anatomical || [])}</details>
     ${form.isNew ? '' : html`<button class="btn danger" data-act="del">${setsOf(e.id).length ? 'Übung archivieren' : 'Übung löschen'}</button>`}</div>
     <div class="sticky-foot"><button class="btn" data-act="back">Abbrechen</button><button class="btn primary" data-act="save">Übung speichern</button></div>`);
+  root.querySelectorAll('details').forEach((x, i) => { x.open = !!open[i]; });
   scrollTo(0, y);
 }
 const b64 = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(file); });

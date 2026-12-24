@@ -4,7 +4,7 @@ import { store } from '../../core/app-store.js';
 import { startWorkout } from '../active.js';
 import { uid, normalizeGroups } from '../../core/workout.js';
 import { sessionMinutes, week, workouts } from '../../core/coach.js';
-import { MODES, DAYS, WEEKDAYS, modeTag, go, plural, thumb, pickExercises, autoTitle, weekdayShort, clock, showMedia } from '../common.js';
+import { MODES, DAYS, WEEKDAYS, modeTag, go, plural, thumb, pickExercises, sessionTitle, redirect, weekdayShort, clock, showMedia } from '../common.js';
 import { plannedVolume } from '../../engine/volume.js';
 import { GROUPS } from '../../engine/taxonomy.js';
 import { PROGRAMS, suggestProgram } from '../../engine/programs.js';
@@ -14,10 +14,11 @@ import { filled } from './programm.js';
 
 let root, off, tab = null, edit = null;
 const items = s => (s.exercise_ids || []).map(c => (typeof c === 'string' ? { exercise_id: c, sets: 3 } : { ...c, sets: c.sets || 3 }));
+const count = s => items(s).filter(c => store.exMap().has(c.exercise_id)).length;
 const save = s => store.put('sessions', s);
 
 const short = s => (s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '');
-const row = (s, day = '', now = false) => html`<a class="plan-row ${now ? 'now' : ''}" href="#/plan/${s.id}"><span class="d">${day}</span><span><span class="t">${short(s)}</span><br><span class="s">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}</span></span><span class="s">${sessionMinutes(s)} Min.</span></a>`;
+const row = (s, day = '', now = false) => html`<a class="plan-row ${now ? 'now' : ''}" href="#/plan/${s.id}"><span class="d">${day}</span><span><span class="t">${short(s)}</span><br><span class="s">${MODES[s.dup_mode]}, ${plural(count(s), 'Übung', 'Übungen')}</span></span><span class="s">${sessionMinutes(s)} Min.</span></a>`;
 
 const head = () => html`<header class="top"><h1>Plan</h1><button class="icon-btn" data-act="new" aria-label="Neue Session">${icon('plus')}</button></header>
     <div class="seg" role="tablist">${[['A', 'Woche A'], ['B', 'Woche B'], ['TEMPLATE', 'Vorlagen'], ['ARCHIVE', 'Archiv']].map(([k, l]) => html`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${String(k === tab)}">${l}</button>`)}</div>`;
@@ -34,7 +35,7 @@ function templates(own) {
     <section class="block"><h2>Programme</h2><p class="note">Vollständige Wochenpläne, geordnet nach Trainingstagen und gefüllt mit deinen Übungen. Beim Öffnen siehst du Aufbau, Begründung und welche Muskeln sie abdecken.</p>
       <div class="list" style="margin-top:8px">${PROGRAMS.map(p => { const f = filled(p).weeks.A, c = check(f), min = f.map(sessionMinutes), a = Math.min(...min), b = Math.max(...min), on = new Set(p.plan.map(d => d.weekday)); return html`<a class="item prog" href="#/programm/${p.id}"><span class="grow"><span class="t">${p.name}</span>${p.id === best ? html`<span class="s fit">${hasHabit() ? 'Passt zu deiner bisherigen Häufigkeit' : 'Guter Anfang'}</span>` : ''}
         <span class="s">${a === b ? a : `${a} bis ${b}`} Minuten${c ? `, ${c.reached} von ${c.keys.length} Wochenzielen` : ''}</span></span><span class="dots" role="img" aria-label="${p.plan.map(d => DAYS[d.weekday]).join(', ')}">${WEEKDAYS.map(d => html`<i class="${on.has(d) ? 'on' : ''}"></i>`)}</span></a>`; })}</div></section>
-    <section class="block"><h2>Eigene Vorlagen</h2>${own.length ? html`<div class="list">${own.map(s => html`<a class="item" href="#/plan/${s.id}"><span class="grow"><span class="t">${short(s)}</span><span class="s" style="display:block">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}, rund ${sessionMinutes(s)} Min.</span><span class="s" style="display:block">${focus(s)}</span></span></a>`)}</div>` : html`<p class="note">Noch keine. Du kannst jedes Training beim Beenden, im Zeitplaner oder aus einem Programm als Vorlage speichern.</p>`}</section>
+    <section class="block"><h2>Eigene Vorlagen</h2>${own.length ? html`<div class="list">${own.map(s => html`<a class="item" href="#/plan/${s.id}"><span class="grow"><span class="t">${short(s)}</span><span class="s" style="display:block">${MODES[s.dup_mode]}, ${plural(count(s), 'Übung', 'Übungen')}, rund ${sessionMinutes(s)} Min.</span><span class="s" style="display:block">${focus(s)}</span></span></a>`)}</div>` : html`<p class="note">Noch keine. Du kannst jedes Training beim Beenden, im Zeitplaner oder aus einem Programm als Vorlage speichern.</p>`}</section>
     <a class="btn" style="width:100%;margin-top:24px" href="#/programm/grundlagen">Was einen guten Plan ausmacht</a>`);
 }
 
@@ -59,7 +60,7 @@ function volume(ws) {
 
 function detail(id) {
   const s = edit || store.byId('sessions', id);
-  if (!s) { go('plan'); return; }
+  if (!s) { redirect('plan'); return; }
   const it = items(s), isNew = !store.byId('sessions', s.id), flex = s.dup_mode === 'flexibility', dirty = !!edit;
   const m = store.params().modes[s.dup_mode];
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${isNew ? 'Neue Session' : s.title || 'Session'}</h1>${isNew ? '' : html`<button class="icon-btn" data-act="more" aria-label="Weitere Aktionen">${icon('more')}</button>`}</header>
@@ -80,7 +81,6 @@ function detail(id) {
 }
 
 let curId = null;
-const DAY_NAMES = new Set(PROGRAMS.flatMap(x => x.plan.map(d => d.name)));
 const change = fn => {
   const s = edit || { ...store.byId('sessions', curId) };
   s.exercise_ids = items(s); fn(s, s.exercise_ids); normalizeGroups(s.exercise_ids);
@@ -99,7 +99,7 @@ const H = {
   cancel: () => { const isNew = !store.byId('sessions', curId); edit = null; if (isNew) go('plan'); else detail(curId); },
   save: async () => {
     const s = edit; if (!s.exercise_ids.length) { toast('Bitte zuerst eine Übung hinzufügen'); return; }
-    s.title = DAY_NAMES.has(short(s)) ? `${MODES[s.dup_mode]}, ${short(s)}` : autoTitle(s.dup_mode, s.exercise_ids.map(c => c.exercise_id)); edit = null;
+    s.title = sessionTitle(s, s.dup_mode, s.exercise_ids.map(c => c.exercise_id)); edit = null;
     await save(s); toast('Session gespeichert'); detail(s.id);
   },
   day: el => change(s => { s.weekday = el.dataset.k; }),

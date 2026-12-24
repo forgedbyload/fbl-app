@@ -138,3 +138,33 @@ test('Import überspringt unvollständige Zeilen', async () => {
   const { st } = await make(fakeServer());
   assert.equal(await importJson(st, JSON.stringify({ format: 'fbl-export', exercises: [{ id: '1', name: 'A' }, { id: '2' }] })), 1); assert.equal(st.exercises().length, 1);
 });
+test('Migration belebt nichts wieder, was ein anderes Gerät gelöscht hat', async () => {
+  const srv = fakeServer(1), pc = (await make(srv)).st, phone = (await make(srv)).st;
+  await phone.putMany('set_log', ['s1', 's2', 's3'].map(id => set(id))); await phone.sync(); await pc.sync(); // nur das Handy kennt set_type
+  await pc.remove('set_log', 's2'); await pc.sync();
+  srv.schemaV = 2;
+  for (const d of [phone, pc, phone]) await d.sync();
+  assert.deepEqual([...srv.db.set_log.keys()].sort(), ['s1', 's3']);
+  assert.equal(phone.get('set_log').length, 2); assert.equal(phone.status.pending, 0);
+});
+test('Offline trainierte Session bleibt bestehen, auch wenn sie anderswo gelöscht wurde', async () => {
+  const srv = fakeServer(), pc = (await make(srv)).st, phone = (await make(srv)).st;
+  await pc.put('sessions', { id: 'x', week: 'A', weekday: 'mo', dup_mode: 'hyper', title: 'T', created_at: '2026-01-01T10:00:00Z', exercise_ids: [] }); await pc.sync(); await phone.sync();
+  await phone.put('set_log', set('s1', { session_id: 'x' }));
+  await pc.remove('sessions', 'x'); await pc.sync();
+  srv.reject = r => r.session_id && !srv.db.sessions.has(r.session_id); // Fremdschlüssel
+  await phone.sync();
+  assert.ok(srv.db.sessions.has('x')); assert.ok(srv.db.set_log.has('s1')); assert.equal(phone.status.failed.length, 0);
+});
+test('Zielbereiche werden als Ganzes übernommen, Listen je Eintrag', async () => {
+  const srv = fakeServer(), a = (await make(srv)).st, b = (await make(srv)).st;
+  await a.saveSetting('targets', { chest: [8, 12] }); await a.sync(); await b.sync();
+  await a.saveSetting('targets', { chest: [10, 12] }); await b.saveSetting('targets', { chest: [8, 10] });
+  await a.sync(); await b.sync(); await a.sync();
+  assert.deepEqual(a.setting('targets').chest, [8, 10]); assert.deepEqual(b.setting('targets').chest, [8, 10]);
+});
+test('Andere Schlüsselreihenfolge und Zeitschreibweise des Servers sind kein Konflikt', () => {
+  const base = { v: [{ sets: 3, exercise_id: 'a' }], at: '2026-01-01T10:00:00+00:00' }, local = { v: [{ exercise_id: 'a', sets: 4 }], at: '2026-01-01T10:00:00.000Z' };
+  const r = mergeRow(base, local, { v: [{ exercise_id: 'a', sets: 3 }], at: '2026-01-01T10:00:00Z' });
+  assert.equal(r.conflicts.length, 0); assert.equal(r.row.v[0].sets, 4);
+});

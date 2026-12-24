@@ -33,6 +33,7 @@ export function startWorkout({ session = null, items, mode, title, source, rest,
   if (d?.items.some(i => i.sets.some(s => s.done))) { toast('Es läuft noch ein Training. Beende es zuerst.'); go('training'); return; }
   const list = (items || session?.exercise_ids || []).map(c => (typeof c === 'string' ? { exercise_id: c, sets: 3 } : c)).filter(c => exOf(c.exercise_id));
   const m = mode || session?.dup_mode || 'hyper';
+  if (m === 'flexibility' && !list.length) { toast('Dieses Training enthält keine Übungen'); return; }
   d = W.createDraft({ session, title, mode: m, week: week(), source, rest, workSeconds, items: [] });
   d.items = W.normalizeGroups(list.map(c => W.makeItem(exOf(c.exercise_id), c, ctx())));
   d.planned = signature();
@@ -43,16 +44,22 @@ export function startWorkout({ session = null, items, mode, title, source, rest,
 }
 
 // ── Sätze ────────────────────────────────────────────
+/** Bestwert gegenüber allen anderen Sätzen; null, wenn es keiner ist. */
+function best(it, s, row) {
+  if (s.type === 'warmup') return null;
+  const ex = exOf(it.exercise_id), pr = prCheck({ ex, sets: setsOf(ex.id).filter(x => x.id !== s.id), candidate: row, params: store.params() });
+  const manual = (ex.strength_weights || []).find(x => x.type === it.load)?.personal_record;
+  if (manual >= s.weight) pr.weight = false; // von Hand erfasster Rekord gilt weiter
+  return pr.weight || pr.e1rm || pr.reps || pr.time ? pr : null;
+}
 export function completeSet(it, s) {
   const ex = exOf(it.exercise_id), first = !s.done, timed = ex.m.tracking === 'time';
   if (timed ? !s.secs : !s.reps) { toast(timed ? 'Bitte zuerst die Zeit eintragen' : 'Bitte zuerst die Wiederholungen eintragen'); return false; }
   s.done = true; s.at ??= new Date().toISOString();
   const row = W.toRow(d, it, s);
-  if (first && s.type !== 'warmup') {
-    const pr = prCheck({ ex, sets: setsOf(ex.id).filter(x => x.id !== s.id), candidate: row, params: store.params() });
-    const manual = (ex.strength_weights || []).find(x => x.type === it.load)?.personal_record;
-    if (manual >= s.weight) pr.weight = false; // von Hand erfasster Rekord gilt weiter
-    if (pr.weight || pr.e1rm || pr.reps || pr.time) {
+  if (first) {
+    const pr = best(it, s, row);
+    if (pr) {
       s.pr = true;
       toast(pr.weight ? `Neuer Bestwert: ${fmt(s.weight)} kg` : pr.e1rm ? 'Neuer Bestwert beim geschätzten Maximum' : pr.time ? 'Neue Bestzeit' : 'Neuer Wiederholungsrekord');
     }
@@ -69,7 +76,7 @@ export function completeSet(it, s) {
 export function reopenSet(it, s) { Object.assign(s, { done: false, at: null, pr: false }); store.remove('set_log', s.id); active.save(); }
 export function editSet(it, s, field, value) {
   W.setValue(it, s, field, value);
-  if (s.done) store.put('set_log', W.toRow(d, it, s));
+  if (s.done) { const row = W.toRow(d, it, s); s.pr = !!best(it, s, row); store.put('set_log', row); }
   active.save();
 }
 export function deleteSet(it, s) {

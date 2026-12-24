@@ -182,21 +182,30 @@ export function findings({ sets, exMap, sessions = [], now, params }) {
 
 /** Trainingstage je Hauptmuskel vor `date`, neueste zuerst. */
 function muscleDays(sets, exMap, date) {
-  const seen = {};
-  for (const s of sets) if (isWorkSet(s) && s.session_date < date) for (const g of exMap.get(s.exercise_id)?.m.primary || []) (seen[g] ||= new Set()).add(s.session_date);
+  const seen = {}, prev = {};
+  for (const s of sets) {
+    const d = s.session_date;
+    if (d >= date || !isWorkSet(s) || prev[s.exercise_id] === d) continue; // weitere Sätze derselben Übung am selben Tag
+    prev[s.exercise_id] = d;
+    for (const g of exMap.get(s.exercise_id)?.m.primary || []) (seen[g] ||= new Set()).add(d);
+  }
   return Object.entries(seen).map(([g, d]) => [g, [...d].sort().reverse()]);
 }
-/** Je Hauptmuskel der erste Tag nach der letzten Pause von mindestens `breakDays`; ohne Pause fehlt der Eintrag. */
-export function resumedOn(sets, exMap, date, breakDays = 28) {
-  const out = {};
-  for (const [g, d] of muscleDays(sets, exMap, date)) { const i = d.findIndex((x, k) => d[k + 1] && daysBetween(d[k + 1], x) >= breakDays); if (i >= 0) out[g] = d[i]; }
-  return out;
+/** {last, resumed} in einem Durchgang, siehe lastTrained und resumedOn. */
+export function muscleHistory(sets, exMap, date, breakDays = 28) {
+  const last = {}, resumed = {}, from = addDays(date, -breakDays), num = new Map();
+  const day = x => num.get(x) ?? num.set(x, daysBetween('2000-01-01', x)).get(x); // jedes Datum nur einmal umrechnen
+  for (const [g, d] of muscleDays(sets, exMap, date)) {
+    const i = d.findIndex((x, k) => d[k + 1] && day(x) - day(d[k + 1]) >= breakDays);
+    if (i >= 0) resumed[g] = d[i];
+    if (!(resumed[g] >= from)) last[g] = d[0];
+  }
+  return { last, resumed };
 }
+/** Je Hauptmuskel der erste Tag nach der letzten Pause von mindestens `breakDays`; ohne Pause fehlt der Eintrag. */
+export const resumedOn = (...a) => muscleHistory(...a).resumed;
 /**
  * Letzter Tag vor `date`, an dem ein Muskel als Hauptmuskel trainiert wurde. Muskeln im Wiedereinstieg (seit weniger als
  * `breakDays` nach einer ebenso langen Pause) fehlen: Ein leichtes erstes Training belegt noch keine erhaltene Kraft.
  */
-export function lastTrained(sets, exMap, date, breakDays = 28) {
-  const back = resumedOn(sets, exMap, date, breakDays), from = addDays(date, -breakDays);
-  return Object.fromEntries(muscleDays(sets, exMap, date).filter(([g]) => !(back[g] >= from)).map(([g, d]) => [g, d[0]]));
-}
+export const lastTrained = (...a) => muscleHistory(...a).last;

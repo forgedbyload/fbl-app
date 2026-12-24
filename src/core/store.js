@@ -20,7 +20,14 @@ const V2 = {
 };
 export const columns = (table, schema) => (schema >= 2 ? [...V1[table], ...V2[table]] : V1[table]);
 
-const same = (a, b) => a === b || (a == null && b == null) || (a && b && typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+const ISO = /^\d{4}-\d\d-\d\dT/;
+/** Inhaltlich gleich: Postgres ordnet jsonb-Schlüssel um und schreibt Zeitpunkte als +00:00 statt Z. */
+const same = (a, b) => {
+  if (a === b || (a == null && b == null)) return true;
+  if (typeof a === 'string' && typeof b === 'string') return ISO.test(a) && ISO.test(b) && Date.parse(a) === Date.parse(b);
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== b.length)) return false;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => same(a[k], b[k]));
+};
 
 /** Drei-Wege-Abgleich je Feld. Beidseitig geändert → lokal gewinnt, Serverwert wird als Konflikt gemeldet. */
 export function mergeRow(base, local, server) {
@@ -28,17 +35,17 @@ export function mergeRow(base, local, server) {
   for (const k of Object.keys(server)) {
     const mine = !base || !same(local[k], base[k]);
     if (!mine) row[k] = server[k];
-    else if (base && k in base && !same(server[k], base[k]) && !same(server[k], local[k])) conflicts.push({ field: k, local: local[k], server: server[k] });
+    else if (base && (k in base || !['set_type', 'workout_id'].includes(k)) && !same(server[k], base[k]) && !same(server[k], local[k])) conflicts.push({ field: k, local: local[k], server: server[k] });
   }
   return { row, conflicts };
 }
 
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
 /** Einstellungen bestehen aus Listen und Verzeichnissen: je Eintrag zusammenführen statt das Ganze zu ersetzen. */
-export function mergeValue(base, local, server) {
+export function mergeValue(base, local, server, tuples = false) {
   if (same(local, server) || server === undefined) return { value: local, conflict: false };
   if (base !== undefined && same(local, base)) return { value: server, conflict: false };
-  if (Array.isArray(local) && Array.isArray(server)) {
+  if (!tuples && Array.isArray(local) && Array.isArray(server)) {
     const b = Array.isArray(base) ? base : [], has = (l, x) => l.some(y => same(x, y));
     return { value: [...server.filter(x => has(local, x) || !has(b, x)), ...local.filter(x => !has(server, x) && !has(b, x))], conflict: false };
   }
@@ -48,7 +55,7 @@ export function mergeValue(base, local, server) {
       const b = plain(base) ? base[k] : undefined;
       if (!(k in local)) { if (b === undefined) value[k] = server[k]; continue; }
       if (!(k in server)) { if (b === undefined || !same(local[k], b)) value[k] = local[k]; continue; }
-      const m = mergeValue(b, local[k], server[k]); value[k] = m.value; conflict ||= m.conflict;
+      const m = mergeValue(b, local[k], server[k], tuples); value[k] = m.value; conflict ||= m.conflict;
     }
     return { value, conflict };
   }
@@ -100,6 +107,7 @@ export function createStore({ db, remote, autoSync = true }) {
       if (!prev) continue;
       T[table].delete(id);
       ops.push({ store: table, del: id }, mark(table, id, 'delete', prev));
+      if (table === 'exercises' && dirty.delete(`media:${id}`)) ops.push({ store: 'dirty', del: `media:${id}` });
     }
     ver[table]++;
     const p = persist(ops);
@@ -113,10 +121,22 @@ export function createStore({ db, remote, autoSync = true }) {
   const ABORT = Object.assign(new Error('Abgleich abgebrochen'), { kind: 'abort' });
   async function pull(alive) {
     const next = await remote.schema(); alive();
-    if (next > schema) {
+    const tables = TABLES.filter(t => next >= 2 || t !== 'user_settings');
+    const data = await Promise.all(tables.map(t => remote.all(t, columns(t, next).join(','))));
+    alive();
+    const up = next > schema;
+    tables.forEach((t, i) => {
+      if (up && t === 'user_settings') return;
+      const clean = [...T[t].keys()].filter(id => !dirty.has(`${t}:${id}`)).length;
+      const ids = new Set(data[i].map(r => r.id)), gone = [...T[t].keys()].filter(id => !ids.has(id) && !dirty.has(`${t}:${id}`)).length;
+      if ((!data[i].length && clean > 5) || (gone > 20 && gone > clean / 2)) throw new Error(`Server liefert für ${t} auffallend wenige Daten. Der Abgleich wurde abgebrochen, lokal ist alles erhalten.`);
+    });
+    if (up) {
       // Migration wurde eingespielt: bisher nur lokal gehaltene Felder nachreichen
       const ops = [];
+      const known = Object.fromEntries(tables.map((t, i) => [t, new Set(data[i].map(r => r.id))]));
       for (const t of TABLES) for (const r of T[t].values()) {
+        if (t !== 'user_settings' && !known[t].has(r.id)) continue; // auf dem Server gelöscht: nicht wiederbeleben
         if ((t === 'user_settings' || V2[t].some(c => r[c] != null)) && !dirty.has(`${t}:${r.id}`)) {
           const base = { ...r }; V2[t].forEach(c => { delete base[c]; });
           ops.push(mark(t, r.id, 'upsert', base));
@@ -130,15 +150,10 @@ export function createStore({ db, remote, autoSync = true }) {
     }
     schema = next;
     await persist([{ store: 'kv', put: { id: 'schema', value: schema } }]);
-    const tables = TABLES.filter(t => schema >= 2 || t !== 'user_settings');
-    const data = await Promise.all(tables.map(t => remote.all(t, columns(t, schema).join(','))));
-    alive();
-    tables.forEach((t, i) => {
-      const clean = [...T[t].keys()].filter(id => !dirty.has(`${t}:${id}`)).length;
-      const ids = new Set(data[i].map(r => r.id)), gone = [...T[t].keys()].filter(id => !ids.has(id) && !dirty.has(`${t}:${id}`)).length;
-      if ((!data[i].length && clean > 5) || (gone > 20 && gone > clean / 2)) throw new Error(`Server liefert für ${t} auffallend wenige Daten. Der Abgleich wurde abgebrochen, lokal ist alles erhalten.`);
-    });
-    const ops = [];
+    const ops = [], needed = new Set();
+    for (const d of dirty.values()) if (d.op === 'upsert' && ['set_log', 'training_log'].includes(d.table)) {
+      const x = T[d.table].get(d.row); needed.add(`exercises:${x?.exercise_id}`).add(`sessions:${x?.session_id}`);
+    }
     let changed = false;
     tables.forEach((t, i) => {
       const seen = new Set();
@@ -150,7 +165,7 @@ export function createStore({ db, remote, autoSync = true }) {
         let row;
         if (d && local) {
           let m;
-          if (t === 'user_settings') { const v = mergeValue(d.base?.value, local.value, s.value); m = { row: { ...local, value: v.value }, conflicts: v.conflict ? [{ field: s.id, local: local.value, server: s.value }] : [] }; }
+          if (t === 'user_settings') { const v = mergeValue(d.base?.value, local.value, s.value, ['targets', 'engine'].includes(s.id)); m = { row: { ...local, value: v.value }, conflicts: v.conflict ? [{ field: s.id, local: local.value, server: s.value }] : [] }; }
           else m = mergeRow(d.base, local, s);
           row = m.row;
           if (d.base || t === 'user_settings') { d.base = { ...d.base, ...s }; ops.push({ store: 'dirty', put: d }); }
@@ -161,6 +176,7 @@ export function createStore({ db, remote, autoSync = true }) {
       }
       for (const id of [...T[t].keys()]) {
         if (seen.has(id) || dirty.has(`${t}:${id}`)) continue; // ungesendete lokale Zeilen bleiben immer erhalten
+        if (needed.has(`${t}:${id}`)) { ops.push(mark(t, id, 'upsert', null)); continue; } // offline trainiert: Übung oder Session behalten
         T[t].delete(id); ops.push({ store: t, del: id }); hit = true;
       }
       if (hit) { ver[t]++; changed = true; }
@@ -182,6 +198,7 @@ export function createStore({ db, remote, autoSync = true }) {
       catch (e) {
         if (e.kind !== 'api') throw e;
         if (items.length > 1) { for (const x of items) await send([x], fn); }
+        else if (e.code === '23503' && items[0].d.op === 'delete') await done(items[0].d, null); // wird noch gebraucht: kommt beim nächsten Holen zurück
         else status.failed.push({ table: items[0].d.table, id: items[0].d.row, message: e.message });
         return;
       }
@@ -262,7 +279,7 @@ export function createStore({ db, remote, autoSync = true }) {
       dirty.clear();
       TABLES.forEach((t, i) => { T[t].clear(); all[i].forEach(r => T[t].set(r.id, r)); ver[t]++; });
       all[n].forEach(d => { dirty.set(d.id, d); rev = Math.max(rev, d.rev + 1); });
-      all[n + 1].forEach(r => { if (r.data || Date.now() - (r.at || 0) < 7 * 864e5) thumbs.set(r.id, r.data); });
+      all[n + 1].forEach(r => { if (r.data) thumbs.set(r.id, r.data); });
       const kv = Object.fromEntries(all[n + 2].map(r => [r.id, r.value]));
       schema = kv.schema || 1; status.at = kv.syncedAt || null; status.conflicts = kv.conflicts || [];
       status.pending = dirty.size;

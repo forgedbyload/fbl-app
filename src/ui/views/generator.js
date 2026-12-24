@@ -4,7 +4,7 @@ import { store } from '../../core/app-store.js';
 import { startWorkout } from '../active.js';
 import { uid } from '../../core/workout.js';
 import { generate, substitutes, agenda, equipment, learn, sessionMinutes } from '../../core/coach.js';
-import { MODES, DAYS, modeTag, go, plural, thumb, showMedia, pickExercises, autoTitle, clock } from '../common.js';
+import { MODES, DAYS, modeTag, go, plural, thumb, showMedia, pickExercises, autoTitle, sessionTitle, clock } from '../common.js';
 import { GROUPS, NEEDS, NEEDS_MORE } from '../../engine/taxonomy.js';
 import { addDays, fmt, localDate, weekStart } from '../../engine/util.js';
 import { plannedVolume, weeklyVolume } from '../../engine/volume.js';
@@ -94,7 +94,7 @@ const H = {
     const list = (s.exercise_ids || []).map(c => ({ ...c })), hit = list.find(c => store.exMap().get(c.exercise_id)?.m.primary.includes(r.group));
     if (hit) list.forEach(c => { if (c === hit || (hit.superset_group && c.superset_group === hit.superset_group)) c.sets = Math.min(6, c.sets + r.sets); });
     else { const from = plan.removed.find(x => x.group === r.group) || {}; const e = from.exercise_id || store.exercises().find(x => x.m.primary[0] === r.group && !store.setting('archived', []).includes(x.id) && !store.setting('excluded', []).includes(x.id))?.id; if (!e) return; list.push({ exercise_id: e, sets: r.sets }); }
-    store.put('sessions', { ...s, exercise_ids: list, title: autoTitle(s.dup_mode, list.map(c => c.exercise_id)) });
+    store.put('sessions', { ...s, exercise_ids: list, title: sessionTitle(s, s.dup_mode, list.map(c => c.exercise_id)) });
     st.applied.add(r.group + r.session_id); draw(); toast('Plan geändert', { label: 'Rückgängig', run: () => { store.put('sessions', s); st.applied.delete(r.group + r.session_id); draw(); } });
   },
   store: () => {
@@ -104,7 +104,7 @@ const H = {
     const s = sheet({ title: 'Vorschlag speichern', content: html`<div class="menu"><button data-act="tpl">Als neue Vorlage</button>${base && base.week !== 'TEMPLATE' ? html`<button data-act="replace">«${base.title}» dauerhaft ersetzen</button>` : ''}<button data-act="today">Als zusätzliche Session am ${DAYS[open.days.find(d => d.date === plan.date)?.day || open.days[(new Date().getDay() + 6) % 7].day]} in Woche ${open.week}</button></div><p class="note" style="margin-top:12px">Ohne Speichern gilt der Vorschlag nur für das heutige Training.</p>`,
       handlers: {
         tpl: () => { store.put('sessions', row()); s.close(); toast('Vorlage gespeichert'); },
-        replace: () => { store.put('sessions', { ...base, exercise_ids: asItems(), dup_mode: plan.dupMode, title: row().title }); s.close(); toast('Session ersetzt', { label: 'Rückgängig', run: () => store.put('sessions', base) }); },
+        replace: () => { store.put('sessions', { ...base, exercise_ids: asItems(), dup_mode: plan.dupMode, title: sessionTitle(base, plan.dupMode, plan.items.map(i => i.exercise_id)) }); s.close(); toast('Session ersetzt', { label: 'Rückgängig', run: () => store.put('sessions', base) }); },
         today: () => { store.put('sessions', row({ week: open.week, weekday: open.days[(new Date().getDay() + 6) % 7].day })); s.close(); toast('Session im Plan ergänzt'); },
       } });
   },
@@ -121,6 +121,8 @@ export default {
     root = el;
     const base = baseId && store.byId('sessions', baseId);
     if (!st || st.baseId !== (baseId || null) || q.get('min')) st = { baseId: base ? baseId : null, min: +q.get('min') || (base ? Math.max(10, Math.round(sessionMinutes(base) * .7 / 5) * 5) : 45), mode: null, prio: {}, equipment: [...equipment()], excluded: new Set(), locked: new Set(), applied: new Set() };
+    // Startwert ist übernommen: «Zurück» aus einer Unterseite behält so die eigenen Anpassungen
+    if (q.get('min')) history.replaceState(history.state, '', `#/generator${baseId ? `/${baseId}` : ''}`);
     on(root, H); draw();
   },
   unmount() {},

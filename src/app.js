@@ -7,6 +7,7 @@ import { clock } from './ui/common.js';
 import { syncAssignment } from './core/coach.js';
 import { importJson } from './core/export.js';
 import { PREVIEW } from './config.js';
+import { localDate } from './engine/util.js';
 
 const VIEWS = {
   heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
@@ -21,7 +22,7 @@ const scroll = new Map();
 async function route() {
   if (!main.dataset.ready) return;
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = path.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch { return ''; } });
   let name = VIEWS[parts[0]] ? parts[0] : 'heute';
   if (name === 'training' && parts.length > 1) name = 'protokoll';
   const me = ++seq;
@@ -148,10 +149,12 @@ store.on(async w => {
 });
 store.on(w => { if (w === 'status' && store.status.state === 'storage') toast('Speichern auf diesem Gerät fehlgeschlagen. Bitte Speicherplatz prüfen.'); });
 addEventListener('online', () => { if (owner) store.sync(); });
-let last = Date.now();
+let last = Date.now(), shownDay = localDate();
 document.addEventListener('visibilitychange', () => {
   if (!owner) return;
-  if (document.hidden) { if (store.status.pending) store.sync(); last = Date.now(); } else if (Date.now() - last > 5 * 60000) store.sync();
+  if (document.hidden) { if (store.status.pending) store.sync(); last = Date.now(); return; }
+  if (Date.now() - last > 5 * 60000) store.sync();
+  if (shownDay !== localDate()) { shownDay = localDate(); if (['', 'heute', 'plan'].includes(current) || current.startsWith('analyse')) route(); } // neuer Tag, neue Woche
 });
 
 if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {

@@ -7,6 +7,7 @@ import { rackFor } from '../core/coach.js';
 import { fmt, parseDate, WEEKDAYS } from '../engine/util.js';
 import { PARAMS } from '../engine/params.js';
 import { REGIONS } from '../engine/taxonomy.js';
+import { PROGRAMS } from '../engine/programs.js';
 
 export const MODES = Object.fromEntries(Object.entries(PARAMS.modes).map(([k, v]) => [k, v.label]));
 export const DAYS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
@@ -136,7 +137,7 @@ export function valueSheet({ ex, load, set, title, mode, onChange, onDone, doneL
       free: el => {
         const n = parseFloat(el.value.replace(',', '.'));
         if (el.value && !(n >= 0 && n <= 500)) { toast('Bitte ein Gewicht zwischen 0 und 500 kg eingeben'); return; }
-        onChange('weight', el.value ? n || null : null); render(s.body, view());
+        onChange('weight', el.value ? n || null : null); setTimeout(() => render(s.body, view()), 150); // erst nach dem Tipp neu zeichnen, der das Feld verlassen hat
       },
       done: () => { s.close(); onDone(); },
     },
@@ -145,6 +146,15 @@ export function valueSheet({ ex, load, set, title, mode, onChange, onDone, doneL
   return s;
 }
 
+/** Weiterleitung ohne Verlaufseintrag, damit «Zurück» nicht wieder auf der leeren Seite landet. */
+export const redirect = path => settled(() => location.replace('#/' + path));
+
+const DAY_NAMES = new Set(PROGRAMS.flatMap(x => x.plan.map(d => d.name)));
+/** Titel nach einer Änderung: Trainings aus Programmen behalten ihren Namen. */
+export function sessionTitle(session, mode, ids) {
+  const name = (session?.title || '').replace(/^[^,]+,\s*/, '');
+  return DAY_NAMES.has(name) ? `${MODES[mode]}, ${name}` : autoTitle(mode, ids);
+}
 export function autoTitle(mode, ids) {
   const r = [...new Set(ids.flatMap(id => store.exMap().get(id)?.body_regions || []))].map(k => REGIONS[k] || k);
   return [MODES[mode], ...r].join(', ');

@@ -28,7 +28,7 @@ const NUM = [
 const val = path => path.split('.').reduce((o, k) => o[k], store.params());
 
 function draw() {
-  const s = store.status, theme = localStorage.getItem('fbl-theme') || 'dark', user = auth.user(), p = store.params();
+  const s = store.status, theme = localStorage.getItem('fbl-theme') || 'dark', user = auth.user(), p = store.params(), open = [...root.querySelectorAll('details')].map(x => x.open);
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>Einstellungen</h1></header>
     ${PREVIEW ? html`<section class="block" style="margin-top:0"><h2>Vorschau</h2><p class="note">Diese Version hat keinen Zugang zu deiner Datenbank. Alles bleibt auf diesem Gerät, getrennt von der echten App.</p><button class="btn danger" style="margin-top:12px" data-act="wipePreview">Vorschau zurücksetzen</button></section>` : html`<section class="block" style="margin-top:0"><h2>Abgleich</h2><p>${s.state === 'idle' && store.schema < 2 ? 'Gewichte und Wiederholungen gesichert, neue Angaben nur auf diesem Gerät' : LABEL[s.state]}${s.pending ? `, ${plural(s.pending, 'Änderung', 'Änderungen')} noch nicht übertragen` : ''}.</p><p class="note">${s.at ? `Zuletzt ${new Date(s.at).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : 'Noch nie abgeglichen'}${user ? '' : '. Du bist abgemeldet.'}</p>
       ${s.error && ['error', 'storage'].includes(s.state) ? html`<p class="bad small">${s.error}</p>` : ''}${s.failed.map(f => html`<p class="bad small">${f.table}: ${f.message}</p>`)}
@@ -52,6 +52,7 @@ function draw() {
       <div class="stack" style="margin-top:12px"><button class="btn" data-act="json">Alles als JSON sichern</button><button class="btn" data-act="csv">Sätze als CSV exportieren</button><label class="btn">JSON-Sicherung einlesen<input type="file" accept=".json,application/json" data-change="import" hidden></label>
       <button class="btn" data-act="media" ${loading ? html`disabled` : ''}>${loading || 'Alle Animationen offline speichern'}</button></div></section>
     <section class="block">${PREVIEW ? '' : html`<h2>Konto</h2><p class="note">${user?.email || 'Nicht angemeldet'}</p>`}${user ? html`<button class="btn danger" style="margin-top:12px" data-act="logout">Abmelden</button>` : ''}<p class="note" style="margin-top:20px">Version ${APP_VERSION}</p></section>`);
+  root.querySelectorAll('details').forEach((x, k) => { if (k in open) x.open = open[k]; }); // Neuzeichnen klappt nichts zu
 }
 const H = {
   back: () => go('heute'),
