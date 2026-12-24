@@ -51,7 +51,7 @@ function draw() {
     <section class="block"><h2>Daten</h2><p class="note">Supabase Free erstellt keine Sicherungen. Exportiere deine Daten deshalb ab und zu.</p>
       <div class="stack" style="margin-top:12px"><button class="btn" data-act="json">Alles als JSON sichern</button><button class="btn" data-act="csv">Sätze als CSV exportieren</button><label class="btn">JSON-Sicherung einlesen<input type="file" accept=".json,application/json" data-change="import" hidden></label>
       <button class="btn" data-act="media" ${loading ? html`disabled` : ''}>${loading || 'Alle Animationen offline speichern'}</button></div></section>
-    <section class="block">${PREVIEW ? '' : html`<h2>Konto</h2><p class="note">${user?.email || 'Nicht angemeldet'}</p>`}${user ? html`<button class="btn danger" style="margin-top:12px" data-act="logout">Abmelden</button>` : ''}<p class="note" style="margin-top:20px">Version ${APP_VERSION}</p></section>`);
+    <section class="block">${PREVIEW ? '' : html`<h2>Konto</h2><p class="note">${user?.email || 'Nicht angemeldet'}</p>`}${user ? html`<div class="cols" style="margin-top:12px"><button class="btn" data-act="password">Passwort ändern</button><button class="btn danger" data-act="logout">Abmelden</button></div>` : ''}<p class="note" style="margin-top:20px">Version ${APP_VERSION}</p></section>`);
   root.querySelectorAll('details').forEach((x, k) => { if (k in open) x.open = open[k]; }); // Neuzeichnen klappt nichts zu
 }
 const H = {
@@ -80,6 +80,17 @@ const H = {
     loading = null; draw(); toast(`${plural(ok, 'Animation', 'Animationen')} auf dem Gerät${fail ? `, ${fail} Übungen ohne` : ''}`);
   },
   conflicts: () => { const s = sheet({ title: 'Konflikte', content: html`<p class="sheet-text">Dieselbe Angabe wurde auf zwei Geräten geändert. Der Wert dieses Geräts gilt, der andere steht hier zum Nachsehen.</p><div class="list">${store.status.conflicts.slice(-30).reverse().map(c => html`<div class="item slim"><span class="grow small">${c.table}, ${c.field}</span><span class="small">${JSON.stringify(c.local)} statt ${JSON.stringify(c.server)}</span></div>`)}</div><button class="btn big" style="margin-top:16px" data-act="ok">Als gelesen markieren</button>`, handlers: { ok: () => { store.clearConflicts(); s.close(); } } }); },
+  password: () => {
+    const field = (id, label, ac) => html`<label class="field"><span>${label}</span><input class="input" type="password" id="${id}" autocomplete="${ac}"></label>`;
+    const s = sheet({ title: 'Passwort ändern', content: html`<div class="stack">${field('pwOld', 'Bisheriges Passwort', 'current-password')}${field('pwNew', 'Neues Passwort, mindestens 10 Zeichen', 'new-password')}${field('pwNew2', 'Neues Passwort wiederholen', 'new-password')}<p class="bad small" id="pwErr" role="alert"></p><button class="btn primary big" data-act="ok">Passwort speichern</button></div>`, handlers: { ok: async b => {
+      const v = x => s.body.querySelector('#' + x).value, err = s.body.querySelector('#pwErr');
+      if (v('pwNew').length < 10) { err.textContent = 'Das neue Passwort braucht mindestens 10 Zeichen.'; return; }
+      if (v('pwNew') !== v('pwNew2')) { err.textContent = 'Die beiden neuen Passwörter sind verschieden.'; return; }
+      b.disabled = true; err.textContent = '';
+      try { await auth.changePassword(v('pwOld'), v('pwNew')); s.close(); toast('Passwort geändert'); }
+      catch (e) { err.textContent = e.kind === 'offline' ? 'Keine Verbindung zum Server.' : e.code === 'invalid_credentials' ? 'Das bisherige Passwort stimmt nicht.' : e.code === 'same_password' ? 'Das neue Passwort ist gleich wie das bisherige.' : e.code === 'weak_password' ? 'Das neue Passwort ist zu einfach.' : e.status === 429 ? 'Zu viele Versuche. Bitte kurz warten.' : 'Das Passwort konnte nicht geändert werden.'; b.disabled = false; }
+    } } });
+  },
   logout: async () => {
     if (store.status.pending) await store.sync();
     if (!(await confirmSheet({ title: 'Abmelden?', text: store.status.pending ? `${plural(store.status.pending, 'Änderung ist', 'Änderungen sind')} noch nicht übertragen und ginge verloren. Sichere sie vorher als JSON.` : 'Die Daten werden von diesem Gerät entfernt. Auf dem Server bleibt alles erhalten.', confirm: 'Abmelden', danger: true }))) return;

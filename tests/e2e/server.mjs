@@ -10,8 +10,9 @@ export function fakeSupabase(data, { schema = 2 } = {}) {
     if (u.pathname.includes('/auth/v1/token')) {
       const b = req.postDataJSON();
       if (b.password && b.password !== 'geheim') return json(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
-      return json(200, { access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: 'u1', email: 'test@example.com' } });
+      return json(200, { access_token: 'tok', refresh_token: 'ref', expires_in: 3600, user: { id: b.email === 'zwei@example.com' ? 'u2' : 'u1', email: b.email || 'test@example.com' } });
     }
+    if (u.pathname.endsWith('/auth/v1/user') && req.method() === 'PUT') { st.password = req.postDataJSON().password; return json(200, {}); }
     if (u.pathname.includes('/auth/')) return json(200, {});
     const t = u.pathname.split('/').pop();
     if (!T[t] || (schema < 2 && ['user_settings', 'exercise_media'].includes(t))) return json(404, { code: 'PGRST205', message: `Could not find the table ${t}` });

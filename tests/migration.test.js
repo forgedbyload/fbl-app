@@ -119,3 +119,68 @@ test('Rollback stellt den Ausgangszustand her', async () => {
   assert.deepEqual(await rows(db, `select ${OLD} from set_log order by id`), sets);
   await db.exec(`insert into set_log (exercise_id, session_date, set_number, total_sets_in_session, weight_kg, equipment) values ('${EX}','2026-07-01',1,3,50,'dumbbell_2x')`);
 });
+
+// ── 005: mehrere Konten ───────────────────────────────
+const DATA = ['exercises', 'sessions', 'training_log', 'set_log', 'app_state'];
+async function multi({ users = [U1], twice = false } = {}) {
+  const db = await legacy();
+  await db.exec(`create table auth.users (id uuid primary key, email text, created_at timestamptz default now(), last_sign_in_at timestamptz);`);
+  for (const [i, u] of users.entries()) await db.exec(`insert into auth.users (id, email, created_at) values ('${u}', 'konto${i + 1}@example.com', '2026-01-0${i + 1}')`);
+  await db.exec(sql('002_overhaul.sql')); await db.exec(sql('004_media_video.sql'));
+  const before = await rows(db, `select ${OLD}, updated_at from set_log order by id`);
+  await db.exec(sql('005_multiuser.sql')); if (twice) await db.exec(sql('005_multiuser.sql'));
+  return { db, before };
+}
+const second = db => db.exec(`insert into auth.users (id, email, created_at) values ('${U2}', 'test@example.com', '2026-02-01')`);
+
+test('005 gibt alle Zeilen dem Hauptkonto, ist wiederholbar und verändert sonst nichts', async () => {
+  const { db, before } = await multi({ twice: true });
+  assert.deepEqual(await rows(db, `select ${OLD}, updated_at from set_log order by id`), before);
+  for (const t of DATA) assert.deepEqual((await rows(db, `select distinct user_id u from ${t}`)).map(r => r.u), [U1], t);
+  await second(db); await db.exec(sql('005_multiuser.sql')); // auch später, mit mehreren Konten, wiederholbar
+});
+test('005 bricht bei mehreren Konten ohne klaren Besitzer ab', async () => {
+  await assert.rejects(multi({ users: [U1, U2] }), /genau eines sein/);
+});
+test('Konten sind vollständig getrennt', async () => {
+  const { db } = await multi(); await second(db);
+  await db.exec(`insert into exercise_media (exercise_id, mime, data, bytes, sha256) values ('${EX}','image/webp','eA==',1,'x')`);
+  const own = await as(db, 'authenticated', U1, async () => Promise.all([...DATA, 'exercise_media'].map(async t => (await rows(db, `select 1 from ${t}`)).length)));
+  assert.ok(own.every(n => n > 0), 'Hauptkonto sieht alles');
+  await as(db, 'authenticated', U2, async () => {
+    for (const t of [...DATA, 'exercise_media']) {
+      assert.equal((await rows(db, `select 1 from ${t}`)).length, 0, `${t} lesen`);
+      assert.equal((await rows(db, `delete from ${t} returning 1`)).length, 0, `${t} löschen`);
+    }
+    assert.equal((await rows(db, `update exercises set name = 'x' returning 1`)).length, 0);
+    // Upsert auf eine fremde ID, Verweis auf fremde Übung, fremder Besitzer: alles abgelehnt
+    await assert.rejects(db.exec(`insert into exercises (id, name) values ('${EX}', 'x') on conflict (id) do update set name = excluded.name`), /row-level security/);
+    await assert.rejects(db.exec(`insert into set_log (exercise_id, session_date, set_number, total_sets_in_session) values ('${EX}','2026-07-01',1,1)`), /row-level security/);
+    await assert.rejects(db.exec(`insert into exercises (name, user_id) values ('x', '${U1}')`), /row-level security/);
+    await assert.rejects(db.exec(`insert into exercise_media (exercise_id, mime, data, bytes, sha256) values ('${EX2}','image/webp','eA==',1,'x')`), /row-level security/);
+    // Eigenes funktioniert ohne Angabe des Kontos, wie es die App sendet
+    await db.exec(`insert into exercises (id, name, strength_weights) values ('${T1}', 'Mein Bankdrücken', '[{"type":"dumbbell_2x"}]') on conflict (id) do update set name = excluded.name`);
+    await db.exec(`insert into set_log (exercise_id, session_date, set_number, total_sets_in_session, weight_kg, equipment) values ('${T1}','2026-07-01',1,1,20,'dumbbell_2x')`);
+    assert.equal((await rows(db, 'select strength_weights w from exercises'))[0].w[0].personal_record, 20, 'Rekord-Trigger');
+    await assert.rejects(db.exec(`update exercises set user_id = '${U1}'`), /row-level security/);
+    await assert.rejects(db.exec(`insert into exercise_media (exercise_id, mime, data, bytes, sha256) values ('${T1}','image/webp', repeat('x', 6000001),1,'x')`), /zu gross/);
+    for (const f of ['select * from account_overview()', `select delete_account('konto1@example.com')`]) await assert.rejects(db.query(f), /permission denied/);
+  });
+  assert.equal((await rows(db, `select name n from exercises where id='${EX}'`))[0].n, 'Bench');
+  await as(db, 'anon', '', async () => {
+    assert.equal((await rows(db, 'select * from app_state')).length, 0, 'Wachhalten bleibt möglich');
+    await assert.rejects(db.query('select * from set_log'), /permission denied/);
+  });
+});
+test('Konten verwalten: Übersicht, Testkonto löschen, Hauptkonto geschützt', async () => {
+  const { db } = await multi(); await second(db);
+  await as(db, 'authenticated', U2, () => db.exec(`insert into exercises (id, name) values ('${T1}','Test'); insert into set_log (exercise_id, session_date, set_number, total_sets_in_session) values ('${T1}','2026-07-01',1,1)`));
+  assert.deepEqual((await rows(db, 'select email, saetze::int s from account_overview()')).map(r => r.s), [4, 1]);
+  await assert.rejects(db.exec(`delete from auth.users where id='${U1}'`), /foreign key/);
+  await assert.rejects(db.query(`select delete_account('konto1@example.com')`), /Hauptkonto/);
+  await assert.rejects(db.exec(sql('005_rollback.sql')), /Abbruch/); await db.exec('rollback');
+  await db.query(`select delete_account('TEST@example.com')`);
+  assert.equal((await rows(db, 'select 1 from auth.users')).length, 1); assert.equal((await rows(db, 'select 1 from set_log')).length, 4);
+  await db.exec(sql('005_rollback.sql'));
+  await as(db, 'authenticated', U1, async () => assert.equal((await rows(db, 'select * from set_log')).length, 4));
+});

@@ -1,7 +1,7 @@
 // Einstieg: Anmeldung, Router, Navigationsleiste, laufendes Training, Service Worker.
 import { store } from './core/app-store.js';
 import { auth } from './core/api.js';
-import { html, render, on, icon, sheetPop, toast, haptics } from './ui/dom.js';
+import { html, render, on, icon, sheetPop, toast, haptics, confirmSheet } from './ui/dom.js';
 import { active, elapsed, remaining } from './ui/active.js';
 import { clock } from './ui/common.js';
 import { syncAssignment } from './core/coach.js';
@@ -71,8 +71,12 @@ function login(message = '') {
     try {
       const s = await auth.login(f.email.value.trim(), f.password.value);
       const before = await store.kv.get('userId');
-      if (before && before !== s.user.id) await store.wipe();
-      await store.kv.set('userId', s.user.id);
+      if (before && before !== s.user.id) { // anderes Konto: Daten des bisherigen vom Gerät entfernen, sonst landen sie beim neuen
+        if (store.status.pending && !(await confirmSheet({ title: 'Konto wechseln?', text: 'Auf diesem Gerät liegen Änderungen des bisherigen Kontos, die noch nicht übertragen sind. Beim Wechsel gehen sie verloren.', confirm: 'Trotzdem wechseln', danger: true }))) { login(); return; }
+        await store.wipe(); await store.kv.set('userId', s.user.id); auth.use(s);
+        location.hash = ''; location.reload(); return;
+      }
+      await store.kv.set('userId', s.user.id); auth.use(s);
       btn.textContent = 'Daten werden geladen …';
       if (!(await store.sync()) && !store.get('exercises').length) throw Object.assign(new Error(store.status.error), { kind: 'offline' });
       start();

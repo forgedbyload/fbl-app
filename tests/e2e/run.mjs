@@ -1,5 +1,5 @@
 // Browser-Tests der ganzen App gegen eine Supabase-Attrappe. Aufruf: npm run build:sw && npm run test:e2e
-// Benötigt ein installiertes Google Chrome. Alle Daten sind erfunden.
+// Browser: siehe tests/browser.mjs. Alle Daten sind erfunden.
 import assert from 'node:assert/strict';
 import { launch } from '../browser.mjs';
 import { serve } from '../../tools/serve.mjs';
@@ -298,6 +298,24 @@ await scenario('Zeitplaner behält Anpassungen, Bestwert folgt der Korrektur, Be
 await scenario('Ziel ohne Eintrag führt nicht in eine Schleife', 2, async ({ page, go }) => {
   await go('#/analyse'); await go(`#/ziel/${uuid(1)}`); await page.waitForTimeout(200); await page.goBack(); await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => location.hash), '#/analyse');
+});
+await scenario('Kontowechsel nimmt keine fremden Daten mit, Passwort ändern', 2, async ({ page, go, fake, synced }) => {
+  await go('#/einstellungen'); await page.click('[data-act=password]');
+  const fill = async (o, n) => { await page.fill('#pwOld', o); await page.fill('#pwNew', n); await page.fill('#pwNew2', n); await page.click('.sheet [data-act=ok]'); await page.waitForTimeout(300); };
+  await fill('falsch', 'neues-passwort-1'); assert.match(await page.innerText('#pwErr'), /bisherige/); assert.equal(fake.password, undefined);
+  await fill('geheim', 'kurz'); assert.match(await page.innerText('#pwErr'), /10 Zeichen/);
+  await fill('geheim', 'neues-passwort-1'); assert.equal(fake.password, 'neues-passwort-1'); await page.waitForTimeout(400);
+  // Noch nicht übertragene Änderung von Konto 1, danach meldet sich Konto 2 an
+  fake.offline = true;
+  await page.evaluate(async () => { const { store } = await import('./src/core/app-store.js'); await store.saveSetting('pins', ['geheim-von-konto-1']); const a = await import('./src/app.js'); a.showLogin(); });
+  fake.offline = false;
+  const signIn = async () => { await page.fill('[name=email]', 'zwei@example.com'); await page.fill('[name=password]', 'geheim'); await page.click('form .primary'); await page.waitForSelector('.sheet [data-act=ok]'); };
+  await signIn(); await page.click('.sheet [data-act=__close]'); await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => Object.values(localStorage).some(v => v.includes('zwei@'))), false, 'Abbruch meldet nicht um');
+  Object.values(fake.T).forEach(t => t.clear()); // Konto 2 ist auf dem Server leer
+  await signIn(); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('.v-heute'); await synced();
+  assert.equal(await page.evaluate(async () => (await import('./src/core/app-store.js')).store.get('set_log').length), 0);
+  assert.ok(Object.values(fake.T).every(t => t.size === 0), 'nichts von Konto 1 übertragen');
 });
 await browser.close(); server.close();
 console.log(failed ? `${failed} fehlgeschlagen` : 'Alle Browser-Tests bestanden'); process.exit(failed ? 1 : 0);

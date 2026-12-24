@@ -30,7 +30,7 @@ async function http(path, opt = {}, timeout = 20000) {
 async function token(grant, payload) {
   const s = await http(`/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   s.expires_at ??= Math.floor(Date.now() / 1000) + s.expires_in;
-  saveSession(s);
+  if (grant !== 'password') saveSession(s);
   return s;
 }
 
@@ -49,7 +49,15 @@ function refresh() {
 
 export const auth = {
   user: () => (PREVIEW ? null : loadSession())?.user || null,
+  /** Prüft die Zugangsdaten. Gültig wird die Anmeldung erst mit use(), damit kein Abgleich mit Daten eines anderen Kontos startet. */
   login: (email, password) => token('password', { email, password }),
+  use: saveSession,
+  /** Das bisherige Passwort wird geprüft; dabei entsteht eine frische Anmeldung, die Supabase für die Änderung verlangen kann. */
+  async changePassword(old, next) {
+    const s = await token('password', { email: auth.user().email, password: old });
+    await http('/auth/v1/user', { method: 'PUT', headers: { Authorization: `Bearer ${s.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ password: next }) });
+    saveSession(s);
+  },
   async logout() {
     const s = loadSession();
     saveSession(null);
