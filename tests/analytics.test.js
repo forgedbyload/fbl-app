@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeExercise, e1rm, ewma, personalRecords, prCheck, suggestPins, theilSen, toSessions, verdict, workoutHistory } from '../src/engine/analytics.js';
+import { analyzeExercise, e1rm, personalRecords, prCheck, progress, suggestPins, thin, toSessions, workoutHistory } from '../src/engine/analytics.js';
 import { addDays } from '../src/engine/util.js';
 
 const NOW = '2026-06-30';
@@ -22,11 +22,21 @@ test('1RM: Epley, RIR gedeckelt, zu viele Wiederholungen ergeben keine Schätzun
   assert.equal(e1rm(0, 10), null);
 });
 
-test('Theil–Sen ignoriert einen Ausreisser, EWMA startet beim ersten Wert', () => {
-  const pts = Array.from({ length: 9 }, (_, x) => ({ x, y: x }));
-  pts[4].y = 100;
-  assert.equal(theilSen(pts), 1);
-  assert.deepEqual(ewma([10, 20], 0.5), [10, 15]);
+test('Entwicklung: Median am Anfang gegen Median am Ende, ein Ausreisser zählt nicht', () => {
+  const pts = Array.from({ length: 9 }, (_, i) => ({ value: 30 + i, date: addDays(NOW, i - 9) }));
+  const p = progress(pts, 'up', 3);
+  assert.deepEqual([p.from, p.to, p.abs, p.verdict], [31, 37, 6, 'up']);
+  pts[8].value = 5; assert.equal(progress(pts, 'up', 3).verdict, 'up');
+  assert.equal(progress(pts.slice(0, 1), 'up', 3), null);
+  assert.equal(progress([{ value: 20, date: 'a' }, { value: 15, date: 'b' }], 'down', 3).verdict, 'up'); // weniger Hilfe
+  assert.equal(progress([{ value: 100, date: 'a' }, { value: 101, date: 'b' }], 'up', 3).verdict, 'flat');
+});
+
+test('Ausdünnen behält Bestwert und letzten Stand und erfindet nichts', () => {
+  const pts = Array.from({ length: 300 }, (_, i) => ({ value: i === 120 ? 99 : 30 + i % 7, date: addDays(NOW, i * 3 - 900) })), t = thin(pts, 'up', 28);
+  assert.ok(t.length <= 29 && t.every(p => pts.includes(p)) && t.at(-1) === pts.at(-1) && t.some(p => p.value === 99));
+  assert.ok(t.every((p, i) => !i || p.date > t[i - 1].date));
+  assert.equal(thin(pts.slice(0, 20), 'up', 28).length, 20);
 });
 
 test('Gerät null gilt als Standardgerät, verschiedene Geräte werden nie vermischt', () => {
@@ -39,46 +49,44 @@ test('Gerät null gilt als Standardgerät, verschiedene Geräte werden nie vermi
   assert.equal(b.record, e1rm(30, 9));
 });
 
-test('Tonnage zählt beide Hanteln, Aufwärmsätze zählen nirgends', () => {
-  const sets = [S(press, '2026-06-01', 10, 10, { set_type: 'warmup' }), S(press, '2026-06-01', 30, 10)];
-  const a = analyzeExercise({ ex: press, sets, now: NOW, metric: 'volume' });
-  assert.equal(a.points[0].value, 600);
+test('Aufwärmsätze zählen nirgends', () => {
+  const a = analyzeExercise({ ex: press, sets: [S(press, '2026-06-01', 60, 10, { set_type: 'warmup' }), S(press, '2026-06-01', 30, 10)], now: NOW, metric: 'top' });
+  assert.equal(a.points[0].value, 30);
 });
 
-test('steigende Leistung: Rate, Bestwerte und kein Stillstand', () => {
+test('steigende Leistung: Zuwachs, Bestwerte und kein Stillstand', () => {
   const sets = weekly(press, 10, (d, i) => S(press, d, 30 + i, 8));
   const a = analyzeExercise({ ex: press, sets, now: NOW });
   assert.equal(a.metric, 'e1rm');
-  assert.ok(Math.abs(a.rate.perMonth - (38 / 30) * 30 / 7) < 1e-6);
+  assert.ok(Math.abs(a.progress.abs - 7 * 38 / 30) < 1e-6);
   assert.equal(a.points.filter(p => p.isPR).length, 9); // die erste Einheit ist Ausgangslage
   assert.equal(a.stagnation.active, false);
-  assert.match(a.summary, /Verbesserung/);
+  assert.equal(a.hint, null);
 });
 
 test('Stillstand und normale Schwankung werden so benannt', () => {
   const sets = weekly(press, 10, (d, i) => S(press, d, 30, i === 2 ? 9 : 8));
   const a = analyzeExercise({ ex: press, sets, now: NOW });
   assert.equal(a.stagnation.active, true);
-  assert.match(a.summary, /stabil/);
-  assert.match(a.summary, /kein neuer Bestwert/);
+  assert.equal(a.progress.verdict, 'flat');
+  assert.match(a.hint, /kein neuer Bestwert/);
 });
 
-test('zu wenig Daten: keine Rate, ehrliche Aussage; leere Übung stürzt nicht ab', () => {
+test('zu wenig Daten: keine Entwicklung, ehrliche Aussage; leere Übung stürzt nicht ab', () => {
   const a = analyzeExercise({ ex: press, sets: [S(press, NOW, 30, 8)], now: NOW });
-  assert.equal(a.rate, null);
-  assert.equal(a.change, null);
-  assert.match(a.summary, /Erst 1 Einheit/);
+  assert.equal(a.progress, null);
+  assert.match(a.hint, /zu wenige/);
   const b = analyzeExercise({ ex: press, sets: [], now: NOW });
   assert.equal(b.latest, null);
-  assert.match(b.summary, /Noch keine/);
+  assert.equal(b.progress, null);
 });
 
-test('Zeitraum: Vergleich mit gleich langer Vorperiode', () => {
-  const sets = weekly(press, 12, (d, i) => S(press, d, i < 6 ? 30 : 33, 8));
+test('Zeitraum begrenzt Punkte und Entwicklung', () => {
+  const sets = weekly(press, 12, (d, i) => S(press, d, 24 + i, 8));
   const a = analyzeExercise({ ex: press, sets, now: NOW, periodDays: 42 });
   assert.equal(a.points.length, 6);
-  assert.ok(Math.abs(a.change.pct - 10) < 1e-6);
-  assert.ok(a.consistency > 0.8 && a.consistency <= 1);
+  assert.equal(a.progress.since, a.points[0].date);
+  assert.ok(a.allPoints.length === 12);
 });
 
 test('Körpergewicht: Gewicht 0 oder null ist gültig, keine 1RM-Metrik', () => {
@@ -86,7 +94,12 @@ test('Körpergewicht: Gewicht 0 oder null ist gültig, keine 1RM-Metrik', () => 
   const a = analyzeExercise({ ex: crunch, sets, now: NOW });
   assert.equal(a.metric, 'best_reps');
   assert.deepEqual(a.points.map(p => p.value), [12, 15]);
-  assert.ok(!a.metrics.some(x => ['e1rm', 'volume'].includes(x.key)));
+  assert.ok(!a.metrics.some(x => ['e1rm', 'top'].includes(x.key)));
+  const plus = [S(crunch, '2026-06-10', 5, 10), S(crunch, '2026-06-12', 10, 8)];
+  assert.deepEqual(analyzeExercise({ ex: crunch, sets: [...sets, ...plus], now: NOW, metric: 'added' }).points.map(p => p.value), [5, 10]);
+  assert.deepEqual(analyzeExercise({ ex: crunch, sets: [...sets, ...plus], now: NOW, metric: 'best_reps' }).points.map(p => p.value), [12, 15]);
+  assert.deepEqual(prCheck({ ex: crunch, sets: [...sets, ...plus], candidate: S(crunch, NOW, 12, 5) }), { weight: true });
+  assert.deepEqual(prCheck({ ex: crunch, sets: [...sets, ...plus], candidate: S(crunch, NOW, 5, 11) }), { reps: true });
 });
 
 test('Unterstützt: weniger Hilfe ist besser', () => {
@@ -95,7 +108,6 @@ test('Unterstützt: weniger Hilfe ist besser', () => {
   assert.equal(a.metric, 'assist');
   assert.equal(a.record, 15);
   assert.deepEqual(a.points.map(p => p.isPR), [false, true, false]);
-  assert.equal(verdict('assist', -10, 3), 'up');
   assert.deepEqual(prCheck({ ex: dip, sets, candidate: S(dip, NOW, 10, 8) }), { weight: true });
 });
 

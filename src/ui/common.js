@@ -9,7 +9,7 @@ import { REGIONS } from '../engine/taxonomy.js';
 
 export const MODES = Object.fromEntries(Object.entries(PARAMS.modes).map(([k, v]) => [k, v.label]));
 export const DAYS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
-export const modeTag = m => html`<span class="mode" data-mode="${m}">${MODES[m] || m}</span>`;
+export const modeTag = m => html`<span class="mode">${MODES[m] || m}</span>`;
 export const go = path => settled(() => { location.hash = `#/${path}`; });
 export const dateLong = s => parseDate(s).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
 export const dateShort = s => parseDate(s).toLocaleDateString('de-CH', { day: 'numeric', month: 'short', ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }) });
@@ -33,7 +33,8 @@ export async function fillMedia(el, ex) {
   render(el, store.thumb(ex.id) ? html`<img class="blur" src="${store.thumb(ex.id)}" alt="">` : f ? raw(f) : html`<p class="note">Lädt …</p>`);
   const url = await store.media(ex.id);
   if (!el.isConnected) return;
-  if (url) render(el, html`<img src="${url}" alt="Ausführung: ${ex.name}">`);
+  if (url && store.mediaMime(ex.id)?.startsWith('video/')) { render(el, html`<video src="${url}" muted loop playsinline autoplay aria-label="Ausführung: ${ex.name}"></video>`); el.firstChild.play?.().catch(() => {}); }
+  else if (url) render(el, html`<img src="${url}" alt="Ausführung: ${ex.name}">`);
   else if (f) render(el, html`${raw(f)}`);
   else render(el, html`<p class="note">${store.thumb(ex.id) ? 'Die Animation ist noch nicht auf diesem Gerät. Mit Internetverbindung wird sie einmalig geladen.' : 'Für diese Übung ist noch keine Animation hinterlegt.'}</p>`);
 }
@@ -83,7 +84,7 @@ export function valueSheet({ ex, load, set, title, mode, onChange, onDone, doneL
   const t = ex.m.tracking, rack = rackFor(load), v = set;
   const max = Math.max(20, (v.reps || 0) + 2);
   const view = () => html`
-    <div class="vs-now" data-mode="${mode}"><b class="num">${t === 'time' ? `${v.secs ?? '–'} s` : v.weight ? fmt(v.weight, 2) : t === 'bodyweight' ? 'KG' : '–'}</b>${t === 'time' ? '' : html`<span>${v.weight ? 'kg' : ''} ×</span><b class="num">${v.reps ?? '–'}</b>`}
+    <div class="vs-now"><b class="num">${t === 'time' ? `${v.secs ?? '–'} s` : v.weight ? fmt(v.weight, 2) : t === 'bodyweight' ? 'KG' : '–'}</b>${t === 'time' ? '' : html`<span>${v.weight ? 'kg' : ''} ×</span><b class="num">${v.reps ?? '–'}</b>`}
       ${set.prev ? html`<span class="vs-prev">Letztes Mal ${setText(set.prev, t)}</span>` : ''}</div>
     ${t === 'time' ? html`<h3 class="label">Sekunden</h3><div class="grid-n">${[10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90, 105, 120].map(n => html`<button data-act="set" data-f="secs" data-v="${n}" aria-pressed="${v.secs === n}">${n}</button>`)}</div>` : ''}
     <div class="row-head"><h3 class="label">${t === 'assisted' ? 'Unterstützung in kg' : t === 'weight' ? (/_2x$/.test(load) ? 'Gewicht pro Hantel' : 'Gewicht') : 'Zusatzgewicht'}</h3><button class="link small" data-act="other">Anderes Gewicht</button></div>

@@ -50,7 +50,7 @@ const uniq = a => [...new Set(a)];
  * Aufgelöste Metadaten einer Übung. Vorrang: exercises.meta > Katalog > Ableitung aus Klassifizierung.
  * @returns {{primary:string[],secondary:string[],load:string,tracking:'weight'|'bodyweight'|'assisted'|'time',
  *   needs:string[],unilateral:boolean,difficulty:number,fatigue:number,sub:string,compound:boolean,
- *   pattern:string|null,mobility:boolean,setup:number|null,increment:number|null,source:string}}
+ *   pattern:string|null,mobility:boolean,drill:boolean,setup:number|null,increment:number|null,source:string}}
  */
 export function resolveMeta(ex) {
   const own = ex.meta || {};
@@ -77,6 +77,7 @@ export function resolveMeta(ex) {
     fatigue: own.fatigue ?? extra.fat ?? (compound ? 0.6 : 0.3),
     sub: own.sub || extra.sub || `${pattern}:${primary[0] || ''}`,
     mobility: modes.length > 0 && modes.every(m => m === 'flexibility'),
+    drill: own.drill ?? !!extra.drill,
     setup: own.setup ?? null, increment: own.increment ?? null,
     source: ex.meta && Object.keys(ex.meta).length ? 'eigene' : cat ? 'katalog' : 'abgeleitet',
   };

@@ -54,12 +54,12 @@ for (const schema of [1, 2]) await scenario(`Training offline, Neustart, Abgleic
   await page.reload(); // App wird beendet, während kein Netz da ist
   await page.waitForSelector('.dock-ok');
   assert.equal(await page.locator('.set.done').count(), 2, 'Sätze nach Neustart');
-  await page.locator('.dock-v').click();
+  await page.locator('.dock-v').first().click();
   await page.click('.rack button:text-is("22")'); await page.click('.grid-n button:text-is("9")');
   assert.equal(await page.locator('.rack [aria-pressed=true]').innerText(), '22');
   await page.click('.values [data-act=done]');
   for (let i = 0; i < 2; i++) await page.click('.dock-ok');
-  await page.waitForSelector('text=Alle Sätze erledigt');
+  await page.waitForSelector('.dock-end');
   await page.click('.dock [data-act=finish]'); await page.fill('#note', 'Gut gelaufen'); await page.click('[data-act=save]');
   await page.waitForSelector('.v-heute .week');
   assert.equal([...fake.T.training_log.values()].length, 2);
@@ -106,7 +106,7 @@ await scenario('Übung anlegen, anheften, Verlauf korrigieren', 2, async ({ page
   await go('#/uebungen/neu'); await page.fill('[data-input=name]', 'Testheben');
   await page.click('[data-f=primary][data-k=glutes]'); await page.click('[data-act=save]'); await page.waitForSelector('h1:has-text("Testheben")');
   await page.click('[data-act=pin]');
-  await go(`#/training/${uuid(200)}`); await page.waitForSelector('.set'); await page.locator('[data-act=edit]').first().click();
+  await go(`#/training/${uuid(200)}`); await page.waitForSelector('.log-row'); await page.locator('.log-v').first().click();
   await page.click('.grid-n button:text-is("12")'); await page.goBack(); await page.waitForTimeout(1800); await synced();
   assert.ok((await page.evaluate(() => location.hash)).includes('training/'), 'Zurück schliesst nur das Sheet');
   assert.equal([...fake.T.set_log.values()].filter(s => s.reps === 12).length, 1);
@@ -145,6 +145,18 @@ await scenario('Archivierte Übungen werden nicht vorgeschlagen', 2, async ({ pa
   await page.evaluate(async ids => { const { store } = await import('./src/core/app-store.js'); await store.saveSetting('archived', ids); }, [1, 2, 3].map(uuid));
   await go('#/generator?min=60'); await page.waitForSelector('.gen-row');
   const ids = await page.locator('.gen-row').evaluateAll(l => l.map(x => x.dataset.id)); assert.ok(!ids.some(i => [1, 2, 3].map(uuid).includes(i)));
+});
+
+await scenario('Werte im Dock: tippen, halten, Reserve, Vorschlag', 2, async ({ page }) => {
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  const v = i => page.locator('.dock-v b').nth(i).innerText();
+  assert.deepEqual([await v(0), await v(1)], ['20', '10']);
+  await page.click('.stepper >> nth=0 >> [data-step="1"]'); assert.equal(await v(0), '22', 'nächste vorhandene Hantel');
+  assert.equal(await page.locator('.set .set-v').nth(2).innerText(), '22', 'folgender Satz übernimmt das Gewicht');
+  const b = await page.locator('.stepper >> nth=1 >> [data-step="1"]').boundingBox();
+  await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
+  const held = +(await v(1)); assert.ok(held > 13, `Halten zählt weiter (${held})`); await page.waitForTimeout(250); assert.equal(+(await v(1)), held, 'stoppt beim Loslassen');
+  await page.click('.dock-ok'); await page.click('.dock-rir [data-v="2"]'); await page.waitForSelector('.set.done .set-prev:has-text("RIR 2")'); assert.equal(await page.locator('.dock-rir').count(), 0);
 });
 
 await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async ({ page, go }) => {

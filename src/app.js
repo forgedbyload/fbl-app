@@ -1,7 +1,7 @@
 // Einstieg: Anmeldung, Router, Navigationsleiste, laufendes Training, Service Worker.
 import { store } from './core/app-store.js';
 import { auth } from './core/api.js';
-import { html, render, on, icon, sheetPop, toast } from './ui/dom.js';
+import { html, render, on, icon, sheetPop, toast, haptics } from './ui/dom.js';
 import { active, elapsed, remaining } from './ui/active.js';
 import { clock } from './ui/common.js';
 import { syncAssignment } from './core/coach.js';
@@ -46,7 +46,7 @@ addEventListener('hashchange', route);
 function drawBar(name = current.split('/')[0]) {
   const d = active.draft, show = d && name !== 'training';
   document.body.classList.toggle('has-bar', !!show);
-  render(bar, show ? html`<a class="wo-bar" href="#/training" data-mode="${d.mode}"><span class="grow"><b>${d.title}</b><span id="barTime"></span></span><span class="btn primary slim">Fortsetzen</span></a>` : '');
+  render(bar, show ? html`<a class="wo-bar" href="#/training"><span class="grow"><b>${d.title}</b><span id="barTime"></span></span><span class="btn primary slim">Fortsetzen</span></a>` : '');
   tickBar();
 }
 function tickBar() {
@@ -132,6 +132,8 @@ async function run() {
   navigator.storage?.persist?.();
 }
 store.on(w => { if (w === 'sessions') syncAssignment(); });
+const applyHaptics = () => { haptics.on = store.setting('haptics', true); };
+store.on(applyHaptics); applyHaptics();
 store.on(w => { if (w === 'status' && store.status.state === 'storage') toast('Speichern auf diesem Gerät fehlgeschlagen. Bitte Speicherplatz prüfen.'); });
 addEventListener('online', () => { if (owner) store.sync(); });
 let last = Date.now();

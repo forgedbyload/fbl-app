@@ -78,7 +78,9 @@ test('zu wenig Zeit, unerfüllbare Fixierung und leere Auswahl werden erklärt',
   assert.equal(generatePlan(ctx({ settings: { excluded: exercises.map(e => e.id) } })).warnings[0].code, 'no_candidates');
 });
 test('weggefallenes Volumen wird nur auf passende spätere Sessions verteilt', () => {
-  const p = generatePlan(ctx({ mode: 'adapt', base, minutes: 15 }));
+  const saturdays = [5, 12, 19, 26].flatMap(d => log(ago(d), 'squat', 24, [10, 10, 10]));
+  const p = generatePlan(ctx({ mode: 'adapt', base, minutes: 15, sets: [...history, ...saturdays] }));
+  assert.equal(generatePlan(ctx({ mode: 'adapt', base, minutes: 15 })).redistribute.length, 0); // samstags nie trainiert
   assert.ok(p.redistribute.length > 0 && p.redistribute.every(r => r.session_id === 'sa' && r.sets >= 1 && r.sets <= 3));
 });
 test('Priorität 0 schliesst eine Muskelgruppe als Hauptziel aus', () => {

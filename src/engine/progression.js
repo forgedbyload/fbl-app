@@ -32,7 +32,8 @@ function summarise(date, rows, params) {
   };
 }
 
-export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
+/** muscleGap (optional): Tage, seit der Hauptmuskel zuletzt mit irgendeiner Übung trainiert wurde. */
+export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleGap = null }) {
   const P = params.progression, M = params.modes[mode] || params.modes.hyper;
   const [lo, hi] = M.reps || params.modes.hyper.reps;
   const mk = (action, code, weight, reps, data = {}, extra = {}) => ({
@@ -69,6 +70,8 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
   const base = { load };
 
   const layoff = w => {
+    // Übung pausiert, Muskel nicht: die Kraft ist weitgehend da, nur die Gewöhnung fehlt
+    if (muscleGap != null && muscleGap <= P.rotationDays && gap < 3 * P.layoffDays) return mk('hold', 'rotation_return', w, lo, { days: gap }, base);
     const pct = P.layoffPct * (gap >= 3 * P.layoffDays ? 2 : 1);
     const lighter = Math.min(floorTo(w * (1 - pct / 100), R, ex), w);
     return mk(lighter < w ? 'reduce' : 'hold', lighter < w ? 'layoff' : 'layoff_hold', lighter, lo, { days: gap }, base);
@@ -87,9 +90,13 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
   // Stillstand: beste Leistung der letzten n Einheiten übertrifft die davor nicht klar
   const n = P.stagnationSessions;
   let stagnation = false, avgGap = null;
-  if (same.length >= n + 2) {
-    const recent = same.slice(0, n), prior = same.slice(n, 2 * n);
-    stagnation = Math.max(...recent.map(s => s.best)) <= Math.max(...prior.map(s => s.best)) * (1 + P.noisePct / 100);
+  let span = n;
+  while (span < same.length && daysBetween(same[span].date, same[0].date) < P.stagnationDays) span++;
+  if (same.length >= span + 2) {
+    const recent = same.slice(0, span), prior = same.slice(span, 2 * span);
+    // Ohne die Wiederholungsgrenze der 1RM-Schätzung: verglichen wird nur innerhalb desselben Modus
+    const top = list => Math.max(...list.flatMap(s => s.rows.map(r => r.weight_kg * (1 + r.reps / 30))));
+    stagnation = top(recent) <= top(prior) * (1 + P.stagnationPct / 100);
     avgGap = Math.round(mean(recent.map((s, i) => daysBetween(same[i + 1].date, s.date))));
   }
   const X = { ...base, stagnation }, XF = { ...base };
@@ -101,7 +108,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
       const to = down(w, R, ex) ?? 0;
       return mk('increase', 'assist_down', to, lo, { from: w, to }, XF);
     }
-    return mk('reps', 'add_reps', w, plusOne, { hi, last: cur.med }, X);
+    return mk('reps', 'add_reps', w, plusOne, { hi, last: cur.med, assist: true }, X);
   }
 
   // Unter dem Zielbereich: einmalige Schwäche tolerieren, deutliches oder wiederholtes Verfehlen nicht
@@ -124,7 +131,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
 
   if (P.scheme !== 'reps' && reached(cur, goal)) {
     if (cur.rir != null && cur.rir < P.minRirForIncrease) return mk('hold', 'rir_low', w, goal, { rir: cur.rir }, X);
-    if (next == null) return mk('reps', 'rack_max', w, Math.floor(cur.med) + 1, {}, X);
+    if (next == null) return mk('reps', 'rack_max', w, Math.min(P.maxReps, Math.floor(cur.med) + 1), {}, X);
     const last = same.slice(0, P.confirmSessions);
     if (last.length < P.confirmSessions || !last.every(s => reached(s, goal))) return mk('hold', 'confirm', w, goal, { hi: goal }, X);
     if (!reached(cur, need)) return mk('reps', 'jump_first_reps', w, need, { next, reps: need }, X);
@@ -133,11 +140,11 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
   }
 
   if (stagnation) {
-    if (avgGap > P.lowFrequencyDays) return mk('hold', 'stagnation_frequency', w, plusOne, { n, gap: avgGap }, X);
-    const peak = Math.max(...same.slice(0, n).map(s => s.weight));
+    if (avgGap > P.lowFrequencyDays) return mk('hold', 'stagnation_frequency', w, plusOne, { n: span, gap: avgGap }, X);
+    const peak = Math.max(...same.slice(0, span).map(s => s.weight));
     const lighter = floorTo(w * (1 - P.deloadPct / 100), R, ex);
     // Nicht mehrfach hintereinander entlasten
-    if (w >= peak * 0.95 && lighter < w) return mk('reduce', 'stagnation', lighter, hi, { n }, X);
+    if (w >= peak * 0.95 && lighter < w) return mk('reduce', 'stagnation', lighter, hi, { n: span }, X);
   }
   if (P.scheme === 'load') return mk('hold', 'load_wait', w, lo, { hi: lo }, X);
   return mk('reps', 'add_reps', w, plusOne, { hi, last: cur.med }, X);

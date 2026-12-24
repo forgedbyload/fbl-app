@@ -2,8 +2,8 @@
 // Reine Funktionen: Sätze rein, Kennzahlen raus.
 import { groupWorkouts, tonnage } from './history.js';
 import { PARAMS } from './params.js';
-import { LOADS, loadFactor } from './taxonomy.js';
-import { addDays, daysBetween, fmt, groupBy, localDate, median, sum, weekStart } from './util.js';
+import { LOADS } from './taxonomy.js';
+import { addDays, daysBetween, fmt, groupBy, localDate, median } from './util.js';
 
 const RIR_CAP = 3; // mehr als 3 Wiederholungen in Reserve lassen sich kaum verlässlich schätzen
 const EPS = 1e-6;
@@ -42,9 +42,11 @@ const maxBy = (arr, fn) => arr.reduce((best, x) => {
   return v != null && (!best || v > best.value + EPS) ? { value: v, best: x } : best;
 }, null);
 const work = sets => sets.filter(s => s.set_type !== 'drop');
-const total = (sets, fn) => { const v = sum(sets.map(fn)); return v > 0 ? { value: v, best: null } : null; };
 
-/** Metrik-Register. better: 'up' = höher ist besser, 'down' = tiefer ist besser, null = neutral (Umfang). */
+/**
+ * Metrik-Register: nur Kennzahlen, an denen sich Leistung ablesen lässt. Umfang (Tonnage, Satzzahl) gehört zur Wochenansicht.
+ * better: 'up' = höher ist besser, 'down' = tiefer ist besser. of(sets, ctx) → {value, best: Satz} | null
+ */
 export const METRICS = {
   e1rm: {
     label: 'Geschätztes 1RM', short: '1RM', unit: 'kg', digits: 1, better: 'up', tracking: ['weight'],
@@ -54,17 +56,13 @@ export const METRICS = {
     label: 'Höchstes Gewicht', short: 'Gewicht', unit: 'kg', digits: 1, better: 'up', tracking: ['weight'],
     of: sets => maxBy(work(sets), s => (s.weight_kg > 0 && s.reps > 0 ? s.weight_kg : null)),
   },
-  reps_at: {
-    label: 'Wiederholungen beim Arbeitsgewicht', short: 'Wdh.', unit: 'Wdh.', digits: 0, better: 'up', tracking: ['weight'],
-    of: (sets, c) => maxBy(work(sets), s => (c.refWeight != null && Math.abs(s.weight_kg - c.refWeight) < 0.01 ? s.reps : null)),
-  },
-  volume: {
-    label: 'Tonnage', short: 'Tonnage', unit: 'kg', digits: 0, better: null, tracking: ['weight'],
-    of: (sets, c) => total(sets, s => (s.weight_kg || 0) * (s.reps || 0) * loadFactor(c.load)),
-  },
   best_reps: {
     label: 'Meiste Wiederholungen', short: 'Wdh.', unit: 'Wdh.', digits: 0, better: 'up', tracking: ['bodyweight'],
-    of: sets => maxBy(work(sets), s => s.reps || null),
+    of: sets => maxBy(work(sets), s => (s.weight_kg > 0 ? null : s.reps || null)), // Sätze mit Zusatzgewicht sind nicht vergleichbar
+  },
+  added: {
+    label: 'Zusatzgewicht', short: 'Zusatzgewicht', unit: 'kg', digits: 1, better: 'up', tracking: ['bodyweight'],
+    of: sets => maxBy(work(sets), s => (s.weight_kg > 0 && s.reps > 0 ? s.weight_kg : null)),
   },
   assist: {
     label: 'Unterstützung', short: 'Hilfe', unit: 'kg', digits: 1, better: 'down', tracking: ['assisted'],
@@ -73,21 +71,13 @@ export const METRICS = {
       return b && { value: -b.value || 0, best: b.best };
     },
   },
-  total_reps: {
-    label: 'Wiederholungen gesamt', short: 'Wdh. gesamt', unit: 'Wdh.', digits: 0, better: null, tracking: ['bodyweight', 'assisted'],
-    of: sets => total(sets, s => s.reps || 0),
+  reps_at: {
+    label: 'Wiederholungen', short: 'Wdh.', unit: 'Wdh.', digits: 0, better: 'up', tracking: ['weight', 'assisted'],
+    of: (sets, c) => maxBy(work(sets), s => (c.refWeight != null && Math.abs(s.weight_kg - c.refWeight) < 0.01 ? s.reps : null)),
   },
   hold: {
     label: 'Längste Haltezeit', short: 'Haltezeit', unit: 's', digits: 0, better: 'up', tracking: ['time'],
     of: sets => maxBy(work(sets), s => s.duration_seconds || null),
-  },
-  total_time: {
-    label: 'Haltezeit gesamt', short: 'Zeit gesamt', unit: 's', digits: 0, better: null, tracking: ['time'],
-    of: sets => total(sets, s => s.duration_seconds || 0),
-  },
-  sets: {
-    label: 'Arbeitssätze', short: 'Sätze', unit: 'Sätze', digits: 0, better: null, tracking: ['weight', 'bodyweight', 'assisted', 'time'],
-    of: sets => total(work(sets), () => 1),
   },
 };
 export const metricsFor = tracking => Object.entries(METRICS)
@@ -105,22 +95,25 @@ export function workingWeight(sessions) {
 
 /* ── Statistik ─────────────────────────────────────────── */
 
-export function ewma(values, alpha) {
-  let e = null;
-  return values.map(v => (e = e == null ? v : alpha * v + (1 - alpha) * e));
+/**
+ * Entwicklung vom Anfang zum Ende einer Punktreihe. Verglichen werden Mediane der ersten und letzten Einheiten (1 bis 3 je Seite),
+ * damit ein einzelner guter oder schlechter Tag das Ergebnis nicht bestimmt.
+ */
+export function progress(points, better, noisePct) {
+  if (points.length < 2) return null;
+  const k = points.length >= 9 ? 3 : points.length >= 4 ? 2 : 1, mid = list => median(list.map(p => p.value));
+  const from = mid(points.slice(0, k)), to = mid(points.slice(-k)), abs = to - from, pct = from ? abs / from * 100 : null;
+  const flat = pct == null ? !abs : Math.abs(pct) < noisePct;
+  return { from, to, abs, pct, since: points[0].date, verdict: flat ? 'flat' : (better === 'down' ? -abs : abs) > 0 ? 'up' : 'down' };
 }
-/** Theil–Sen: Median aller paarweisen Steigungen (pro Tag) – unempfindlich gegen einzelne Ausreisser. */
-export function theilSen(pts) {
-  const slopes = [];
-  for (let i = 0; i < pts.length; i++) {
-    for (let j = i + 1; j < pts.length; j++) {
-      const dx = pts[j].x - pts[i].x;
-      if (dx > 0) slopes.push((pts[j].y - pts[i].y) / dx);
-    }
-  }
-  return median(slopes);
+/** Höchstens `max` Punkte: je gleich langem Zeitabschnitt bleibt die beste Einheit, also immer ein echter Wert. */
+export function thin(points, better, max = 28) {
+  if (points.length <= max) return points;
+  const t0 = points[0].date, span = daysBetween(t0, points.at(-1).date) + 1, dir = better === 'down' ? -1 : 1, last = points.at(-1);
+  const kept = [...groupBy(points, p => Math.floor(daysBetween(t0, p.date) / span * max)).values()].map(l => l.reduce((b, p) => (p.value * dir > b.value * dir ? p : b)));
+  if (kept.at(-1) !== last) kept.push(last); // der aktuelle Stand bleibt sichtbar
+  return kept;
 }
-const pct = (now, before) => (now == null || !before ? null : (now - before) / before * 100);
 
 /* ── Analyse einer Übung ───────────────────────────────── */
 
@@ -129,7 +122,7 @@ const pct = (now, before) => (now == null || !before ? null : (now - before) / b
  *   sets dürfen Sätze anderer Übungen enthalten; ex.m muss aufgelöst sein.
  */
 export function analyzeExercise({ ex, sets, params = PARAMS, now = localDate(), periodDays = null, load, metric }) {
-  const A = params.analytics, noise = params.progression.noisePct;
+  const noise = params.progression.noisePct;
   const own = sets.filter(s => s.exercise_id === ex.id && !isWarmup(s) && s.session_date <= now);
   const byLoad = groupBy(own, s => loadOf(s, ex));
   const loads = [...byLoad].map(([key, list]) => ({
@@ -145,7 +138,7 @@ export function analyzeExercise({ ex, sets, params = PARAMS, now = localDate(), 
     .map(m => ({ ...m, count: all.filter(s => m.of(s.sets, ctx)).length })).filter(m => m.count > 0);
   // Ohne ausdrückliche Wahl: erste Leistungsmetrik, die für die meisten Einheiten Werte liefert
   const metricKey = available.some(m => m.key === metric) ? metric
-    : (available.find(m => m.better && m.count >= all.length * 0.6) || available[0])?.key ?? metricsFor(ex.m.tracking)[0].key;
+    : (available.find(m => m.count >= all.length * 0.6) || available[0])?.key ?? metricsFor(ex.m.tracking)[0].key;
   const M = METRICS[metricKey], dir = M.better === 'down' ? -1 : 1;
 
   let record = null;
@@ -153,81 +146,44 @@ export function analyzeExercise({ ex, sets, params = PARAMS, now = localDate(), 
   for (const s of all) {
     const r = M.of(s.sets, ctx);
     if (!r) continue;
-    const isPR = !!M.better && record != null && r.value * dir > record * dir + EPS;
+    const isPR = record != null && r.value * dir > record * dir + EPS;
     if (record == null || r.value * dir > record * dir) record = r.value;
     points.push({ key: s.key, date: s.date, mode: s.mode, value: r.value, best: r.best, sets: s.sets, isPR });
   }
-  ewma(points.map(p => p.value), A.ewmaAlpha).forEach((v, i) => { points[i].trend = v; });
 
   const inPeriod = p => !from || p.date >= from;
   const cur = points.filter(inPeriod), sessions = all.filter(inPeriod);
-  const prev = from ? points.filter(p => p.date < from && p.date >= addDays(from, -periodDays)) : [];
-
-  // Veränderungsrate: nur mit genug Einheiten über mindestens drei Wochen
-  const span = cur.length ? daysBetween(cur[0].date, cur.at(-1).date) : 0;
-  let rate = null;
-  if (cur.length >= A.minSessionsTrend && span >= 21) {
-    const perDay = theilSen(cur.map(p => ({ x: daysBetween(cur[0].date, p.date), y: p.value })));
-    const mid = median(cur.map(p => p.value));
-    rate = { perMonth: perDay * 30, pct: mid ? perDay * 30 / mid * 100 : null };
-  }
   const mid = list => median(list.map(p => p.value));
-  const change = cur.length >= 2 && prev.length >= 2
-    ? { pct: pct(mid(cur), mid(prev)), current: mid(cur), previous: mid(prev), days: periodDays } : null;
-  const before3 = points.slice(-6, -3);
-  const recent = before3.length >= 2 ? pct(mid(points.slice(-3)), mid(before3)) : null;
 
   const N = params.progression.stagnationSessions;
   let since = 0;
   for (let i = points.length - 1; i > 0 && !points[i].isPR; i--) since++;
   const stagnation = { active: false, sessions: since };
-  if (M.better && points.length >= N + 2 && since >= N) {
+  // Dieselbe Mindestdauer und Schwelle wie in der Progression, damit sich Analyse und Empfehlung nicht widersprechen
+  if (points.length >= N + 2 && since >= N && daysBetween(points.at(-1 - since).date, points.at(-1).date) >= params.progression.stagnationDays) {
     const late = mid(points.slice(-N)) * dir, early = mid(points.slice(-2 * N, -N)) * dir;
-    stagnation.active = late <= early + Math.abs(early) * noise / 100;
+    stagnation.active = late <= early + Math.abs(early) * params.progression.stagnationPct / 100;
   }
 
-  const start = sessions.length ? (from && all[0].date < from ? from : sessions[0].date) : null;
-  const weeksTotal = start ? daysBetween(weekStart(start), weekStart(now)) / 7 + 1 : 0;
-  const weeksActive = new Set(sessions.map(s => weekStart(s.date))).size;
   const res = {
     ex, tracking: ex.m.tracking, load: useLoad, loads, metric: metricKey, meta: M,
     metrics: available.map(({ key, label, short }) => ({ key, label, short })), refWeight: ctx.refWeight,
     points: cur, allPoints: points, sessions, allSessions: all, missing: sessions.length - cur.length,
-    latest: points.at(-1) || null, record,
-    best: cur.reduce((b, p) => (!b || p.value * dir > b.value * dir ? p : b), null),
-    rate, change, recent, stagnation,
-    frequency: weeksTotal ? sessions.length / weeksTotal : 0, consistency: weeksTotal ? weeksActive / weeksTotal : 0,
-    weeksActive, weeksTotal, lastDays: all.length ? daysBetween(all.at(-1).date, now) : null, noisePct: noise,
+    latest: points.at(-1) || null, record, progress: progress(cur, M.better, noise), stagnation,
+    lastDays: all.length ? daysBetween(all.at(-1).date, now) : null,
   };
-  res.summary = summarize(res, A.minSessionsTrend);
+  res.hint = hintFor(res, params);
   return res;
 }
 
-/** Bewertet eine prozentuale Veränderung aus Trainingssicht: 'up' | 'down' | 'flat' (Rauschen) | null. */
-export function verdict(metricKey, p, noisePct) {
-  if (p == null) return null;
-  if (Math.abs(p) < noisePct) return 'flat';
-  return (METRICS[metricKey].better === 'down' ? -p : p) > 0 ? 'up' : 'down';
-}
-
-function summarize(r, minSessions) {
-  const n = r.points.length, name = r.meta.label;
-  if (!r.allSessions.length) return 'Noch keine Sätze protokolliert.';
-  if (!n) return 'Im gewählten Zeitraum gibt es keine auswertbare Einheit.';
-  if (n < minSessions) {
-    return `Erst ${n} ${n === 1 ? 'Einheit' : 'Einheiten'} im Zeitraum. Für eine Aussage zum Verlauf braucht es mindestens ${minSessions}.`;
-  }
-  const out = [];
-  if (r.rate) {
-    const t = verdict(r.metric, r.rate.pct, r.noisePct / 3); // Rate pro Monat: strengere Schwelle als für Einzelwerte
-    const amount = `${fmt(Math.abs(r.rate.perMonth), 1)} ${r.meta.unit} pro Monat`;
-    out.push(t === 'flat' ? `${name}: im Zeitraum stabil, die Unterschiede liegen im Bereich normaler Schwankung.`
-      : !r.meta.better ? `${name}: rund ${amount} ${r.rate.perMonth > 0 ? 'mehr' : 'weniger'}. Das beschreibt den Umfang und ist für sich allein kein Leistungszuwachs.`
-        : `${name}: ${t === 'up' ? 'Verbesserung' : 'Rückgang'} um rund ${amount}.`);
-  } else out.push('Die Einheiten liegen zeitlich zu nah beieinander, um eine Entwicklung zu berechnen.');
-  if (r.lastDays > 21) out.push(`Die letzte Einheit liegt ${r.lastDays} Tage zurück.`);
-  else if (r.stagnation.active) out.push(`Seit ${r.stagnation.sessions} Einheiten kam kein neuer Bestwert dazu.`);
-  return out.join(' ');
+/** Ein Satz, wenn die Zahl allein irreführen könnte, sonst null. */
+function hintFor(r, params) {
+  if (!r.points.length) return null;
+  if (r.lastDays > 28) return `Letzte Einheit vor ${r.lastDays} Tagen.`;
+  if (r.points.length < params.analytics.minSessionsTrend) return 'Noch zu wenige Einheiten für einen verlässlichen Verlauf.';
+  if (r.stagnation.active) return `Seit ${r.stagnation.sessions} Einheiten kein neuer Bestwert.`;
+  if (r.missing > 0 && r.metric === 'e1rm') return `${r.missing} ${r.missing === 1 ? 'Einheit' : 'Einheiten'} nur mit mehr als ${params.analytics.e1rmMaxReps} Wdh., daraus lässt sich kein 1RM schätzen.`;
+  return null;
 }
 
 /* ── Bestleistungen ────────────────────────────────────── */
@@ -239,7 +195,7 @@ export function personalRecords({ ex, sets, load, params = PARAMS }) {
   const ctx = { params, load: useLoad, refWeight: null };
   const sessions = toSessions(own), records = [];
   for (const m of metricsFor(ex.m.tracking)) {
-    if (m.key === 'sets' || m.key === 'reps_at') continue;
+    if (m.key === 'reps_at') continue;
     const dir = m.better === 'down' ? -1 : 1;
     let best = null;
     for (const s of sessions) {
@@ -277,7 +233,9 @@ export function prCheck({ ex, sets, candidate, params = PARAMS }) {
     if (beats(e1rmOf(candidate, params), vals(s => e1rmOf(s, params)))) out.e1rm = true;
     if (!out.weight && beats(reps, past.filter(s => s.weight_kg >= w && s.reps > 0).map(s => s.reps))) out.reps = true;
   } else if (t === 'bodyweight') {
-    if (beats(reps, vals(s => s.reps))) out.reps = true;
+    const extra = s => s.weight_kg || 0;
+    if (reps > 0 && beats(w || 0, past.map(extra))) out.weight = true;
+    else if (beats(reps, past.filter(s => extra(s) >= (w || 0)).map(s => s.reps))) out.reps = true;
   } else if (t === 'assisted') {
     if (w == null || !(reps > 0)) return out;
     if (beats(-w, vals(s => (s.weight_kg == null ? null : -s.weight_kg)))) out.weight = true;

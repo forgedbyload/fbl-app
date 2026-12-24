@@ -45,36 +45,54 @@ export function timeTicks(from, to, maxTicks = 5) {
   });
 }
 
-export function lineGeometry({ points, width, height = 230, from, to, whole }) {
-  const vals = points.flatMap(p => (p.trend == null ? [p.value] : [p.value, p.trend]));
-  const ticks = niceTicks(Math.min(...vals), Math.max(...vals), 4, whole);
-  const L = 12 + Math.max(...ticks.map(t => num(t).length)) * 7, R = 12, T = 24, B = 28;
+export function lineGeometry({ points, width, height = 220, from, to, whole }) {
+  const vals = points.map(p => p.value);
+  const ticks = niceTicks(Math.min(...vals), Math.max(...vals), 3, whole);
+  const L = 2, R = 14 + Math.max(...ticks.map(t => num(t).length)) * 7, T = 26, B = 26;
   const d0 = from || points[0].date, d1 = to || points.at(-1).date, span = daysBetween(d0, d1);
   const x = date => (span ? L + 6 + daysBetween(d0, date) / span * (width - L - R - 12) : (L + width - R) / 2);
   const lo = ticks[0], hi = ticks.at(-1), y = v => T + (1 - (v - lo) / (hi - lo)) * (height - T - B);
-  const pos = points.map(p => ({ x: x(p.date), y: y(p.value), ty: p.trend == null ? null : y(p.trend) }));
-  return { ticks, xTicks: timeTicks(d0, d1, width > 480 ? 7 : 5), L, R, T, B, x, y, width, height, pos };
+  return { ticks, xTicks: timeTicks(d0, d1, width > 480 ? 7 : 5), L, R, T, B, x, y, width, height, pos: points.map(p => ({ x: x(p.date), y: y(p.value) })) };
 }
-const path = pts => pts.map((p, i) => `${i ? 'L' : 'M'}${f(p[0])} ${f(p[1])}`).join('');
 
+/**
+ * Glatte Kurve durch alle Punkte (monotone kubische Interpolation nach Fritsch und Carlson).
+ * Sie schwingt nie über die Messwerte hinaus, zeigt also keine Höchstwerte, die es nicht gab.
+ */
+export function smoothPath(pts) {
+  const p = pts.filter((q, i) => !i || q.x - pts[i - 1].x > 0.01), n = p.length;
+  if (n < 2) return '';
+  const dx = [], m = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx.push(p[i + 1].x - p[i].x); m.push((p[i + 1].y - p[i].y) / dx[i]); }
+  for (let i = 0; i < n; i++) {
+    if (!i || i === n - 1) t.push(m[i ? n - 2 : 0]);
+    else if (m[i - 1] * m[i] <= 0) t.push(0);
+    else { const a = 2 * dx[i] + dx[i - 1], b = dx[i] + 2 * dx[i - 1]; t.push((a + b) / (a / m[i - 1] + b / m[i])); }
+  }
+  let d = `M${f(p[0].x)} ${f(p[0].y)}`;
+  for (let i = 0; i < n - 1; i++) { const h = dx[i] / 3; d += `C${f(p[i].x + h)} ${f(p[i].y + t[i] * h)} ${f(p[i + 1].x - h)} ${f(p[i + 1].y - t[i + 1] * h)} ${f(p[i + 1].x)} ${f(p[i + 1].y)}`; }
+  return d;
+}
+
+/** Kurve mit Rekord-Ringen; der beste Punkt ist beschriftet, der letzte gefüllt. better: 'up' | 'down' */
 export function lineSvg(o) {
-  const g = lineGeometry(o), { points, label = 'Verlauf' } = o;
-  const lastPR = points.findLastIndex(p => p.isPR);
+  const g = lineGeometry(o), { points, label = 'Verlauf', format = num, better = 'up' } = o, n = points.length, dir = better === 'down' ? -1 : 1;
+  const top = points.reduce((b, p, i) => (p.value * dir > points[b].value * dir ? i : b), 0), q = g.pos[top], text = format(points[top].value);
+  const half = text.length * 3.5 + 2, below = better === 'down' && q.y < g.height - g.B - 26;
   let end = -Infinity;
   const xLabels = g.xTicks.map(t => {
-    const w = t.label.length * 6.6, cx = clamp(g.x(t.date), g.L + w / 2 - 6, g.width - w / 2 - 1);
-    if (cx - w / 2 < end + 6) return '';
+    const w = t.label.length * 6.6, cx = clamp(g.x(t.date), g.L + w / 2, g.width - g.R - w / 2);
+    if (cx - w / 2 < end + 10) return '';
     end = cx + w / 2;
-    return html`<text x="${f(cx)}" y="${g.height - 8}" text-anchor="middle">${t.label}</text>`;
+    return html`<text x="${f(cx)}" y="${g.height - 6}" text-anchor="middle">${t.label}</text>`;
   });
   return html`<svg class="chart" width="${g.width}" height="${g.height}" viewBox="0 0 ${g.width} ${g.height}" role="img" aria-label="${label}">
     <g class="grid">${g.ticks.map(t => html`<line x1="${g.L}" x2="${g.width - g.R}" y1="${f(g.y(t))}" y2="${f(g.y(t))}"/>`)}</g>
-    <g class="ax">${g.ticks.map(t => html`<text x="${g.L - 8}" y="${f(g.y(t) + 4)}" text-anchor="end">${num(t)}</text>`)}${xLabels}</g>
-    ${points.length > 1 ? html`<path class="raw" d="${path(g.pos.map(p => [p.x, p.y]))}"/>` : ''}
-    ${points.length > 2 && g.pos[0].ty != null ? html`<path class="trend" d="${path(g.pos.map(p => [p.x, p.ty]))}"/>` : ''}
-    <line class="cross" y1="${g.T - 8}" y2="${g.height - g.B}" x1="0" x2="0" visibility="hidden"/>
-    <g>${points.map((p, i) => html`<circle class="dot${p.isPR ? ' pr' : ''}" data-i="${i}" data-mode="${p.mode || ''}" cx="${f(g.pos[i].x)}" cy="${f(g.pos[i].y)}" r="${p.isPR ? 6 : 4}"/>`)}</g>
-    ${lastPR >= 0 ? html`<text class="pr-label" x="${f(clamp(g.pos[lastPR].x, g.L + 26, g.width - 30))}" y="${f(g.pos[lastPR].y - 11)}" text-anchor="middle">Bestwert</text>` : ''}
+    <g class="ax">${g.ticks.map(t => html`<text x="${g.width}" y="${f(g.y(t) + 4)}" text-anchor="end">${num(t)}</text>`)}${xLabels}</g>
+    <path class="line" d="${smoothPath(g.pos)}"/>
+    ${points.map((p, i) => (p.isPR && i !== n - 1 ? html`<circle class="pr" cx="${f(g.pos[i].x)}" cy="${f(g.pos[i].y)}" r="3.5"/>` : ''))}
+    <circle class="end" cx="${f(g.pos[n - 1].x)}" cy="${f(g.pos[n - 1].y)}" r="4.5"/>
+    ${n > 1 ? html`<text class="best" x="${f(clamp(q.x, g.L + half, g.width - g.R - half + 8))}" y="${f(q.y + (below ? 21 : -11))}" text-anchor="middle">${text}</text>` : ''}
   </svg>`;
 }
 
@@ -92,70 +110,50 @@ function responsive(el, draw) {
 }
 
 /**
- * Liniendiagramm mit Zeitachse. Berühren und Ziehen zeigt den nächsten Punkt, Tippen ruft onSelect(point).
- * o: {points:[{date,value,trend?,isPR?,mode?}], format(v), detail(point) → Text, label, from, to, onSelect}
+ * Interaktive Kurve. Während der Berührung folgt der Marker dem Finger; onScrub(punkt) meldet die nächste Einheit, onScrub(null) das Ende.
+ * Beim Ziehen werden nur Transforms gesetzt, höchstens einmal pro Bild.
+ * o: {points: [{date, value, isPR}], format(v), label, from, to, whole, better, onScrub}
  */
 export function lineChart(el, o) {
-  render(el, html`<div class="chart-wrap" tabindex="0" role="group" aria-label="${o.label}. Pfeiltasten wechseln den Punkt.">
-    <div class="chart-svg"></div><div class="tip" aria-live="polite" hidden></div></div>`);
-  const wrap = el.querySelector('.chart-wrap'), box = el.querySelector('.chart-svg'), tip = el.querySelector('.tip');
-  let geo, cur = -1, down = null;
-  const hide = () => {
-    cur = -1;
-    tip.hidden = true;
-    box.querySelector('.cross')?.setAttribute('visibility', 'hidden');
-    box.querySelector('.dot.on')?.classList.remove('on');
-  };
+  render(el, html`<div class="chart-wrap" tabindex="0" role="group" aria-label="${o.label}. Pfeiltasten wechseln die Einheit.">
+    <div class="chart-svg"></div><i class="cur-line"></i><i class="cur-dot"></i></div>`);
+  const wrap = el.firstElementChild, [box, line, dot] = wrap.children;
+  let geo, cur = -1, left = 0, px = 0, frame = 0, drag = false;
   const show = i => {
     if (i === cur) return;
-    hide();
     cur = i;
-    const p = o.points[i], q = geo.pos[i], cross = box.querySelector('.cross');
-    cross.setAttribute('x1', q.x);
-    cross.setAttribute('x2', q.x);
-    cross.setAttribute('visibility', 'visible');
-    box.querySelector(`.dot[data-i="${i}"]`).classList.add('on');
-    render(tip, html`<strong>${o.format(p.value)}</strong><span>${dateLabel(p.date, true)}</span>
-      ${o.detail ? html`<span>${o.detail(p)}</span>` : ''}
-      ${p.trend != null && o.points.length > 2 ? html`<span>Trend ${o.format(p.trend)}</span>` : ''}`);
-    tip.hidden = false;
-    const tw = tip.offsetWidth, left = q.x + 12 + tw > geo.width ? q.x - tw - 12 : q.x + 12;
-    tip.style.transform = `translate(${Math.max(0, left)}px, ${q.y > geo.height / 2 ? 0 : geo.height - geo.B - tip.offsetHeight}px)`;
+    const q = geo.pos[i];
+    line.style.transform = `translateX(${q.x}px)`;
+    dot.style.transform = `translate(${q.x}px, ${q.y}px)`;
+    wrap.classList.add('scrub');
+    o.onScrub?.(o.points[i]);
   };
-  const nearest = e => {
-    const px = e.clientX - box.getBoundingClientRect().left;
-    return geo.pos.reduce((b, p, i) => (Math.abs(p.x - px) < Math.abs(geo.pos[b].x - px) ? i : b), 0);
+  const hide = () => { cancelAnimationFrame(frame); frame = 0; drag = false; if (cur < 0) return; cur = -1; wrap.classList.remove('scrub'); o.onScrub?.(null); };
+  const nearest = x => {
+    const p = geo.pos; let lo = 0, hi = p.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m].x <= x) lo = m; else hi = m; }
+    return x - p[lo].x <= p[hi].x - x ? lo : hi;
   };
-  wrap.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; show(nearest(e)); });
-  wrap.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') show(nearest(e)); });
-  wrap.addEventListener('pointerup', e => {
-    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) o.onSelect?.(o.points[nearest(e)]);
-    down = null;
-  });
-  wrap.addEventListener('pointercancel', () => { down = null; hide(); });
-  wrap.addEventListener('pointerleave', e => { down = null; if (e.pointerType === 'mouse') hide(); });
+  const move = e => { px = e.clientX - left; frame ||= requestAnimationFrame(() => { frame = 0; show(nearest(px)); }); };
+  wrap.addEventListener('pointerdown', e => { left = box.getBoundingClientRect().left; drag = true; try { wrap.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ } move(e); });
+  wrap.addEventListener('pointerenter', () => { left = box.getBoundingClientRect().left; });
+  wrap.addEventListener('pointermove', e => { if (drag || e.pointerType === 'mouse') move(e); });
+  for (const t of ['pointerup', 'pointercancel']) wrap.addEventListener(t, e => { if (e.pointerType !== 'mouse' || t === 'pointercancel') hide(); drag = false; });
+  wrap.addEventListener('pointerleave', hide);
+  wrap.addEventListener('blur', hide);
   wrap.addEventListener('keydown', e => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key], last = o.points.length - 1;
-    if (step) { e.preventDefault(); show(cur < 0 ? last : clamp(cur + step, 0, last)); }
-    else if (e.key === 'Enter' && cur >= 0) o.onSelect?.(o.points[cur]);
-    else if (e.key === 'Escape') hide();
+    if (step) { e.preventDefault(); show(cur < 0 ? last : clamp(cur + step, 0, last)); } else if (e.key === 'Escape') hide();
   });
   return responsive(wrap, width => { hide(); geo = lineGeometry({ ...o, width }); render(box, lineSvg({ ...o, width })); });
 }
 
-/** Tabellenansicht zu einem Diagramm. */
-export const dataTable = (head, rows) => html`<table class="data"><thead><tr>${head.map(h => html`<th>${h}</th>`)}</tr></thead>
-  <tbody>${rows.map(r => html`<tr>${r.map(c => html`<td>${c}</td>`)}</tr>`)}</tbody></table>`;
-
-export function sparkline(values, { width = 76, height = 32 } = {}) {
+export function sparkline(values, { width = 72, height = 28 } = {}) {
   if (values.length < 2) return raw('');
-  const lo = Math.min(...values), hi = Math.max(...values), r = 3.5;
-  const pos = values.map((v, i) => [
-    r + i / (values.length - 1) * (width - 2 * r),
-    hi > lo ? r + (1 - (v - lo) / (hi - lo)) * (height - 2 * r) : height / 2,
-  ]);
+  const lo = Math.min(...values), hi = Math.max(...values), r = 3;
+  const pos = values.map((v, i) => ({ x: r + i / (values.length - 1) * (width - 2 * r), y: hi > lo ? r + (1 - (v - lo) / (hi - lo)) * (height - 2 * r) : height / 2 }));
   return html`<svg class="spark" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-    <path d="${path(pos)}"/><circle cx="${f(pos.at(-1)[0])}" cy="${f(pos.at(-1)[1])}" r="${r}"/></svg>`;
+    <path d="${smoothPath(pos)}"/><circle cx="${f(pos.at(-1).x)}" cy="${f(pos.at(-1).y)}" r="${r}"/></svg>`;
 }
 
 const STATUS = { none: 'nicht trainiert', under: 'unter dem Ziel', ok: 'im Ziel', over: 'über dem Ziel' };
@@ -168,9 +166,9 @@ export function rangeBars(rows, { act = 'group', format = num } = {}) {
     return html`<button type="button" class="range" data-act="${act}" data-key="${r.key}" aria-pressed="${r.selected ? 'true' : 'false'}"
       aria-label="${r.label}: ${format(t)} Sätze, davon ${format(r.indirect)} indirekt, Ziel ${r.target[0]} bis ${r.target[1]}, ${STATUS[r.status]}">
       <span class="r-l">${r.label}</span>
-      <span class="r-v tnum">${format(t)}<small> von ${r.target[0]}–${r.target[1]}</small></span>
+      <span class="r-v tnum">${format(t)}<small> / ${r.target[0]}–${r.target[1]}</small></span>
       <span class="r-t"><i class="band" style="left:${p(r.target[0])};width:${p(r.target[1] - r.target[0])}"></i>
-        ${r.direct > 0 ? html`<i class="direct${r.status === 'over' ? ' over' : ''}" style="width:${p(r.direct)}"></i>` : ''}
+        ${r.direct > 0 ? html`<i class="direct" style="width:${p(r.direct)}"></i>` : ''}
         ${r.indirect > 0 ? html`<i class="indirect" style="left:${p(r.direct)};width:${p(r.indirect)}"></i>` : ''}</span></button>`;
   })}</div>`;
 }

@@ -18,7 +18,6 @@ function compute() {
     settings: { equipment: st.equipment, excluded: [...store.setting('excluded', []), ...st.excluded], locked: [...st.locked], priorities: { ...p.priorities, ...st.prio } },
   });
 }
-const reasons = it => it.reasons.slice(0, 2).map(r => r.text).join(' ');
 
 function draw() {
   compute();
@@ -28,15 +27,15 @@ function draw() {
     <div class="time-set"><button class="icon-btn" data-act="min" data-d="-5" aria-label="5 Minuten weniger">${icon('minus')}</button><div><b class="num">${st.min}</b><span>Minuten</span></div><button class="icon-btn" data-act="min" data-d="5" aria-label="5 Minuten mehr">${icon('plus')}</button></div>
     <input type="range" class="range" min="10" max="120" step="5" value="${st.min}" data-input="slide" aria-label="Verfügbare Zeit in Minuten">
     ${base ? html`<p class="note">Ausgangspunkt ist «${base.title}» mit rund ${sessionMinutes(base)} Minuten.</p>` : ''}
-    <div class="row-head" style="margin-top:8px"><span class="note">${custom.length ? custom.join(', ') : 'Modus, Geräte und Schwerpunkte automatisch'}</span><button class="link small" data-act="options">Anpassen</button></div>
-    ${plan.items.length ? html`<section class="block" data-mode="${plan.dupMode}"><div class="row-head"><h2>${plan.title.replace(/^[^,]+,\s*/, '')}</h2><span class="note">rund ${Math.round(plan.minutes)} Min.</span></div>
-      <p style="margin-bottom:8px">${modeTag(plan.dupMode)}</p>${plan.warnings.map(w => html`<p class="hint"><span>${w.text}</span></p>`)}
+    <div class="row-head" style="margin-top:8px"><span class="note">${custom.length ? custom.join(', ') : 'Automatisch zusammengestellt'}</span><button class="link small" data-act="options">Anpassen</button></div>
+    ${plan.items.length ? html`<section class="block"><div class="row-head"><h2>${plan.title.replace(/^[^,]+,\s*/, '')}</h2><span class="note">rund ${Math.round(plan.minutes)} Min.</span></div>
+      <p class="note">${MODES[plan.dupMode]}</p>${plan.warnings.map(w => html`<p class="hint"><span>${w.text}</span></p>`)}
       <div class="gen">${plan.items.map((it, i) => { const e = store.exMap().get(it.exercise_id), ss = it.superset_group; return html`<div class="gen-row ${ss ? 'in-ss' : ''}" data-id="${it.exercise_id}">
         ${ss && plan.items[i - 1]?.superset_group !== ss ? html`<p class="ss-label">Supersatz ${ss}</p>` : ''}
-        <div class="gen-main">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b><p class="small">${plural(it.sets, 'Satz', 'Sätze')}${it.reps ? ` zu ${it.reps[0]}–${it.reps[1]} Wdh.` : ''}${it.weight ? ` mit ${fmt(it.weight, 2)} kg` : ''}</p><p class="note">${reasons(it)}</p></div>
-        <div class="gen-act"><button class="icon-btn" data-act="lock" aria-pressed="${String(st.locked.has(it.exercise_id))}" aria-label="${e.name} fest einplanen">${icon('lock', 20)}</button><button class="icon-btn" data-act="swap" aria-label="${e.name} ersetzen oder weglassen">${icon('swap', 20)}</button></div></div></div>`; })}</div>
+        <div class="gen-main">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b><p class="small">${it.reps ? `${it.sets} × ${it.reps[0]}–${it.reps[1]}` : plural(it.sets, 'Satz', 'Sätze')}${it.weight ? `, ${fmt(it.weight, 2)} kg` : ''}</p></div>
+        <div class="gen-act"><button class="icon-btn" data-act="lock" aria-pressed="${String(st.locked.has(it.exercise_id))}" aria-label="${e.name} fest einplanen">${icon('lock', 20)}</button><button class="icon-btn" data-act="swap" aria-label="${e.name} ersetzen oder weglassen">${icon('swap', 20)}</button></div></div><p class="note">${it.reasons[0]?.text || ''}</p></div>`; })}</div>
       <button class="link small" data-act="addLocked">Bestimmte Übung einplanen</button></section>
-      ${plan.summary.length ? html`<section class="block"><h2>Warum so</h2><ul class="why">${plan.summary.map(s => html`<li>${s.text}</li>`)}</ul></section>` : ''}
+      ${plan.summary.length ? html`<section class="block"><details><summary>Warum dieses Training</summary><ul class="why">${plan.summary.map(s => html`<li>${s.text}</li>`)}</ul></details></section>` : ''}
       ${plan.removed.length || plan.redistribute.length ? html`<section class="block">${plan.removed.length ? html`<h2>Was dafür entfällt</h2><ul class="why" style="margin-bottom:16px">${plan.removed.map(r => html`<li>${r.text}</li>`)}</ul>` : ''}
         ${plan.redistribute.length ? html`<h3 class="h2">Vorschlag für den Rest der Woche</h3>${plan.redistribute.map((r, i) => html`<div class="item"><span class="grow small">${r.text}</span>${r.session_id ? html`<button class="btn slim" data-act="redist" data-i="${i}" ${st.applied.has(r.group + r.session_id) ? html`disabled` : ''}>${st.applied.has(r.group + r.session_id) ? 'Übernommen' : 'In Plan übernehmen'}</button>` : ''}</div>`)}` : ''}</section>` : ''}
       <div class="sticky-foot"><button class="btn" data-act="store">Speichern</button><button class="btn primary" data-act="start">Training starten</button></div>`

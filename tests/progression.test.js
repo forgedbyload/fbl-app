@@ -54,10 +54,28 @@ test('anderer Modus: Umrechnung statt Kopie', () => {
   assert.ok(r.weight < 32 && r.weight >= 24);
 });
 test('Stillstand: häufiges Training führt zu Entlastung, seltenes zum Hinweis auf die Häufigkeit', () => {
-  const same = gap => days('bench', [1, 2, 3, 4, 5, 6, 7].map(i => [i * gap, 30, [10, 10, 10]]));
+  const same = gap => days('bench', Array.from({ length: 12 }, (_, i) => i + 1).map(i => [i * gap, 30, [10, 10, 10]]));
   const a = rec('bench', same(3)), b = rec('bench', same(14));
   assert.ok(a.stagnation && a.code === 'stagnation' && a.weight < 30);
   assert.ok(b.stagnation && b.code === 'stagnation_frequency' && b.weight === 30);
+});
+test('Stillstand braucht drei Wochen; eine Wiederholung mehr ist Fortschritt', () => {
+  const kurz = days('bench', [1, 2, 3, 4, 5, 6, 7].map(i => [i * 2, 30, [10, 10, 10]]));
+  assert.equal(rec('bench', kurz).stagnation, false);
+  const plus = days('bench', Array.from({ length: 12 }, (_, i) => [2 + i * 3, 30, i < 4 ? [10, 10, 10] : [9, 9, 9]]));
+  assert.equal(rec('bench', plus).stagnation, false);
+});
+test('Volumenmodus: Fortschritt über 12 Wiederholungen wird erkannt', () => {
+  const sets = [18, 17, 17, 16, 16, 15, 14, 14, 13, 13].flatMap((r, i) => log(ago(3 + i * 5), 'curl', 10, [r, r, r], { dup_mode: 'vol' }));
+  const r = recommend({ ex: exMap.get('curl'), sets, mode: 'vol', params, rack: null, now });
+  assert.equal(r.code, 'add_reps'); assert.equal(r.weight, 10);
+});
+test('Übungswechsel ist keine Trainingspause', () => {
+  const a = { ex: exMap.get('bench'), sets: log(ago(35), 'bench', 24, [10, 10, 10]), mode: 'hyper', params, rack: null, now };
+  assert.equal(recommend(a).code, 'layoff');
+  assert.equal(recommend({ ...a, muscleGap: 4 }).code, 'rotation_return');
+  assert.equal(recommend({ ...a, muscleGap: 4 }).weight, 24);
+  assert.equal(recommend({ ...a, muscleGap: 30 }).code, 'layoff');
 });
 test('wechselnde Gewichte in einer Einheit: häufigstes Gewicht zählt', () => {
   assert.equal(rec('bench', [...log(ago(3), 'bench', 28, [12]), ...log(ago(3), 'bench', 30, [10, 9])]).weight, 30);

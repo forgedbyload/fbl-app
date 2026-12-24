@@ -1,7 +1,7 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '5a21190041';
+const VERSION = '51370413db';
 const FILES = [
   "assets/fonts/inter.woff2",
   "assets/icons/apple-touch-180.png",

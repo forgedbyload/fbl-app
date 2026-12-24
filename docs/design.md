@@ -23,7 +23,7 @@ Ausschliesslich Schwarz, Weiss und neutrale Grautöne. Bedeutung entsteht durch 
 Trainingsmodi werden mit Text benannt und nicht eingefärbt. In Diagrammen ist die Hauptreihe `--text`, der Vergleich `--faint`; Kategorien unterscheiden sich über Form (voll, Ring) statt Farbe.
 
 ## Schrift
-Inter (variabel, lokal). Alle Zahlen mit `tabular-nums`.
+Inter (variabel, lokal). Zahlen in Spalten und Zählern mit `tabular-nums`, Fliesstext und Namen ohne, weil Bindestriche sonst zu breit laufen.
 
 | Stufe | Grösse / Gewicht | Verwendung |
 |---|---|---|

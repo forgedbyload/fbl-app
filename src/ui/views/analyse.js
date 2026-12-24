@@ -1,18 +1,18 @@
 // Ansicht «Analyse»: Fortschritt je Übung, Wochenvolumen je Muskelgruppe, Trainingsverlauf.
 // Alle Zahlen kommen aus src/engine – hier wird nur dargestellt.
 import { store } from '../../core/app-store.js';
-import { recommendFor } from '../../core/coach.js';
-import { analyzeExercise, fmtMetric, METRICS, personalRecords, suggestPins, trackedExercises, verdict, workoutHistory } from '../../engine/analytics.js';
-import { GROUPS, GROUP_KEYS, LOADS } from '../../engine/taxonomy.js';
+import { recommendFor, workouts as grouped } from '../../core/coach.js';
+import { analyzeExercise, fmtMetric, METRICS, personalRecords, suggestPins, thin, trackedExercises, workoutHistory } from '../../engine/analytics.js';
+import { GROUPS, GROUP_KEYS, loadFactor } from '../../engine/taxonomy.js';
 import { addDays, daysBetween, fmt, groupBy, localDate, weekdayOf, weekStart } from '../../engine/util.js';
 import { findings, recovery, volumeStatus, weekHistory, weeklyVolume } from '../../engine/volume.js';
-import { columnChart, dataTable, dateLabel, lineChart, monthLabel, rangeBars, sparkline } from '../charts.js';
-import { html, icon, on, render, settled, sheet, toast } from '../dom.js';
+import { columnChart, dateLabel, lineChart, monthLabel, rangeBars, sparkline } from '../charts.js';
+import { buzz, html, icon, on, render, settled, sheet, toast } from '../dom.js';
 import { muscleMap } from '../musclemap.js';
 
 const TABS = [['fortschritt', 'Fortschritt'], ['muskeln', 'Muskeln'], ['verlauf', 'Verlauf']];
-const PERIODS = [[91, '3 Mt.'], [182, '6 Mt.'], [365, '1 Jahr'], [0, 'Alles']];
-const PAGE = 40;
+const PERIODS = [[91, '3 M'], [182, '6 M'], [365, '1 J'], [0, 'Alles']];
+const PAGE = 40, OVERVIEW = 91;
 
 let root, off, cleanup = [], state;
 
@@ -20,7 +20,19 @@ const pins = () => store.setting('pins', []);
 const go = hash => settled(() => { location.hash = hash; });
 const ago = date => { const d = daysBetween(date, localDate()); return d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const signed = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmt(Math.abs(v), 1)} %`;
+/** «+3.6 kg», «stabil»; bei Unterstützung ist weniger besser, darum zusätzlich in Worten. */
+function change(a, short = false) {
+  const p = a.progress;
+  if (!p) return null;
+  if (p.verdict === 'flat') return 'stabil';
+  const d = Math.abs(p.abs) < 10 ? Math.max(1, a.meta.digits) : a.meta.digits;
+  return a.metric === 'assist' && !short ? `${fmt(Math.abs(p.abs), d)} kg ${p.abs < 0 ? 'weniger' : 'mehr'} Hilfe` : `${p.abs > 0 ? '+' : '−'}${fmt(Math.abs(p.abs), d)} ${a.meta.unit}`;
+}
+const perSide = a => loadFactor(a.load) === 2 && a.meta.unit === 'kg';
+const title = a => `${a.meta.label}${a.metric === 'reps_at' ? ` mit ${fmt(a.refWeight)} kg` : ''}${perSide(a) ? `, pro ${a.load.startsWith('kettlebell') ? 'Kettlebell' : 'Hantel'}` : ''}`;
+
+/** Kurzform für Listenzeilen: «1RM pro Hantel». */
+const brief = a => `${a.meta.short === 'Wdh.' ? 'Wiederholungen' : a.meta.short === 'Hilfe' ? 'Unterstützung' : a.meta.short}${perSide(a) ? ` pro ${a.load.startsWith('kettlebell') ? 'Kettlebell' : 'Hantel'}` : ''}`;
 
 /** Grosse Zahl mit kleiner Einheit. */
 const big = (metric, v) => html`<b class="num">${fmt(v, METRICS[metric].digits)}<small>${METRICS[metric].unit}</small></b>`;
@@ -32,18 +44,18 @@ function setText(s, tracking) {
   if (tracking === 'bodyweight') return `${reps} Wdh.${s.weight_kg > 0 ? ` mit ${fmt(s.weight_kg)} kg` : ''}`;
   return `${s.weight_kg == null ? '–' : fmt(s.weight_kg)} kg × ${reps}`;
 }
-function changeTag(a, value) {
-  const v = verdict(a.metric, value, a.noisePct);
-  if (!v) return html`<span class="muted small">noch kein Vergleich</span>`;
-  if (v === 'flat') return html`<span class="muted small">stabil</span>`;
-  return html`<span class="small ${a.meta.better ? (v === 'up' ? 'good' : 'bad') : 'muted'}">${signed(value)}</span>`;
+/** Sätze einer Einheit kurz: gleiche Gewichte zusammengefasst, «35 kg × 7, 7, 6». */
+function setsText(sets, tracking) {
+  if (tracking === 'time') return `${sets.map(s => s.duration_seconds ?? '–').join(', ')} s`;
+  const runs = [];
+  for (const s of sets) { const w = s.weight_kg || 0; if (runs.at(-1)?.w === w) runs.at(-1).r.push(s.reps ?? '–'); else runs.push({ w, r: [s.reps ?? '–'] }); }
+  return runs.map(({ w, r }) => (w || tracking !== 'bodyweight' ? `${tracking === 'bodyweight' ? '+' : ''}${fmt(w)} kg × ${r.join(', ')}` : `${r.join(', ')} Wdh.`)).join('  ');
 }
-
 /* ── Rahmen ────────────────────────────────────────────── */
 
 const header = active => html`<header class="top"><h1>Analyse</h1>
     <button class="icon-btn" data-act="info" aria-label="Wie die Werte berechnet werden">${icon('note')}</button></header>
-  <div class="seg" role="tablist">${TABS.map(([k, label]) => html`<button role="tab" data-act="tab" data-key="${k}" aria-selected="${String(k === active)}">${label}</button>`)}</div>`;
+  <div class="seg" role="tablist">${TABS.map(([k, label]) => html`<button role="tab" data-act="tab" data-key="${k}" aria-selected="${k === active}">${label}</button>`)}</div>`;
 
 function draw() {
   cleanup.forEach(f => f());
@@ -68,26 +80,25 @@ function drawProgress() {
   const pinned = pins().map(id => exMap.get(id)).filter(Boolean);
   const suggested = pinned.length ? [] : suggestPins({ exercises, sets });
   render(root, html`${header('fortschritt')}
-    <section class="block"><h2>Angeheftet</h2>
+    <section class="block"><div class="row-head"><h2>Angeheftet</h2>${pinned.length ? html`<span class="note">3 Monate</span>` : ''}</div>
       ${pinned.length ? html`<div class="list">${pinned.map(ex => pinRow(ex, by.get(ex.id)?.sets || [], params))}</div>` : html`
-        <p class="note">Hefte Übungen an, deren Entwicklung du laufend sehen willst.${suggested.length ? ' Das sind zurzeit deine häufigsten:' : ''}</p>
+        <p class="note">${suggested.length ? 'Deine häufigsten Übungen zum Anheften:' : 'Hefte unten Übungen an.'}</p>
         ${suggested.length ? html`<div class="chips pin-suggest">${suggested.map(ex => html`<button class="chip" data-act="pin" data-id="${ex.id}">${ex.name}</button>`)}</div>
           <button class="btn" data-act="pinAll" data-ids="${suggested.map(e => e.id).join()}">Alle anheften</button>` : ''}`}
     </section>
     <section class="block"><h2>Alle Übungen</h2>
-      <input class="input" type="search" placeholder="Übung suchen" aria-label="Übung suchen" data-input="search" value="${state.q}">
+      <input class="input" type="search" placeholder="Suchen" aria-label="Übung suchen" data-input="search" value="${state.q}">
       <div class="list search-list" id="ex-list">${exerciseRows(tracked)}</div></section>`);
 }
 
 function pinRow(ex, sets, params) {
-  const a = analyzeExercise({ ex, sets, params });
-  if (!a.latest) {
-    return html`<a class="item" href="#/analyse/uebung/${ex.id}"><span class="grow"><span class="t">${ex.name}</span><span class="s">Noch keine Sätze protokolliert</span></span></a>`;
-  }
+  const a = analyzeExercise({ ex, sets, params, periodDays: OVERVIEW });
+  if (!a.latest) return html`<a class="pin-row" href="#/analyse/uebung/${ex.id}"><span class="p-n"><span class="t">${ex.name}</span><span class="s">Noch keine Sätze</span></span></a>`;
+  const c = change(a, true), recent = a.points.length > 0;
   return html`<a class="pin-row" href="#/analyse/uebung/${ex.id}">
-    <span class="t">${ex.name}</span><span class="when muted small">${ago(a.latest.date)}</span>
-    <span class="v">${big(a.metric, a.latest.value)}${changeTag(a, a.recent)}</span>
-    ${sparkline(a.allPoints.slice(-12).map(p => p.value))}</a>`;
+    <span class="p-n"><span class="t">${ex.name}</span><span class="s">${brief(a)}</span></span>
+    ${recent ? sparkline(thin(a.points, a.meta.better, 14).map(p => p.value)) : ''}
+    <span class="p-v">${big(a.metric, a.latest.value)}<span class="s ${a.progress?.verdict === 'up' ? 'up' : ''}">${recent ? c || ago(a.latest.date) : ago(a.latest.date)}</span></span></a>`;
 }
 
 function exerciseRows(tracked) {
@@ -118,79 +129,58 @@ function drawExercise() {
     render(root, html`${top}<div class="empty"><strong>Noch keine Sätze</strong>Nach dem ersten Training mit dieser Übung beginnt hier die Auswertung.</div>`);
     return;
   }
-  const modes = [...new Set(a.points.map(p => p.mode).filter(Boolean))];
-  const value = v => fmtMetric(a.metric, v);
+  const points = thin(a.points, a.meta.better);
   render(root, html`${top}
-    <div class="seg" role="group" aria-label="Zeitraum">${PERIODS.map(([d, l]) => html`<button data-act="period" data-days="${d}" aria-pressed="${String(state.period === d)}">${l}</button>`)}</div>
-    ${a.loads.length > 1 ? html`<div class="chips scroll filter-row" role="group" aria-label="Gerät">${a.loads.map(l => html`<button class="chip" data-act="load" data-key="${l.key}" aria-pressed="${String(l.key === a.load)}">${l.label}</button>`)}</div>` : ''}
-    <div class="chips scroll filter-row" role="group" aria-label="Kennzahl">${a.metrics.map(m => html`<button class="chip" data-act="metric" data-key="${m.key}" aria-pressed="${String(m.key === a.metric)}">${m.short}</button>`)}</div>
-    <section class="block">
-      <div class="row-head"><h2 class="h2">${a.meta.label}${a.metric === 'reps_at' ? ` (${fmt(a.refWeight)} kg)` : ''}</h2>
-        ${a.points.length ? html`<button class="link small" data-act="table">${state.table ? 'Diagramm' : 'Tabelle'}</button>` : ''}</div>
-      ${!a.points.length ? html`<div class="empty"><strong>Keine Werte im Zeitraum</strong>${a.sessions.length ? 'Für diese Kennzahl fehlen auswertbare Sätze.' : 'Wähle einen längeren Zeitraum, um frühere Einheiten zu sehen.'}</div>`
-        : state.table ? dataTable(['Datum', a.meta.short, 'Bester Satz'], [...a.points].reverse().map(p => [dateLabel(p.date, true), `${value(p.value)}${p.isPR ? ' (Bestwert)' : ''}`, p.best ? setText(p.best, a.tracking) : plural(p.sets.length, 'Satz', 'Sätze')]))
-          : html`<div id="chart"></div>
-            <div class="legend">${modes.map(m => html`<span class="mode" data-mode="${m}">${params.modes[m]?.label || m}</span>`)}${a.points.length > 2 ? html`<span class="key-trend">Trend</span>` : ''}</div>`}
-      <p class="summary">${a.summary}</p>
-      ${a.missing > 0 && a.metric === 'e1rm' ? html`<p class="note">${plural(a.missing, 'Einheit fehlt', 'Einheiten fehlen')}: Sätze mit mehr als ${params.analytics.e1rmMaxReps} Wiederholungen eignen sich nicht für eine 1RM-Schätzung.</p>` : ''}
-    </section>
-    ${statsBlock(a)}${recommendBlock(ex, a, params)}${recordsBlock(ex, sets, a, params)}${sessionsBlock(a)}`);
+    ${a.loads.length > 1 ? html`<div class="chips scroll loads" role="group" aria-label="Gerät">${a.loads.map(l => html`<button class="chip" data-act="load" data-key="${l.key}" aria-pressed="${l.key === a.load}">${l.label}</button>`)}</div>` : ''}
+    <div class="hero"><span class="h-l">${title(a)}</span><b class="num h-v"><span id="hv"></span><small>${a.meta.unit}</small></b><span class="h-c" id="hc" aria-live="polite"></span></div>
+    ${points.length ? html`<div id="chart" class="${state.fade ? 'fade' : ''}"></div>` : html`<p class="empty">${a.sessions.length ? 'Für diese Kennzahl gibt es im Zeitraum keinen passenden Satz.' : 'In diesem Zeitraum nicht trainiert.'}</p>`}
+    <div class="seg" role="group" aria-label="Zeitraum">${PERIODS.map(([d, l]) => html`<button data-act="period" data-days="${d}" aria-pressed="${state.period === d}">${l}</button>`)}</div>
+    ${a.metrics.length > 1 ? html`<div class="chips metrics" role="group" aria-label="Kennzahl">${a.metrics.map(m => html`<button class="chip" data-act="metric" data-key="${m.key}" aria-pressed="${m.key === a.metric}">${m.short}</button>`)}</div>` : ''}
+    ${a.hint ? html`<p class="note hint-line">${a.hint}</p>` : ''}
+    ${recommendBlock(ex, a)}${recordsBlock(ex, sets, a, params)}${sessionsBlock(a, params)}`);
 
+  const hv = root.querySelector('#hv'), hc = root.querySelector('#hc'), c = change(a), p = a.progress;
+  const pctText = p?.pct != null && p.verdict !== 'flat' && a.metric !== 'assist' ? ` (${fmt(Math.abs(p.pct), 0)} %)` : '';
+  const rest = c ? `${c === 'stabil' ? 'Stabil' : c + pctText} seit ${dateLabel(p.since, p.since.slice(0, 4) !== localDate().slice(0, 4))}` : ago(a.latest.date);
+  const show = q => {
+    hv.textContent = fmt((q || a.latest).value, a.meta.digits);
+    hc.textContent = q ? `${dateLabel(q.date, true)}, ${setText(q.best, a.tracking)}${q.isPR ? ', Bestwert' : ''}` : rest;
+    hc.classList.toggle('on', !q && p?.verdict === 'up');
+    if (q && store.setting('haptics', true)) buzz(3);
+  };
+  show(null);
   const chart = root.querySelector('#chart');
-  if (chart) {
-    cleanup.push(lineChart(chart, {
-      points: a.points, label: `${ex.name}, ${a.meta.label}`, format: value, whole: a.meta.digits === 0, from: a.points[0].date, to: localDate(),
-      detail: p => (p.best ? setText(p.best, a.tracking) : plural(p.sets.length, 'Satz', 'Sätze')),
-      onSelect: p => {
-        const d = root.querySelector(`details[data-key="${CSS.escape(p.key)}"]`);
-        if (d) d.open = true;
-      },
-    }));
-  }
+  if (chart) cleanup.push(lineChart(chart, { points, label: `${ex.name}, ${a.meta.label}`, format: v => fmt(v, a.meta.digits), whole: a.meta.digits === 0, better: a.meta.better, to: state.period ? localDate() : null, onScrub: show }));
+  state.fade = false;
 }
 
-function statsBlock(a) {
-  const cells = [
-    [a.best && a.meta.better ? big(a.metric, a.best.value) : null, `Bestwert${a.best ? `, ${dateLabel(a.best.date)}` : ''}`],
-    [a.change ? signed(a.change.pct) : null, 'gegenüber Vorperiode'],
-    [a.sessions.length, `${a.sessions.length === 1 ? 'Einheit' : 'Einheiten'} im Zeitraum`],
-    [`${fmt(a.frequency, 1)}×`, 'pro Woche'],
-    [a.weeksTotal ? `${a.weeksActive} von ${a.weeksTotal}` : null, 'Wochen trainiert'],
-  ].filter(([v]) => v != null);
-  return html`<section class="block"><div class="stats">${cells.map(([v, l]) => html`<div class="stat"><b>${v}</b><span>${l}</span></div>`)}</div></section>`;
-}
-
-function recommendBlock(ex, a, params) {
-  const mode = a.allSessions.at(-1).mode || (ex.dup_modes || []).find(m => m !== 'flexibility') || 'hyper';
-  const r = recommendFor(ex, mode, a.load);
-  if (!r) return '';
+function recommendBlock(ex, a) {
+  const mode = a.allSessions.at(-1).mode || (ex.dup_modes || []).find(m => m !== 'flexibility') || 'hyper', r = recommendFor(ex, mode, a.load);
+  if (!r || r.action === 'start') return '';
   const reps = Array.isArray(r.reps) ? r.reps.join('–') : r.reps;
-  const goal = a.tracking === 'time' ? null : `${r.weight ? `${fmt(r.weight)} kg × ` : ''}${reps ?? '–'}${r.weight ? '' : ' Wdh.'}`;
-  return html`<section class="block"><h2>Vorschlag für die nächste Einheit</h2>
-    <div class="panel next" data-mode="${mode}">${goal ? html`<b class="num">${goal}</b>` : ''}
-      <span class="mode">${params.modes[mode]?.label || mode}${r.sets ? `, ${plural(r.sets, 'Satz', 'Sätze')}` : ''}</span>
-      <p class="small">${r.reason}</p></div></section>`;
+  const goal = a.tracking === 'time' ? (r.seconds ? `${r.seconds} s` : null) : r.weight ? `${fmt(r.weight)} kg × ${reps ?? '–'}` : reps ? `${reps} Wdh.` : null;
+  return goal ? html`<section class="block next"><h2>Nächstes Mal</h2><b class="num">${goal}</b><p class="note">${r.reason}</p></section>` : '';
 }
 
 function recordsBlock(ex, sets, a, params) {
   const { records, repRecords } = personalRecords({ ex, sets, load: a.load, params });
-  return html`<section class="block"><h2>Bestleistungen${a.loads.length > 1 ? ` mit ${LOADS[a.load]}` : ''}</h2>
-    <div class="list">${records.map(r => html`<div class="item rec"><span class="grow"><span class="t">${r.label}</span>
-      <span class="s">${dateLabel(r.date, true)}${r.set && r.key !== 'top' ? `, ${setText(r.set, a.tracking)}` : ''}</span></span>${big(r.key, r.value)}</div>`)}</div>
-    ${repRecords.length > 1 ? html`<details class="more"><summary>Meiste Wiederholungen je Gewicht</summary>
-      ${dataTable(['Gewicht', 'Wdh.', 'Datum'], repRecords.map(r => [`${fmt(r.weight)} kg`, r.reps, dateLabel(r.date, true)]))}</details>` : ''}</section>`;
+  const year = d => dateLabel(d, d.slice(0, 4) !== localDate().slice(0, 4));
+  return html`<section class="block"><h2>Bestleistungen</h2>
+    <div class="list">${records.map(r => html`<div class="item rec"><span class="grow"><span class="t">${r.label}</span><span class="s">${year(r.date)}${r.set ? `, ${setText(r.set, a.tracking)}` : ''}</span></span>${big(r.key, r.value)}</div>`)}</div>
+    ${repRecords.length > 1 ? html`<details class="more"><summary>Wiederholungen je Gewicht</summary><div class="reps-at">${repRecords.slice(0, 8).map(r => html`<span>${fmt(r.weight)} kg</span><b class="tnum">${r.reps}</b><span class="muted">${year(r.date)}</span>`)}</div></details>` : ''}</section>`;
 }
 
-function sessionsBlock(a) {
+/** Einheiten als Liste; zugleich die Tabellenansicht zum Diagramm. */
+function sessionsBlock(a, params) {
   const list = [...a.sessions].reverse(), shown = list.slice(0, state.limit);
-  const ids = new Map(workouts().flatMap(w => w.sets.map(s => [s.id, w.key])));
-  const prs = new Set(a.points.filter(p => p.isPR).map(p => p.key));
-  return html`<section class="block"><h2>Einheiten</h2><div class="list">${shown.map(s => html`<details class="session" data-key="${s.key}">
-      <summary><span class="grow"><span class="t">${dateLabel(s.date, true)}</span><span class="s">${s.sets.map(x => setText(x, a.tracking)).join(', ')}</span></span>
-        ${prs.has(s.key) ? html`<span class="tag">Bestwert</span>` : ''}${icon('down', 20)}</summary>
-      <div class="session-body">${dataTable(['Satz', 'Leistung', 'RIR'], s.sets.map((x, i) => [i + 1, setText(x, a.tracking), x.rir ?? '–']))}
-        <a class="btn slim" href="#/training/${ids.get(s.sets[0].id)}">Ganzes Training ansehen</a></div></details>`)}</div>
-    ${list.length > shown.length ? html`<button class="btn" data-act="more">Ältere Einheiten anzeigen</button>` : ''}</section>`;
+  if (!list.length) return '';
+  const ids = new Map(), first = new Set(shown.map(s => s.sets[0].id));
+  for (const w of grouped()) for (const s of w.sets) if (first.has(s.id)) ids.set(s.id, w.key);
+  const pts = new Map(a.points.map(p => [p.key, p]));
+  return html`<section class="block"><h2>Einheiten</h2><div class="list">${shown.map(s => { const p = pts.get(s.key); return html`<a class="item sess" href="#/training/${ids.get(s.sets[0].id)}">
+      <span class="grow"><span class="t">${dateLabel(s.date, true)}${s.mode ? html`<span class="muted">${params.modes[s.mode]?.label || s.mode}</span>` : ''}</span><span class="s tnum">${setsText(s.sets, a.tracking)}</span></span>
+      ${p ? html`<span class="tnum sv${p.isPR ? ' pr' : ''}">${fmtMetric(a.metric, p.value)}${p.isPR ? html`<span class="s">Bestwert</span>` : ''}</span>` : ''}</a>`; })}</div>
+    ${list.length > shown.length ? html`<button class="btn" data-act="more">Ältere anzeigen</button>` : ''}</section>`;
 }
 
 /* ── Muskeln ───────────────────────────────────────────── */
@@ -201,7 +191,7 @@ function muscleRange() {
   const from = addDays(weekStart(today), -7 * state.weeksBack), to = addDays(from, 6);
   return { from, to, label: state.weeksBack === 0 ? 'Diese Woche' : state.weeksBack === 1 ? 'Letzte Woche' : `${dateLabel(from)} bis ${dateLabel(to)}` };
 }
-const sinceText = h => (h == null ? 'noch nie trainiert' : h < 36 ? `vor ${Math.max(1, Math.round(h))} Std.` : `vor ${Math.round(h / 24)} Tagen`);
+const sinceText = h => (h < 36 ? `vor ${Math.max(1, Math.round(h))} Std.` : `vor ${Math.round(h / 24)} Tagen`);
 
 function muscleData() {
   const sets = store.get('set_log'), exMap = store.exMap(), params = store.params(), range = muscleRange();
@@ -222,19 +212,17 @@ function drawMuscles() {
   render(root, html`${header('muskeln')}
     <div class="week-nav">
       ${state.rolling ? '' : html`<button class="icon-btn" data-act="week" data-step="1" aria-label="Woche davor">${icon('back')}</button>`}
-      <div class="grow"><strong>${range.label}</strong><span class="muted small">${reached} von ${GROUP_KEYS.length} Gruppen im Ziel</span></div>
+      <div class="grow"><strong>${range.label}</strong><span class="muted small">${reached} von ${GROUP_KEYS.length} im Ziel</span></div>
       ${state.rolling ? '' : html`<button class="icon-btn flip" data-act="week" data-step="-1" aria-label="Woche danach" ${state.weeksBack === 0 ? 'disabled' : ''}>${icon('back')}</button>`}
       <button class="chip" data-act="rolling" aria-pressed="${String(state.rolling)}">7 Tage</button></div>
     ${muscleMap(groups)}
-    <section class="block"><div class="row-head"><h2 class="h2">Arbeitssätze je Muskelgruppe</h2><button class="link small" data-act="targets">Ziele ändern</button></div>
+    <section class="block"><div class="row-head"><h2>Sätze pro Woche</h2><button class="link small" data-act="targets">Ziele ändern</button></div>
       ${rangeBars(Object.values(groups), { format: fmt })}
       <div class="legend"><span class="key-direct">direkt</span><span class="key-indirect">indirekt</span><span class="key-band">Zielbereich</span></div></section>
-    ${notes.length ? html`<section class="block"><h2>Auffällig</h2><ul class="findings">${notes.map(n => html`<li class="${n.severity || ''}">${n.text}</li>`)}</ul></section>` : ''}
-    ${current ? html`<section class="block"><h2>Erholung</h2>${tired.length ? html`<div class="list">${tired.map(([k, r]) => html`<button class="item recov" data-act="group" data-key="${k}">
-        <span class="grow"><span class="t">${GROUPS[k]}</span><span class="s">zuletzt ${sinceText(r.hoursSince)}</span></span>
-        <span class="meter" role="img" aria-label="etwa ${Math.round(r.readiness * 100)} Prozent erholt"><i style="width:${Math.round(r.readiness * 100)}%"></i></span>
-        <span class="tnum small">${Math.round(r.readiness * 100)} %</span></button>`)}</div>
-        <p class="note">Schätzung aus Satzzahl und vergangener Zeit.</p>` : html`<p class="note">Nach der Schätzung sind alle Muskelgruppen erholt.</p>`}</section>` : ''}`);
+    ${notes.length ? html`<section class="block"><h2>Auffällig</h2><ul class="findings">${notes.slice(0, 3).map(n => html`<li>${n.text}</li>`)}</ul></section>` : ''}
+    ${tired.length ? html`<section class="block"><h2>Noch in Erholung</h2><div class="list">${tired.map(([k, r]) => html`<button class="item recov" data-act="group" data-key="${k}">
+        <span class="grow"><span class="t">${GROUPS[k]}</span><span class="s">${r.hoursSince == null ? 'nur indirekt belastet' : `zuletzt ${sinceText(r.hoursSince)}`}</span></span>
+        <span class="meter" role="img" aria-label="Schätzung: ${r.readiness < 0.5 ? 'noch ermüdet' : 'weitgehend erholt'}"><i style="width:${Math.round(r.readiness * 100)}%"></i></span></button>`)}</div><p class="note">Grobe Schätzung aus Satzzahl und vergangener Zeit.</p></section>` : ''}`);
 }
 
 function openGroup(key) {
@@ -305,14 +293,13 @@ function drawHistory() {
   }
   const count = groupBy(all, w => w.date.slice(0, 7));
   render(root, html`${header('verlauf')}
-    ${[...groupBy(shown, w => w.date.slice(0, 7))].map(([month, list]) => html`<section class="block"><div class="row-head"><h2 class="h2">${monthLabel(month)}</h2>
+    ${[...groupBy(shown, w => w.date.slice(0, 7))].map(([month, list]) => html`<section class="block"><div class="row-head"><h2>${monthLabel(month)}</h2>
       <span class="muted small">${plural(count.get(month).length, 'Training', 'Trainings')}</span></div>
       <div class="list">${list.map(w => {
-        const facts = [w.setCount ? plural(w.setCount, 'Satz', 'Sätze') : 'keine Sätze', w.minutes ? `${w.minutes} Min.` : null, w.tonnage ? `${fmt(w.tonnage, 0)} kg` : null].filter(Boolean);
-        const names = w.exercises.map(e => e.name), title = w.title?.replace(/^(Kraft|Hyper|Vol|Flexibility), /, '') || names.slice(0, 2).join(', ') || 'Training';
+        const facts = [w.mode ? params.modes[w.mode]?.label || w.mode : null, w.setCount ? plural(w.setCount, 'Satz', 'Sätze') : 'keine Sätze', w.minutes ? `${w.minutes} Min.` : null].filter(Boolean);
+        const names = w.exercises.map(e => e.name), name = w.title?.replace(/^(Kraft|Hypertrophie|Volumen|Hyper|Vol|Flexibility), /, '') || names.slice(0, 2).join(', ') || 'Training';
         return html`<a class="item" href="#/training/${w.key}"><span class="day"><b class="num">${+w.date.slice(8)}</b><span class="tiny muted">${cap(weekdayOf(w.date))}</span></span>
-          <span class="grow"><span class="t">${title}</span><span class="s">${facts.join(', ')}</span></span>
-          ${w.mode ? html`<span class="mode small" data-mode="${w.mode}">${params.modes[w.mode]?.label || w.mode}</span>` : ''}</a>`;
+          <span class="grow"><span class="t">${name}</span><span class="s">${facts.join(', ')}</span></span></a>`;
       })}</div></section>`)}
     ${all.length > shown.length ? html`<button class="btn big more-btn" data-act="more">Ältere Trainings anzeigen</button>` : ''}`);
 }
@@ -327,14 +314,19 @@ function openInfo() {
     content: html`<div class="info">
       <p>Alle Angaben sind Faustregeln aus deinem Protokoll. Sie messen weder Muskelwachstum noch Erholung.</p>
       <h3>Geschätztes 1RM</h3><p>Formel nach Epley aus Gewicht und Wiederholungen. Notierte RIR zählen als mögliche Wiederholungen mit. Sätze mit mehr als ${p.analytics.e1rmMaxReps} Wiederholungen bleiben aussen vor.</p>
-      <h3>Trend</h3><p>Gleitender Mittelwert, der neuere Einheiten stärker gewichtet. Veränderungen unter ${p.progression.noisePct} % gelten als normale Schwankung.</p>
+      <h3>Veränderung</h3><p>Verglichen werden die ersten mit den letzten Einheiten des Zeitraums (Median aus je bis zu drei). Unter ${p.progression.noisePct} % gilt der Wert als stabil. Bei vielen Einheiten zeigt die Kurve die beste je Zeitabschnitt.</p>
       <h3>Sätze je Muskelgruppe</h3><p>Hauptmuskeln zählen ganz, Nebenmuskeln mit Faktor ${fmt(p.volume.secondaryCredit, 2)}. Aufwärmsätze zählen nicht. Die Zielbereiche sind Startwerte, die du anpassen kannst.</p>
-      <h3>Gewichte</h3><p>Bei zwei Hanteln steht das Gewicht einer Hantel. Die Tonnage rechnet beide. Verschiedene Geräte werden getrennt ausgewertet.</p></div>`,
+      <h3>Gewichte</h3><p>Bei zwei Hanteln steht das Gewicht einer Hantel. Verschiedene Geräte werden getrennt ausgewertet.</p></div>`,
   });
 }
 
 /* ── Ereignisse ────────────────────────────────────────── */
 
+/** Neu zeichnen mit kurzer Überblendung; Position und Fokus bleiben. */
+function again(change, focus) {
+  const y = scrollY; change(); state.fade = true; draw(); scrollTo(0, y);
+  root.querySelector(focus)?.focus({ preventScroll: true });
+}
 const handlers = {
   tab: el => go(`#/analyse/${el.dataset.key}`),
   back: () => (state.exId && history.length > 1 ? history.back() : go('#/analyse/fortschritt')),
@@ -345,10 +337,9 @@ const handlers = {
     store.saveSetting('pins', cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]);
   },
   pinAll: el => store.saveSetting('pins', [...new Set([...pins(), ...el.dataset.ids.split(',')])]),
-  period: el => { state.period = +el.dataset.days; draw(); },
-  metric: el => { state.metric = el.dataset.key; draw(); },
-  load: el => { state.load = el.dataset.key; draw(); },
-  table: () => { state.table = !state.table; draw(); },
+  period: el => again(() => { state.period = +el.dataset.days; }, `[data-days="${el.dataset.days}"]`),
+  metric: el => again(() => { state.metric = el.dataset.key; }, `[data-act=metric][data-key="${el.dataset.key}"]`),
+  load: el => again(() => { state.load = el.dataset.key; state.metric = null; }, `[data-act=load][data-key="${el.dataset.key}"]`),
   more: () => { state.limit += PAGE; draw(); },
   week: el => { state.weeksBack = Math.max(0, state.weeksBack + +el.dataset.step); draw(); },
   rolling: () => { state.rolling = !state.rolling; state.weeksBack = 0; draw(); },
@@ -365,7 +356,7 @@ export default {
     el.append(root);
     state = {
       tab: TABS.some(([k]) => k === params[0]) ? params[0] : 'fortschritt', exId: i >= 0 ? params[i + 1] : null,
-      q: '', period: 182, metric: null, load: null, table: false, limit: i >= 0 ? 8 : PAGE, weeksBack: 0, rolling: false,
+      q: '', period: 182, metric: null, load: null, fade: false, limit: i >= 0 ? 8 : PAGE, weeksBack: 0, rolling: false,
     };
     if (state.exId) {
       // Standardzeitraum so wählen, dass etwas zu sehen ist

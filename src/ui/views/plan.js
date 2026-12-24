@@ -7,14 +7,13 @@ import { sessionMinutes, week, workouts } from '../../core/coach.js';
 import { MODES, DAYS, WEEKDAYS, modeTag, go, plural, thumb, pickExercises, autoTitle, weekdayShort, clock, showMedia } from '../common.js';
 import { plannedVolume, volumeStatus } from '../../engine/volume.js';
 import { GROUPS } from '../../engine/taxonomy.js';
-import { fmt, localDate } from '../../engine/util.js';
+import { fmt, localDate, weekdayOf } from '../../engine/util.js';
 
 let root, off, tab = null, edit = null;
 const items = s => (s.exercise_ids || []).map(c => (typeof c === 'string' ? { exercise_id: c, sets: 3 } : { ...c, sets: c.sets || 3 }));
 const save = s => store.put('sessions', s);
 
-const card = s => html`<a class="item" href="#/plan/${s.id}" data-mode="${s.dup_mode}"><span class="grow"><span class="t">${(s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '')}</span><span class="s" style="display:flex;gap:12px">${modeTag(s.dup_mode)}<span>rund ${sessionMinutes(s)} Min.</span></span></span>
-  <button class="icon-btn" data-act="start" data-id="${s.id}" aria-label="${s.title} starten">${icon('play')}</button></a>`;
+const row = (s, day = '', now = false) => html`<a class="plan-row ${now ? 'now' : ''}" href="#/plan/${s.id}"><span class="d">${day}</span><span><span class="t">${(s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '')}</span><br><span class="s">${MODES[s.dup_mode]}, ${plural(items(s).length, 'Übung', 'Übungen')}</span></span><span class="s">${sessionMinutes(s)} Min.</span></a>`;
 
 function list() {
   tab ??= week();
@@ -22,15 +21,15 @@ function list() {
   const other = tab === 'TEMPLATE' || tab === 'ARCHIVE';
   render(root, html`<header class="top"><h1>Plan</h1><button class="icon-btn" data-act="new" aria-label="Neue Session">${icon('plus')}</button></header>
     <div class="seg" role="tablist">${[['A', 'Woche A'], ['B', 'Woche B'], ['TEMPLATE', 'Vorlagen'], ['ARCHIVE', 'Archiv']].map(([k, l]) => html`<button role="tab" data-act="tab" data-k="${k}" aria-selected="${String(k === tab)}">${l}</button>`)}</div>
-    ${!other ? html`<div class="row-head" style="margin-top:8px"><p class="note">${cw === tab ? 'Diese Woche ist aktuell.' : `Aktuell ist Woche ${cw}.`}</p>${cw !== tab ? html`<button class="link small" data-act="makeCurrent">Zu Woche ${tab} wechseln</button>` : ''}</div>
-      ${WEEKDAYS.map(d => { const ds = ws.filter(s => s.weekday === d); return html`<section class="plan-day"><h2>${DAYS[d]}</h2><button class="icon-btn" data-act="new" data-day="${d}" aria-label="Session am ${DAYS[d]} hinzufügen">${icon('plus', 20)}</button>${ds.length ? html`<div class="list">${ds.map(card)}</div>` : html`<p class="note">Frei</p>`}</section>`; })}
+    ${!other ? html`<div class="row-head" style="margin-top:8px"><p class="note">${cw === tab ? 'Aktuelle Woche' : `Aktuell ist Woche ${cw}`}</p>${cw !== tab ? html`<button class="link small" data-act="makeCurrent">Zu Woche ${tab} wechseln</button>` : ''}</div>
+      <div class="list" style="margin-top:8px">${WEEKDAYS.map(d => { const ds = ws.filter(s => s.weekday === d), now = cw === tab && d === weekdayOf(localDate()); return ds.length ? ds.map((s, i) => row(s, i ? '' : weekdayShort(d), now)) : html`<button class="plan-row free ${now ? 'now' : ''}" data-act="new" data-day="${d}" aria-label="Session am ${DAYS[d]} hinzufügen"><span class="d">${weekdayShort(d)}</span><span>Frei</span>${icon('plus', 18)}</button>`; })}</div>
       ${ws.length ? volume(ws) : ''}`
-    : ws.length ? html`<div class="list" style="margin-top:16px">${ws.map(card)}</div>` : html`<p class="empty">${tab === 'TEMPLATE' ? html`<strong>Noch keine Vorlagen</strong>Speichere ein Training beim Beenden oder im Zeitplaner als Vorlage.` : html`<strong>Das Archiv ist leer</strong>Entfernte Sessions landen hier und lassen sich wiederherstellen.`}</p>`}`);
+    : ws.length ? html`<div class="list" style="margin-top:16px">${ws.map(s => row(s))}</div>` : html`<p class="empty">${tab === 'TEMPLATE' ? html`<strong>Noch keine Vorlagen</strong>Speichere ein Training beim Beenden oder im Zeitplaner als Vorlage.` : html`<strong>Das Archiv ist leer</strong>Entfernte Sessions landen hier und lassen sich wiederherstellen.`}</p>`}`);
 }
 function volume(ws) {
   const p = store.params(), v = plannedVolume({ sessions: ws, exMap: store.exMap(), params: p });
   const txt = { none: 'fehlt', under: 'unter Ziel', ok: 'im Ziel', over: 'über Ziel' };
-  return html`<section class="block"><h2>Geplante Sätze pro Muskel</h2><div class="list">${Object.keys(GROUPS).filter(g => (p.priorities[g] ?? 1) > 0).map(g => { const st = volumeStatus(v[g].total, p.targets[g]); return html`<div class="item slim"><span class="grow">${GROUPS[g]}</span><span class="tnum">${fmt(v[g].total)}</span><span class="muted small" style="width:130px;text-align:right">${txt[st]} (${p.targets[g].join('–')})</span></div>`; })}</div></section>`;
+  return html`<section class="block"><h2>Geplante Sätze pro Muskel</h2><div class="list">${Object.keys(GROUPS).filter(g => (p.priorities[g] ?? 1) > 0).map(g => { const st = volumeStatus(v[g].total, p.targets[g]); return html`<div class="item slim"><span class="grow">${GROUPS[g]}</span><span class="tnum">${fmt(v[g].total)}</span><span class="muted small" style="width:130px;text-align:right">${st === 'ok' ? '' : `${txt[st]}, `}${p.targets[g].join('–')}</span></div>`; })}</div></section>`;
 }
 
 function detail(id) {
@@ -39,7 +38,7 @@ function detail(id) {
   const it = items(s), isNew = !store.byId('sessions', s.id), flex = s.dup_mode === 'flexibility', dirty = !!edit;
   const m = store.params().modes[s.dup_mode];
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${isNew ? 'Neue Session' : s.title || 'Session'}</h1>${isNew ? '' : html`<button class="icon-btn" data-act="more" aria-label="Weitere Aktionen">${icon('more')}</button>`}</header>
-    <div class="stack loose" data-mode="${s.dup_mode}">
+    <div class="stack loose">
     ${s.week === 'A' || s.week === 'B' ? html`<div class="cols" style="gap:4px">${WEEKDAYS.map(d => html`<button class="chip day-chip" data-act="day" data-k="${d}" aria-pressed="${String(d === s.weekday)}" aria-label="${DAYS[d]}">${weekdayShort(d)}</button>`)}</div>` : ''}
     <div class="chips scroll">${Object.entries(MODES).map(([k, l]) => html`<button class="chip" data-act="mode" data-k="${k}" aria-pressed="${String(k === s.dup_mode)}">${l}</button>`)}</div>
     ${flex ? '' : html`<div class="row-head"><span class="note">Pause</span><span class="step"><button class="icon-btn" data-act="rest" data-d="-15" aria-label="Pause kürzer">${icon('minus', 20)}</button><output style="min-width:56px">${clock(s.rest_seconds || m.rest)}</output><button class="icon-btn" data-act="rest" data-d="15" aria-label="Pause länger">${icon('plus', 20)}</button></span></div>
@@ -50,7 +49,7 @@ function detail(id) {
       <div class="ed-row ${c.superset_group ? 'in-ss' : ''}" data-i="${i}">${thumb(e, 'media')}<div class="grow"><b>${e.name}</b>
         <div class="ed-tools">${flex ? '' : html`<span class="step"><button class="icon-btn" data-act="sets" data-d="-1" aria-label="Weniger Sätze">${icon('minus', 18)}</button><output>${c.sets}</output><button class="icon-btn" data-act="sets" data-d="1" aria-label="Mehr Sätze">${icon('plus', 18)}</button></span>`}
         <button class="icon-btn" data-act="up" aria-label="Nach oben" ${i ? '' : html`disabled`}>${icon('up', 20)}</button><button class="icon-btn" data-act="down" aria-label="Nach unten" ${n ? '' : html`disabled`}>${icon('down', 20)}</button><button class="icon-btn" data-act="rm" aria-label="${e.name} entfernen">${icon('trash', 20)}</button></div></div></div>
-      ${n && !flex ? html`<button class="ss-link" data-act="link" data-i="${i}" aria-pressed="${String(!!linked)}">${linked ? 'Supersatz, tippen zum Lösen' : 'Als Supersatz verbinden'}</button>` : ''}` : ''; })}</div>` : html`<p class="empty">Noch keine Übungen in dieser Session.</p>`}
+      ${n && !flex ? html`<button class="ss-link" data-act="link" data-i="${i}" aria-pressed="${String(!!linked)}">${linked ? 'Supersatz lösen' : 'Als Supersatz verbinden'}</button>` : ''}` : ''; })}</div>` : html`<p class="empty">Noch keine Übungen in dieser Session.</p>`}
     <button class="btn" style="width:100%;margin-top:12px" data-act="add">Übungen hinzufügen</button></section>
     <div class="sticky-foot">${dirty ? html`<button class="btn" data-act="cancel">${isNew ? 'Abbrechen' : 'Verwerfen'}</button><button class="btn primary" data-act="save">Session speichern</button>` : html`<button class="btn" data-act="fit">An Zeit anpassen</button><button class="btn primary" data-act="start" data-id="${s.id}">Training starten</button>`}</div>`);
 }

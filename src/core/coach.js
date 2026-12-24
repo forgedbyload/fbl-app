@@ -2,8 +2,9 @@
 import { store } from './app-store.js';
 import { DEFAULT_RACK } from '../config.js';
 import { currentWeek, weekSince } from './workout.js';
-import { localDate, weekdayOf, WEEKDAYS, weekStart, addDays } from '../engine/util.js';
+import { localDate, weekdayOf, WEEKDAYS, weekStart, addDays, daysBetween } from '../engine/util.js';
 import { recommend } from '../engine/progression.js';
+import { lastTrained } from '../engine/volume.js';
 import { learnTiming, estimate } from '../engine/duration.js';
 import { generatePlan, alternatives } from '../engine/planner.js';
 import { groupWorkouts } from '../engine/history.js';
@@ -36,10 +37,12 @@ export const sessionMinutes = s => (s.dup_mode === 'flexibility' ? (s.exercise_i
 
 const setsBy = () => keep('setsBy', [3], () => { const m = new Map(); for (const s of store.get('set_log')) { if (!m.has(s.exercise_id)) m.set(s.exercise_id, []); m.get(s.exercise_id).push(s); } return m; });
 export const setsOf = id => setsBy().get(id) || [];
+const lastDays = () => keep('lastDays', [0, 3, 4], () => lastTrained(store.get('set_log'), store.exMap(), localDate()));
 export function recommendFor(ex, mode, load = null, excludeWorkout = null) {
   const target = load || ex.m.load;
   const sets = setsOf(ex.id).filter(s => (s.equipment || ex.m.load) === target && (!excludeWorkout || s.workout_id !== excludeWorkout));
-  return recommend({ ex, sets, mode, params: store.params(), rack: rackFor(target), now: new Date() });
+  const last = lastDays()[ex.m.primary[0]];
+  return recommend({ ex, sets, mode, params: store.params(), rack: rackFor(target), now: new Date(), muscleGap: last ? daysBetween(last, localDate()) : null });
 }
 
 /** Kontext für den Planer; `over` ergänzt minutes, base, mode, dupMode und einmalige Einschränkungen. */

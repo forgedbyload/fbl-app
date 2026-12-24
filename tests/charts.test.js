@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { columnSvg, lineGeometry, lineSvg, niceTicks, rangeBars, sparkline, timeTicks } from '../src/ui/charts.js';
+import { columnSvg, lineGeometry, lineSvg, niceTicks, rangeBars, smoothPath, sparkline, timeTicks } from '../src/ui/charts.js';
 import { fillShare, muscleMap } from '../src/ui/musclemap.js';
 import { GROUP_KEYS } from '../src/engine/taxonomy.js';
 
-const pts = [['2026-01-10', 30], ['2026-01-20', 32], ['2026-04-10', 31]].map(([date, value]) => ({ date, value, trend: value, mode: 'kraft', isPR: value === 32 }));
+const pts = [['2026-01-10', 30], ['2026-01-20', 32], ['2026-04-10', 31]].map(([date, value]) => ({ date, value, mode: 'kraft', isPR: value === 32 }));
 
 test('Achsenwerte umschliessen die Daten mit runden Schritten', () => {
   assert.deepEqual(niceTicks(0, 20, 4), [0, 5, 10, 15, 20]);
@@ -22,6 +22,22 @@ test('Zeitachse ist massstäblich: Abstände entsprechen Tagen', () => {
   const g = lineGeometry({ points: pts, width: 360 }), [a, b, c] = g.pos.map(p => p.x);
   assert.ok(Math.abs((b - a) / (c - b) - 10 / 80) < 1e-9);
   assert.ok(a >= g.L && c <= 360 - g.R);
+});
+
+test('Glatte Kurve trifft alle Punkte und schwingt nie über benachbarte Werte hinaus', () => {
+  let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let run = 0; run < 200; run++) {
+    let x = 0; const p = Array.from({ length: 12 }, () => ({ x: x += 1 + rnd() * 40, y: rnd() < .2 ? 50 : rnd() * 100 }));
+    const segs = smoothPath(p).split('C').slice(1).map(s => s.split(' ').map(Number));
+    assert.equal(segs.length, 11);
+    segs.forEach(([, y1, , y2, ex, ey], i) => {
+      const lo = Math.min(p[i].y, p[i + 1].y) - .11, hi = Math.max(p[i].y, p[i + 1].y) + .11;
+      assert.ok(Math.abs(ex - p[i + 1].x) < .06 && Math.abs(ey - p[i + 1].y) < .06);
+      for (let t = 0; t <= 1; t += .1) { const u = 1 - t, y = u ** 3 * p[i].y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * ey; assert.ok(y >= lo && y <= hi); }
+    });
+  }
+  assert.equal(smoothPath([{ x: 1, y: 1 }]), '');
+  assert.doesNotMatch(smoothPath([{ x: 1, y: 1 }, { x: 1, y: 5 }, { x: 3, y: 2 }]), /NaN|Infinity/);
 });
 
 test('Zeitbeschriftung bleibt lesbar, auch über Jahre', () => {

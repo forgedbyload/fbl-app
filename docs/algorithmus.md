@@ -16,8 +16,8 @@ Standard ist die doppelte Progression: zuerst Wiederholungen bis zum oberen Ende
 2. Mehr Gewicht gibt es erst nach `confirmSessions` erfolgreichen Einheiten und nur, wenn die letzte RIR (falls erfasst) mindestens 1 war.
 3. Der nächste Schritt ist das nächste vorhandene Gewicht. Ist der Sprung grösser als 10 Prozent, werden vorher zwei zusätzliche Wiederholungen verlangt.
 4. Eine einzelne schwächere Einheit gilt als Schwankung. Zwei in Folge oder ein deutliches Verfehlen senken das Gewicht um eine Stufe.
-5. Nach `layoffDays` ohne die Übung sinkt das Gewicht um 10 Prozent, nach der dreifachen Zeit um 20 Prozent.
-6. Stillstand wird erst nach vier Einheiten ohne Zuwachs über 3 Prozent gemeldet. Liegen im Schnitt mehr als 10 Tage dazwischen, nennt die App die Häufigkeit als Ursache und schlägt keine Entlastung vor.
+5. Nach `layoffDays` ohne die Übung sinkt das Gewicht um 10 Prozent, nach der dreifachen Zeit um 20 Prozent. Wurde der Hauptmuskel in den letzten 14 Tagen mit einer anderen Übung trainiert, bleibt das Gewicht, und der Einstieg erfolgt am unteren Ende des Wiederholungsbereichs. Planer und Empfehlung im Training verwenden dafür denselben Wert (`lastTrained`).
+6. Stillstand wird erst gemeldet, wenn über mindestens vier Einheiten und 21 Tage kein Zuwachs über 2 Prozent erreicht wurde. Eine zusätzliche Wiederholung entspricht rund 2.5 Prozent und gilt damit als Fortschritt. Liegen im Schnitt mehr als 10 Tage dazwischen, nennt die App die Häufigkeit als Ursache und schlägt keine Entlastung vor.
 7. Fehlen aktuelle Daten im gewählten Modus, wird aus dem geschätzten 1RM (Epley) umgerechnet und abgerundet.
 
 ## Dauer (`duration.js`)
@@ -41,9 +41,11 @@ Nutzen = Σ Muskelgruppen [ ∫ (Grundnutzen + Defizit) · Priorität · abnehme
        − ähnliche Übungen − Übungswechsel
 ```
 
-Ins Defizit fliesst ein, was diese Woche schon trainiert wurde und was spätere Plan-Sessions voraussichtlich noch liefern. Dieser erwartete Anteil wird mit der tatsächlichen Trainingshäufigkeit der letzten vier Wochen gewichtet. Wer sechs Sessions plant und zwei schafft, bekommt deshalb heute eine breitere Auswahl.
+Ins Defizit fliesst ein, was diese Woche schon trainiert wurde und was spätere Plan-Sessions voraussichtlich noch liefern. Jede kommende Session zählt mit ihrer eigenen Wahrscheinlichkeit. Sie ergibt sich daraus, wie oft an diesem Wochentag in den letzten vier Wochen trainiert wurde, gedämpft mit der allgemeinen Häufigkeit. Fällt der Mittwoch regelmässig aus, übernehmen die übrigen Tage seine Muskeln. Ohne Plan rechnet der Planer mit der Hälfte dessen, was an den üblichen Tagen sonst trainiert wird. Muskeln, die eine nahe Plan-Session direkt braucht, werden heute zurückhaltender gewählt (`weights.protect`).
 
-Gesucht wird satzweise nach dem grössten Nutzen pro Sekunde, danach folgen höchstens sechs Runden Tauschen, Verschieben und Streichen. Das Ergebnis ist gut, aber nicht beweisbar optimal. Beim Anpassen einer Vorlage bleiben deren Übungen bevorzugt. Weggefallenes Volumen wird auf spätere Sessions der Woche verteilt, wenn dort Platz ist und der Erholungsabstand reicht. Vorschläge verändern den Plan nie selbst.
+Die Gesamtermüdung gewichtet schwere Mehrgelenkübungen überproportional (Ermüdungswert im Quadrat). Leichte Einzelübungen verdrängen deshalb kaum noch andere Arbeit. Zusätzlich gilt eine Obergrenze von 28 Arbeitssätzen pro Einheit. Technik- und Gelenkübungen (`drill` im Katalog) plant die App nicht von selbst als Muskelaufbau ein.
+
+In grossen Bibliotheken kommen pro Hauptmuskel die zehn aussichtsreichsten Übungen in die Suche. Gesucht wird satzweise nach dem grössten Nutzen pro Sekunde, danach folgen höchstens sechs Runden Tauschen, Verschieben und Streichen. Das Ergebnis ist gut, aber nicht beweisbar optimal. Beim Anpassen einer Vorlage bleiben deren Übungen bevorzugt. Weggefallenes Volumen wird auf spätere Sessions der Woche verteilt, wenn dort Platz ist, der Erholungsabstand reicht und an diesem Tag auch tatsächlich trainiert wird. Pro Muskel sind es höchstens drei Sätze. Vorschläge verändern den Plan nie selbst.
 
 ## Wichtigste Parameter
 
@@ -56,12 +58,50 @@ Gesucht wird satzweise nach dem grössten Nutzen pro Sekunde, danach folgen höc
 | `progression.confirmSessions` | 2 | Bestätigungen vor mehr Gewicht |
 | `progression.layoffDays` | 28 | Pause, ab der leichter eingestiegen wird |
 | `duration.learnClamp` | 0.7–1.6 | Grenzen des gelernten Tempos |
+| `progression.stagnationDays`, `stagnationPct` | 21, 2 | Mindestdauer und Schwelle für Stillstand |
+| `planner.maxSessionSets` | 28 | Arbeitssätze pro Einheit |
+| `planner.maxFatigue` | 14 | Obergrenze der Gesamtermüdung |
 | `planner.maxSetsPerMuscle` | 8 | gewichtete Sätze pro Muskel und Einheit |
 | `planner.weights.deficit` | 1.6 | Gewicht offener Wochenziele |
 | `planner.weights.plan` | 0.5 | Nähe zum bestehenden Plan |
 | `planner.extraPrimaryCredit` | 0.6 | Wert weiterer Hauptmuskeln einer Mehrzweckübung |
 | `planner.overTarget` | 2.5 | Abzug pro Satz über dem oberen Wochenziel |
 | `planner.noveltyPenalty` | 0.6 | Zurückhaltung bei nie trainierten Übungen |
+
+## Was belegt ist und was nicht
+
+Gelesen wurden die Abstracts, die Volltexte nicht. Die Studien beschreiben Gruppenmittelwerte, häufig von jungen und mehrheitlich männlichen Teilnehmenden.
+
+| Annahme | Quelle | Aussage im Abstract |
+|---|---|---|
+| Nebenmuskeln zählen halb, Mehrvolumen mit abnehmendem Ertrag | [Pelland et al. 2026](https://pubmed.ncbi.nlm.nih.gov/41343037/) | Die anteilige Zählung (0.5) passte am besten. Muskelaufbau steigt mit dem Wochenvolumen, der Zusatznutzen nimmt ab. |
+| Wochenziele um 10 Sätze | [Schoenfeld et al. 2017](https://pubmed.ncbi.nlm.nih.gov/27433992/) | Mehr Wochensätze bringen mehr Zuwachs, abgestuft von unter 5 über 5–9 bis 10 und mehr. |
+| Obergrenze pro Muskel und Einheit | [Remmert et al., Preprint](https://sportrxiv.org/index.php/server/preprint/view/537) | Ab etwa 11 anteiligen Sätzen ist kein klarer Zusatznutzen mehr nachweisbar. Der Standard 8 liegt vorsichtig darunter. |
+| Verteilung auf Wochentage ist zweitrangig | [Schoenfeld et al. 2019](https://pubmed.ncbi.nlm.nih.gov/30558493/) | Bei gleichem Volumen macht die Häufigkeit für den Muskelaufbau keinen bedeutsamen Unterschied. |
+| Pausen von 75 bis 90 Sekunden | [Singer et al. 2024](https://pubmed.ncbi.nlm.nih.gov/39205815/) | Kleiner Vorteil für Pausen über 60 Sekunden, über 90 Sekunden kein nennenswerter Unterschied. |
+| Nähe zum Versagen (RIR 2) | [Robinson et al. 2024](https://pubmed.ncbi.nlm.nih.gov/38970765/) | Die Nähe zum Versagen beeinflusst den Muskelaufbau, den Kraftzuwachs kaum. Der genaue Zielwert 2 ist eine Trainerregel. |
+| Verschiedene Wiederholungsbereiche | [Schoenfeld et al. 2017](https://pubmed.ncbi.nlm.nih.gov/28834797/) | Muskelaufbau ist mit leichten und schweren Lasten ähnlich, Maximalkraft profitiert von schweren. Alle Sätze gingen bis zum Versagen. |
+| Doppelte Progression | [Plotkin et al. 2022](https://pubmed.ncbi.nlm.nih.gov/36199287/) | Mehr Wiederholungen und mehr Gewicht wirkten über acht Wochen vergleichbar. |
+| Keine routinemässige Entlastungswoche | [Coleman et al. 2024](https://pubmed.ncbi.nlm.nih.gov/38274324/) | Eine Woche Pause brachte keinen Vorteil beim Muskelaufbau und etwas weniger Kraft. |
+| Leichter Wiedereinstieg nach Pausen | [Bosquet et al. 2013](https://pubmed.ncbi.nlm.nih.gov/23347054/), [Halonen et al. 2024](https://pubmed.ncbi.nlm.nih.gov/39364857/) | Kraft sinkt mit der Dauer der Pause und kommt beim Wiedereinstieg rasch zurück. |
+
+Folgende Werte sind reine Heuristiken: die Erholungsstunden je Muskel, die Mindest-Bereitschaft, die Ermüdungswerte der Übungen, die Obergrenzen von 28 Sätzen und 14 Ermüdungspunkten, die Prozentwerte für Entlastung und Wiedereinstieg, die 21 Tage bis zum Stillstand und alle Gewichte der Zielfunktion.
+
+## Simulation
+
+`node tests/sim/report.mjs` lässt Planer und Progression über 8 bis 14 Wochen gegen ein einfaches Athletenmodell laufen, `tests/simulation.test.js` prüft die Ergebnisse. Das Modell testet das Verhalten der Logik und sagt keinen Muskelaufbau voraus. Übungen und Leistungswerte sind erfunden.
+
+«Zielerreichung» ist der Anteil des Wochenminimums, gemittelt ab der zweiten Woche. Die Spalte «vorher» zeigt die Logik vor dieser Prüfung.
+
+| Szenario | Zielerreichung Ø (schwächster Muskel) vorher | nachher |
+|---|---|---|
+| 3 × 60 Min. mit Plan | 100 % (100 %) | 100 % (100 %) |
+| ab Woche 5 nur 25 Min. | 91 % (79 %) | 91 % (79 %) |
+| Mittwoch fällt immer aus | 93 % (51 %) | 97 % (86 %) |
+| eine Einheit pro Woche | 57 % (27 %) | 62 % (32 %) |
+| zwei Zusatztage | 100 % (100 %) | 100 % (100 %) |
+
+Eine Einheit pro Woche reicht für die Standardziele nicht. Die App verteilt dann die verfügbare Zeit und erzwingt kein Aufholen.
 
 ## Grenzen
 

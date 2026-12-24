@@ -179,3 +179,10 @@ export function findings({ sets, exMap, sessions = [], now, params }) {
   const rank = f => (f.severity === 'warn' ? 0 : 1);
   return out.sort((a, b) => rank(a) - rank(b)).slice(0, 6);
 }
+
+/** Letzter Tag vor `date`, an dem ein Muskel als Hauptmuskel trainiert wurde. */
+export function lastTrained(sets, exMap, date) {
+  const last = {};
+  for (const s of sets) if (isWorkSet(s) && s.session_date < date) for (const g of exMap.get(s.exercise_id)?.m.primary || []) if (!(last[g] > s.session_date)) last[g] = s.session_date;
+  return last;
+}

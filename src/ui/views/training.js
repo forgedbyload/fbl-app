@@ -1,5 +1,5 @@
 // Laufendes Training. Einhand-Bedienung über das Dock unten: nächster Satz, Werte, fertig.
-import { html, render, on, icon, sheet, confirmSheet, toast } from '../dom.js';
+import { html, render, on, icon, sheet, confirmSheet, toast, buzz } from '../dom.js';
 import { store } from '../../core/app-store.js';
 import * as A from '../active.js';
 import * as W from '../../core/workout.js';
@@ -8,7 +8,7 @@ import { recommendFor, rackFor, substitutes } from '../../core/coach.js';
 import { LOADS, loadFactor } from '../../engine/taxonomy.js';
 import { fmt } from '../../engine/util.js';
 
-let off = [], root, recs;
+let off = [], root, recs, just = null, hold = null;
 const D = () => A.active.draft;
 const ex = it => store.exMap().get(it.exercise_id);
 const patch = (el, h) => { const s = String(h); if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
@@ -16,8 +16,6 @@ const find = el => {
   const it = D().items.find(i => i.key === el.closest('[data-key]').dataset.key);
   return { it, s: it?.sets.find(s => s.id === el.closest('[data-set]')?.dataset.set) };
 };
-const values = (s, t) => (t === 'time' ? html`<b class="num">${s.secs ?? '–'}</b><i>s</i>`
-  : html`${s.weight || t === 'weight' ? html`<b class="num">${s.weight ? fmt(s.weight, 2) : '–'}</b><i>kg ×</i>` : ''}<b class="num">${s.reps ?? '–'}</b>${s.weight || t === 'weight' ? '' : html`<i>Wdh.</i>`}`);
 const restOf = it => it.rest ?? D().rest ?? store.params().modes[D().mode]?.rest ?? 90;
 
 function rec(it) {
@@ -26,51 +24,86 @@ function rec(it) {
   return recs.get(k);
 }
 function hint(it) {
-  const r = rec(it), open = it.sets.filter(s => s.type === 'work' && !s.done);
-  if (!r || it.hideRec || !open.length || r.action === 'start') return '';
-  const same = open.every(s => (s.weight || null) === (r.weight || null) && s.reps === r.reps);
-  return html`<div class="hint"><p>${r.reason}</p>${same || ex(it).m.tracking === 'time' ? '' : html`<button class="btn slim" data-act="useRec">${r.weight ? `${fmt(r.weight, 2)} kg × ${r.reps}` : `${r.reps} Wdh.`} übernehmen</button>`}</div>`;
+  const r = rec(it), open = it.sets.filter(s => s.type === 'work' && !s.done), t = ex(it).m.tracking;
+  if (!r || it.hideRec || !open.length || r.action === 'start' || (t === 'time' ? !r.seconds : !r.reps)) return '';
+  const same = t === 'time' ? open.every(s => s.secs === r.seconds) : open.every(s => (s.weight || null) === (r.weight || null) && s.reps === r.reps);
+  if (same) return '';
+  const what = t === 'time' ? `${r.seconds} s` : r.weight ? `${fmt(r.weight, 2)} kg × ${r.reps}` : `${r.reps} Wdh.`;
+  return html`<div class="hint"><div class="line"><span>Vorschlag <b>${what}</b></span><button class="why-btn" data-act="why" aria-expanded="${!!it.why}">Warum?</button><button data-act="useRec">Übernehmen</button></div>${it.why ? html`<p>${r.reason}</p>` : ''}</div>`;
 }
-function row(it, s, i, cur, lastDone) {
+function row(it, s, i, cur) {
   const t = ex(it).m.tracking;
   const n = s.type === 'warmup' ? 'W' : s.type === 'drop' ? 'D' : it.sets.slice(0, i + 1).filter(x => x.type !== 'warmup').length;
-  const ask = s.id === lastDone && s.rir == null && s.type !== 'warmup' && store.setting('askRir', true);
-  return html`<div class="set ${s.done ? 'done' : ''} ${cur ? 'cur' : ''}" data-set="${s.id}">
-    <button class="set-n num" data-act="setMenu" aria-label="Satz ${n}, Optionen">${n}</button>
-    <span class="set-prev">${s.prev ? setText(s.prev, t) : ''}</span>
-    <button class="set-v" data-act="edit" aria-label="Werte ändern">${values(s, t)}${s.rir != null ? html`<em>RIR ${s.rir === 4 ? '4+' : s.rir}</em>` : ''}${s.pr ? html`<em class="pr">PR</em>` : ''}</button>
-    <button class="set-ok" data-act="${s.done ? 'reopen' : 'done'}" aria-label="${s.done ? 'Satz wieder öffnen' : 'Satz fertig'}" aria-pressed="${String(s.done)}">${icon('check')}</button>
-    ${ask ? html`<div class="rir"><span>Wie viele wären noch gegangen?</span><div>${[0, 1, 2, 3, 4].map(v => html`<button data-act="rir" data-v="${v}">${v === 4 ? '4+' : v}</button>`)}</div></div>` : ''}</div>`;
+  const rir = s.done && s.rir != null ? `RIR ${s.rir === 4 ? '4+' : s.rir}` : '';
+  const info = s.done && s.pr ? `Bestwert${rir && `, ${rir}`}` : rir || (s.prev ? setText(s.prev, t) : '');
+  return html`<div class="set ${s.done ? 'done' : ''} ${cur ? 'cur' : ''} ${s.id === just ? 'just' : ''}" data-set="${s.id}">
+    <button class="set-n" data-act="setMenu" aria-label="Satz ${n}, Optionen">${n}</button><span class="set-prev ${s.done && s.pr ? 'pr' : ''}">${info}</span>
+    ${t === 'time' ? html`<button class="set-v wide" data-act="edit" aria-label="Zeit ändern">${s.secs ?? '–'} s</button>`
+      : html`<button class="set-v" data-act="edit" aria-label="Gewicht ändern">${s.weight ? fmt(s.weight, 2) : '–'}</button><button class="set-v" data-act="edit" aria-label="Wiederholungen ändern">${s.reps ?? '–'}</button>`}
+    <button class="set-ok" data-act="${s.done ? 'reopen' : 'done'}" aria-label="${s.done ? 'Satz wieder öffnen' : 'Satz fertig'}" aria-pressed="${s.done}"><i>${icon('check', 16)}</i></button></div>`;
 }
-function itemHtml(d, it, i, cur, lastDone) {
-  const e = ex(it), note = store.setting('notes', {})[e.id];
+function itemHtml(d, it, i, cur) {
+  const e = ex(it), t = e.m.tracking, note = store.setting('notes', {})[e.id];
   return html`${it.group && d.items[i - 1]?.group !== it.group ? html`<p class="ss-label">Supersatz ${it.group}</p>` : ''}
     <div class="ex-head">${thumb(e, 'media')}<div class="grow"><h2>${e.name}</h2>
-      <p>${LOADS[it.load]}${it.reps && e.m.tracking !== 'time' ? `, ${it.reps[0]}–${it.reps[1]} Wdh.` : ''}${e.m.unilateral ? ' je Seite' : ''}, ${clock(restOf(it))} Pause</p></div>
+      <p>${it.reps && t !== 'time' ? `${it.reps[0]}–${it.reps[1]} Wdh.${e.m.unilateral ? ' je Seite' : ''}, ` : ''}${clock(restOf(it))} Pause</p></div>
       <button class="icon-btn" data-act="itemMenu" aria-label="Optionen für ${e.name}">${icon('more')}</button></div>
     ${note ? html`<p class="ex-note">${note}</p>` : ''}${hint(it)}
-    <div class="sets">${it.sets.map((s, k) => row(it, s, k, cur?.s.id === s.id, lastDone))}</div>
+    <div class="sets"><div class="set-h" aria-hidden="true"><span>Satz</span><span>${it.sets.some(s => s.prev) ? 'Zuletzt' : ''}</span>${t === 'time' ? html`<span></span><span></span>` : html`<span>${/_2x$/.test(it.load) ? 'kg/Hantel' : 'kg'}</span><span>Wdh.</span>`}<span></span></div>${it.sets.map((s, k) => row(it, s, k, cur?.s.id === s.id))}</div>
     <button class="link small" data-act="addSet">Satz hinzufügen</button>`;
 }
-function dock(d) {
+const stepper = (f, v, unit, label) => html`<div class="stepper"><button class="icon-btn" data-step="-1" data-f="${f}" aria-label="${label} verringern">${icon('minus')}</button><button class="dock-v" data-act="edit" aria-label="${label} ${v}, ändern"><b>${v}</b><i>${unit}</i></button><button class="icon-btn" data-step="1" data-f="${f}" aria-label="${label} erhöhen">${icon('plus')}</button></div>`;
+function dock(d, lastDone) {
   const n = W.nextSet(d), t = d.timer;
-  const timer = t ? html`<div class="dock-timer"><i id="fill"></i><button data-act="less" aria-label="15 Sekunden weniger">−15</button><b class="num" id="time">${clock(Math.ceil(A.remaining()))}</b><button data-act="moreT" aria-label="15 Sekunden mehr">+15</button><button data-act="skip">${t.phase === 'rest' ? 'Pause beenden' : 'Stopp'}</button></div>` : '';
-  if (!n) return html`${timer}<div class="dock-main"><p class="grow dock-t">Alle Sätze erledigt</p><button class="btn primary" data-act="finish">Training beenden</button></div>`;
-  const e = ex(n.it), tr = e.m.tracking;
-  const secs = tr === 'time' ? n.s.secs : d.mode === 'vol' && !n.warm ? d.work || store.params().modes.vol.work : null;
-  return html`${timer}<div class="dock-main" data-key="${n.it.key}"><div class="grow" data-set="${n.s.id}">
-      <p class="dock-t">${e.name}</p><button class="dock-v" data-act="edit" aria-label="Werte für den nächsten Satz ändern">${values(n.s, tr)}</button></div>
-      ${secs && t?.phase !== 'work' ? html`<button class="dock-play" data-act="work" data-set="${n.s.id}" data-secs="${secs}" aria-label="${secs} Sekunden starten">${icon('play')}<span>${secs} s</span></button>` : ''}
-      <button class="dock-ok" data-set="${n.s.id}" data-act="done" aria-label="Satz fertig">${icon('check', 30)}</button></div>`;
+  const timer = t ? html`<div class="dock-timer"><i id="fill"></i><b class="num" id="time">${clock(Math.ceil(A.remaining()))}</b><button data-act="less" aria-label="15 Sekunden weniger">−15</button><button data-act="moreT" aria-label="15 Sekunden mehr">+15</button><button data-act="skip">${t.phase === 'rest' ? 'Weiter' : 'Stopp'}</button></div>` : '';
+  const last = lastDone && lastDone.s.rir == null && lastDone.s.type !== 'warmup' && ex(lastDone.it).m.tracking !== 'time' && store.setting('askRir', true) ? lastDone : null;
+  const rir = last ? html`<div class="dock-rir" data-key="${last.it.key}" data-set="${last.s.id}"><span>Noch möglich</span>${[0, 1, 2, 3, 4].map(v => html`<button data-act="rir" data-v="${v}" aria-label="${v} Wiederholungen in Reserve">${v === 4 ? '4+' : v}</button>`)}</div>` : '';
+  if (!n) return html`${timer}${rir}<div class="dock-end"><button class="btn primary big" data-act="finish">Training beenden</button></div>`;
+  const e = ex(n.it), tr = e.m.tracking, s = n.s, same = n.it.sets.filter(x => (x.type === 'warmup') === (s.type === 'warmup'));
+  const secs = tr === 'time' ? s.secs : d.mode === 'vol' && !n.warm ? d.work || store.params().modes.vol.work : null;
+  const reps = stepper('reps', s.reps ?? '–', e.m.unilateral ? 'je Seite' : 'Wdh.', 'Wiederholungen');
+  return html`${timer}${rir}<div data-key="${n.it.key}" data-set="${s.id}"><p class="dock-t"><b>${e.name}</b><span>${s.type === 'warmup' ? 'Aufwärmen' : s.type === 'drop' ? 'Drop-Satz' : 'Satz'} ${same.indexOf(s) + 1} von ${same.length}</span></p>
+    <div class="dock-steps">${tr === 'time' ? stepper('secs', s.secs ?? '–', 'Sekunden', 'Zeit') : tr === 'bodyweight' && !s.weight ? reps : html`${stepper('weight', s.weight ? fmt(s.weight, 2) : '–', tr === 'assisted' ? 'kg Hilfe' : /_2x$/.test(n.it.load) ? 'kg/Hantel' : 'kg', 'Gewicht')}${reps}`}</div>
+    <div class="dock-go">${secs && t?.phase !== 'work' ? html`<button class="btn big dock-play" data-act="work" data-secs="${secs}" aria-label="${secs} Sekunden starten">${icon('play', 20)}${secs} s</button>` : ''}<button class="btn primary big dock-ok" data-act="done">Satz fertig</button></div></div>`;
 }
+/** Nächster sinnvoller Wert: Gewicht springt zur nächsten vorhandenen Hantel. */
+function stepValue(it, s, f, dir) {
+  const v = s[f] || 0;
+  if (f === 'reps') return Math.max(1, Math.min(200, v + dir));
+  if (f === 'secs') return Math.max(5, Math.min(1800, v + dir * 5));
+  const r = rackFor(it.load);
+  if (!r.length) return Math.max(0, Math.min(500, v + dir * 2.5));
+  return (dir > 0 ? r.find(x => x > v + 1e-6) : r.filter(x => x < v - 1e-6).at(-1)) ?? v;
+}
+function step(o) {
+  const x = D() && W.nextSet(D()), next = x && stepValue(x.it, x.s, o.f, o.dir);
+  if (!x || next === (x.s[o.f] || 0)) return;
+  A.editSet(x.it, x.s, o.f, next || null); buzz(6);
+}
+/** Tippen = ein Schritt, Halten = fortlaufend. Reagiert schon beim Berühren, nicht erst beim Loslassen. */
+function onStep(e) {
+  const b = e.target.closest?.('[data-step]');
+  if (!b || e.button > 0) return;
+  e.preventDefault(); stopHold();
+  const o = { f: b.dataset.f, dir: +b.dataset.step }; step(o);
+  hold = setTimeout(() => { hold = setInterval(() => step(o), 80); }, 380);
+}
+function onStepKey(e) {
+  const b = e.target.closest?.('[data-step]');
+  if (!b || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); step({ f: b.dataset.f, dir: +b.dataset.step });
+  root.querySelector(`[data-step="${b.dataset.step}"][data-f="${b.dataset.f}"]`)?.focus();
+}
+const stopHold = () => { clearTimeout(hold); clearInterval(hold); hold = null; };
 
 function draw() {
   const d = D();
   if (!d) return;
   const st = W.stats(d, loadFactor), isFlex = d.mode === 'flexibility';
   patch(root.querySelector('#head'), html`<button class="icon-btn" data-act="leave" aria-label="Verkleinern">${icon('down')}</button>
-    <div class="grow"><b id="clock" class="num">0:00</b><span>${isFlex ? d.title : `${st.done} von ${plural(st.total, 'Satz', 'Sätzen')}, ${fmt(st.volume, 0)} kg`}</span></div>
-    <button class="btn slim" data-act="finish">Beenden</button>`);
+    <div class="grow"><b id="clock" class="num">0:00</b><span>${isFlex ? d.title : `${st.done} von ${plural(st.total, 'Satz', 'Sätzen')}`}</span></div>
+    <button class="btn slim" data-act="finish">Beenden</button><i></i>`);
+  root.querySelector('#head').style.setProperty('--p', isFlex ? (d.at + 1) / d.items.length : st.total ? st.done / st.total : 0);
   tickClock();
   const box = root.querySelector('#items');
   if (isFlex) {
@@ -80,11 +113,11 @@ function draw() {
       render(box, html`<div class="flex-view" data-key="${it.key}"><div class="media"></div><h2>${e.name}</h2><p class="muted">${d.at + 1} von ${d.items.length}</p>${note ? html`<p class="ex-note">${note}</p>` : ''}</div>`);
       fillMedia(box.querySelector('.media'), e);
     }
-    patch(root.querySelector('#dock'), html`<div class="dock-main cols">${d.at ? html`<button class="btn big" data-act="prev">Zurück</button>` : ''}<button class="btn primary big" data-act="next">${d.at < d.items.length - 1 ? 'Weiter' : 'Fertig'}</button></div>`);
+    patch(root.querySelector('#dock'), html`<div class="dock-end cols">${d.at ? html`<button class="btn big" data-act="prev">Zurück</button>` : ''}<button class="btn primary big" data-act="next">${d.at < d.items.length - 1 ? 'Weiter' : 'Fertig'}</button></div>`);
     return;
   }
   const cur = W.nextSet(d);
-  const lastDone = d.items.flatMap(i => i.sets).filter(s => s.done).sort((a, b) => a.at.localeCompare(b.at)).at(-1)?.id;
+  const lastDone = d.items.flatMap(it => it.sets.map(s => ({ it, s }))).filter(x => x.s.done).sort((a, b) => a.s.at.localeCompare(b.s.at)).at(-1);
   const keys = d.items.map(i => i.key);
   [...box.children].forEach(c => { if (!keys.includes(c.dataset.key)) c.remove(); });
   d.items.forEach((it, i) => {
@@ -92,10 +125,10 @@ function draw() {
     if (!el) { el = document.createElement('section'); el.dataset.key = it.key; }
     if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
     el.className = `ex ${it.group ? 'in-ss' : ''} ${it.group && d.items[i + 1]?.group === it.group ? 'ss-next' : ''}`;
-    patch(el, itemHtml(d, it, i, cur, lastDone));
+    patch(el, itemHtml(d, it, i, cur));
   });
-  patch(root.querySelector('#dock'), dock(d));
-  tickClock();
+  patch(root.querySelector('#dock'), dock(d, lastDone));
+  just = null; tickClock();
 }
 function tickClock() {
   const d = D(), q = s => root.querySelector(s);
@@ -122,13 +155,14 @@ const H = {
   leave: () => go('heute'),
   media: el => showMedia(store.exMap().get(el.dataset.id)),
   edit: el => { const { it, s } = find(el); openValues(it, s); },
-  done: el => { const { it, s } = find(el); if (A.completeSet(it, s)) scrollToNext(); else openValues(it, s); },
+  done: el => { const { it, s } = find(el); just = s.id; if (A.completeSet(it, s)) scrollToNext(); else openValues(it, s); },
+  why: el => { const { it } = find(el); it.why = !it.why; A.active.save(); },
   reopen: el => { const { it, s } = find(el); A.reopenSet(it, s); },
   rir: el => { const { it, s } = find(el); A.editSet(it, s, 'rir', +el.dataset.v); },
   addSet: el => { const { it } = find(el); W.addSet(it); A.renumber(it); A.active.save(); },
   useRec: el => {
     const { it } = find(el), r = rec(it);
-    it.sets.forEach(s => { if (!s.done && s.type === 'work') { s.weight = r.weight || null; s.reps = r.reps; } });
+    it.sets.forEach(s => { if (!s.done && s.type === 'work') { if (r.seconds) s.secs = r.seconds; else { s.weight = r.weight || null; s.reps = r.reps; } } });
     it.hideRec = true; A.active.save();
   },
   less: () => A.shiftTimer(-15), moreT: () => A.shiftTimer(15), skip: () => A.stopTimer(),
@@ -262,10 +296,14 @@ export default {
     root = el; recs = new Map();
     const d = D();
     if (!d) { go('heute'); return; }
-    document.body.classList.add('focus'); root.dataset.mode = d.mode;
+    document.body.classList.add('focus');
     render(root, html`<header class="wo-head" id="head"></header><div id="items"></div>${d.mode === 'flexibility' ? '' : html`<button class="btn big" style="margin-top:24px" data-act="add">Übung hinzufügen</button>`}<div class="dock" id="dock"></div>`);
-    on(root, H); draw(); setTimeout(scrollToNext, 60);
+    on(root, H); draw();
+    root.addEventListener('pointerdown', onStep); root.addEventListener('keydown', onStepKey);
+    root.addEventListener('contextmenu', e => { if (e.target.closest('[data-step]')) e.preventDefault(); });
+    ['pointerup', 'pointercancel', 'blur'].forEach(t => addEventListener(t, stopHold)); setTimeout(scrollToNext, 60);
     off = [
+      () => { stopHold(); ['pointerup', 'pointercancel', 'blur'].forEach(t => removeEventListener(t, stopHold)); },
       A.active.on(w => { if (w === 'tick') tickClock(); else if (w !== 'end') draw(); }),
       store.on(w => { if (w === 'user_settings' || w === 'thumbs') draw(); }),
     ];

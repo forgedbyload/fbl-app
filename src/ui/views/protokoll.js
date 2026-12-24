@@ -4,7 +4,7 @@ import { store } from '../../core/app-store.js';
 import { uid } from '../../core/workout.js';
 import { startWorkout, active } from '../active.js';
 import { workouts, setsOf } from '../../core/coach.js';
-import { go, dateLong, modeTag, setText, thumb, valueSheet, pickExercises, autoTitle } from '../common.js';
+import { go, dateLong, setText, thumb, valueSheet, pickExercises, autoTitle } from '../common.js';
 import { tonnage } from '../../engine/history.js';
 import { groupBy, fmt } from '../../engine/util.js';
 
@@ -19,10 +19,10 @@ function draw() {
   if (active.draft && w.sets.some(s => s.workout_id === active.draft.id)) { go('training'); return; } // läuft noch: dort bearbeiten
   const ex = store.exMap(), work = w.sets.filter(s => s.set_type !== 'warmup');
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${dateLong(w.date)}</h1></header>
-    <p style="font-weight:600">${title(w)}</p><p style="margin:4px 0 20px">${modeTag(mode(w))}</p>
+    <p class="muted" style="margin-bottom:24px">${title(w)}</p>
     <div class="stats"><div class="stat"><b>${work.length}</b><span>Sätze</span></div><div class="stat"><b>${fmt(tonnage(w.sets, ex), 0)}</b><span>kg bewegt</span></div>${w.log ? html`<button class="stat" data-act="focusMin" style="text-align:left"><b>${w.log.duration_minutes ?? '–'}</b><span>Minuten</span></button>` : ''}</div>
     ${[...groupBy(w.sets, s => s.exercise_id)].map(([id, sets]) => { const e = ex.get(id); return e ? html`<section class="block" data-ex="${id}"><div class="ex-head">${thumb(e)}<div class="grow"><h2>${e.name}</h2></div></div>
-      <div class="sets">${sets.map((s, i) => html`<div class="set done"><span class="set-n num">${s.set_type === 'warmup' ? 'W' : s.set_type === 'drop' ? 'D' : i + 1 - sets.slice(0, i).filter(x => x.set_type === 'warmup').length}</span><button class="set-v grow" style="justify-content:flex-start" data-act="edit" data-id="${s.id}"><span class="log-v">${setText(s, e.m.tracking)}</span>${s.rir != null ? html`<em>RIR ${s.rir}</em>` : ''}</button><button class="icon-btn" data-act="del" data-id="${s.id}" aria-label="Satz löschen">${icon('trash', 20)}</button></div>`)}</div>
+      <div class="sets">${sets.map((s, i) => html`<div class="log-row"><span class="muted">${s.set_type === 'warmup' ? 'W' : s.set_type === 'drop' ? 'D' : i + 1 - sets.slice(0, i).filter(x => x.set_type === 'warmup').length}</span><button class="log-v" data-act="edit" data-id="${s.id}">${setText(s, e.m.tracking)}${s.rir != null ? html`<em>RIR ${s.rir}</em>` : ''}</button><button class="icon-btn" data-act="del" data-id="${s.id}" aria-label="Satz löschen">${icon('trash', 18)}</button></div>`)}</div>
       <button class="link small" data-act="add">Satz nachtragen</button></section>` : ''; })}
     ${w.log ? html`<section class="block stack loose"><label class="field"><span>Dauer in Minuten</span><input class="input" inputmode="numeric" data-change="min" value="${w.log.duration_minutes ?? ''}"></label><label class="field"><span>Notiz</span><textarea class="input" data-change="note">${w.log.note || ''}</textarea></label></section>` : ''}
     <section class="block stack"><button class="btn" data-act="addEx">Übung nachtragen</button><button class="btn" data-act="repeat">Dieses Training wiederholen</button><button class="btn" data-act="tpl">Als Vorlage speichern</button><button class="btn danger" data-act="rm">Training löschen</button></section>`);

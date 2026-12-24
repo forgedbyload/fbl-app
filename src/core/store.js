@@ -58,7 +58,7 @@ export function mergeValue(base, local, server) {
 export function createStore({ db, remote, autoSync = true }) {
   const T = Object.fromEntries(TABLES.map(t => [t, new Map()]));
   const ver = Object.fromEntries(TABLES.map(t => [t, 0]));
-  const dirty = new Map(), subs = new Set(), thumbs = new Map(), urls = new Map(), memo = new Map();
+  const dirty = new Map(), subs = new Set(), thumbs = new Map(), urls = new Map(), mimes = new Map(), memo = new Map();
   let rev = 1, schema = 1, running = null, timer = null, gen = 0, writes = Promise.resolve();
   const status = { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] };
 
@@ -287,6 +287,7 @@ export function createStore({ db, remote, autoSync = true }) {
       del: id => persist([{ store: 'kv', del: id }]),
     },
     thumb: id => thumbs.get(id) || null,
+    mediaMime: id => mimes.get(id) || null,
     hasMedia: async id => !!(await db.get('media', id)),
     async media(id) {
       if (urls.has(id)) return urls.get(id);
@@ -300,7 +301,7 @@ export function createStore({ db, remote, autoSync = true }) {
       }
       const bin = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bin], { type: m.mime }));
-      urls.set(id, url);
+      urls.set(id, url); mimes.set(id, m.mime);
       return url;
     },
     async setMedia(id, m) {

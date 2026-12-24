@@ -5,7 +5,7 @@
 import { GROUP_KEYS, GROUPS, REGIONS } from './taxonomy.js';
 import { localDate, parseDate, weekStart, weekdayOf, WEEKDAYS, addDays, daysBetween, clamp, groupBy } from './util.js';
 import { mergeParams } from './params.js';
-import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet } from './volume.js';
+import { weeklyVolume, plannedVolume, recovery, planItems, creditGroups, isWorkSet, lastTrained } from './volume.js';
 import { estimate, workSeconds } from './duration.js';
 import { recommend } from './progression.js';
 import { explain } from './explain.js';
@@ -47,17 +47,39 @@ function prepare(ctx) {
   // Trainingshäufigkeit der letzten Wochen → wie wahrscheinlich finden kommende Sessions statt?
   const L = params.volume.lookbackDays, since = addDays(date, -L);
   const trainedDays = new Set([...sets.map(s => s.session_date), ...workouts.map(w => w.date)].filter(d => d >= since && d < date));
-  const perWeek = trainedDays.size / (L / 7);
+  // Kurze Historie nicht auf vier volle Wochen strecken
+  const first = sets.reduce((a, s) => (s.session_date < a ? s.session_date : a), date);
+  const spanWeeks = clamp(daysBetween(first, date), 7, L) / 7;
+  const perWeek = trainedDays.size / spanWeeks;
   const plannedDays = new Set(planned.map(s => s.weekday)).size;
   const hasHistory = sets.some(s => s.session_date < since);
   const prob = hasHistory || trainedDays.size ? clamp(perWeek / Math.max(1, plannedDays), 0.1, 0.95) : 0.7;
   const upcoming = planned.filter(s => WEEKDAYS.indexOf(s.weekday) > wi && s.id !== base?.id && s.dup_mode !== 'flexibility');
-  const coming = plannedVolume({ sessions: upcoming, exMap, params });
+  // Chance pro Wochentag: tatsächliche Treffer, gedämpft mit der allgemeinen Häufigkeit
+  const hits = {};
+  for (const d of trainedDays) { const w = weekdayOf(d); hits[w] = (hits[w] || 0) + 1; }
+  const chanceOf = (day, prior) => clamp(((hits[day] || 0) + 2 * prior) / (spanWeeks + 2), 0.05, 0.95);
+  const chance = new Map(upcoming.map(s => [s.id, chanceOf(s.weekday, prob)]));
+  const coming = Object.fromEntries(GROUP_KEYS.map(g => [g, 0])), soon = Object.fromEntries(GROUP_KEYS.map(g => [g, 0]));
+  for (const s of upcoming) {
+    const v = plannedVolume({ sessions: [s], exMap, params }), p = chance.get(s.id), hours = (WEEKDAYS.indexOf(s.weekday) - wi) * 24;
+    for (const g of GROUP_KEYS) {
+      coming[g] += p * v[g].total;
+      // Muskeln, die eine nahe Session direkt braucht, heute eher schonen
+      if (v[g].direct >= 3 && hours < params.recovery.hours[g] * params.recovery.planGapFactor) soon[g] = Math.max(soon[g], p);
+    }
+  }
+  if (!planned.length && trainedDays.size >= 3) {
+    // Ohne Plan: übliche Einheiten der letzten Wochen an den üblichen Tagen erwarten
+    const usual = weeklyVolume({ sets, exMap, from: since, to: addDays(date, -1), params });
+    const days = WEEKDAYS.slice(wi + 1).reduce((a, d) => a + chanceOf(d, Math.min(1, perWeek / 7)), 0);
+    for (const g of GROUP_KEYS) coming[g] = P.expectedShare * days * usual[g].total / trainedDays.size;
+  }
   const missed = missedSessions({ sessions, workouts, sets, week, date, since: ctx.weekSince }).filter(s => s.id !== base?.id);
 
   const prio = GROUP_KEYS.map(g => { const p = params.priorities[g] ?? 1; return p <= 0 ? 0 : 1 + (p - 1) * W.priority; });
   const target = GROUP_KEYS.map(g => params.targets[g]);
-  const have = GROUP_KEYS.map(g => done[g].total + prob * coming[g].total);
+  const have = GROUP_KEYS.map(g => done[g].total + coming[g]);
   const before = GROUP_KEYS.map(g => doneToday[g].total);
   // Kumulierter Nutzen pro Muskelgruppe in Viertelsätzen, inklusive abnehmendem Ertrag innerhalb der Einheit
   const maxSteps = Math.ceil((P.maxSetsPerMuscle * 3) / STEP);
@@ -74,6 +96,8 @@ function prepare(ctx) {
   });
 
   const setsByEx = groupBy(sets, s => s.exercise_id);
+  const lastDay = lastTrained(sets, exMap, date);
+  const muscleGap = c => { const d = lastDay[c.m.primary[0]]; return d ? daysBetween(d, date) : null; };
   const locked = new Set(settings.locked || []), excluded = new Set(settings.excluded || []), preferred = new Set(settings.preferred || []);
   const equipment = settings.equipment ? new Set(settings.equipment) : null;
   const baseItems = base ? planItems(base) : [];
@@ -108,13 +132,15 @@ function prepare(ctx) {
     const perSet = W.plan * (mem?.v ?? 0) * (inBase && ctx.mode === 'adapt' ? 1.6 : 1)
       + W.preference * ((preferred.has(ex.id) ? 1 : 0) + feedback)
       + W.quality * quality - W.fatigue * m.fatigue - W.recovery * (1 - readiness)
+      - (inBase || !m.primary.length ? 0 : W.protect * Math.max(...m.primary.map(g => soon[g] ?? 0)))
+      - (m.drill && !mem && !preferred.has(ex.id) ? P.drillPenalty : 0)
       - (!familiar && !inBase && m.difficulty >= 3 ? P.unfamiliarHardPenalty : 0)
       - (!history.length && !mem && !preferred.has(ex.id) && !isLocked ? P.noveltyPenalty : 0);
     // Einzelübungen im Kraftmodus laufen im Hypertrophie-Bereich: 4–6 Wdh. passen dort nicht
     const iso = dupMode === 'kraft' && !m.compound;
     const reps = iso ? params.modes.hyper.reps : M.reps;
     return {
-      ex, id: ex.id, m, block, locked: isLocked, readiness, familiar, perSet, member: mem, inBase, recMode: iso ? 'hyper' : dupMode,
+      ex, id: ex.id, m, load: m.fatigue * m.fatigue / P.fatigueRef, block, locked: isLocked, readiness, familiar, perSet, member: mem, inBase, recMode: iso ? 'hyper' : dupMode,
       reps, rest: base?.rest_seconds && !iso ? base.rest_seconds : iso ? params.modes.hyper.rest : M.rest, work: dupMode === 'vol' ? base?.work_seconds || M.work : undefined,
       p: m.primary.map(g => GI[g]).filter(i => i != null), s: m.secondary.map(g => GI[g]).filter(i => i != null),
       order: (m.primary[0] === 'core' ? 10 : 0) - m.fatigue - (m.compound ? 0.4 : 0) - 0.1 * (prio[GI[m.primary[0]]] ?? 1),
@@ -124,8 +150,8 @@ function prepare(ctx) {
   // Untergrenze der Zeit pro Satz: erlaubt es, aussichtslose Varianten ohne Zeitberechnung zu verwerfen
   for (const c of cands) c.unit = workSeconds(c, c.ex, params) * Math.min(1, ctx.timing?.perSet?.get(c.id) ?? ctx.timing?.factor ?? 1);
   return {
-    ctx, params, P, W, M, dupMode, date, week, wi, base, baseItems, baseIds, exMap, planned, upcoming, missed, done, ready, prob, perWeek, prio, target, have, before,
-    cum, maxSteps, setsByEx, cands, byId: new Map(cands.map(c => [c.id, c])), locked, sec: params.volume.secondaryCredit, trainedDays, pairs: new Map(),
+    ctx, params, P, W, M, dupMode, date, week, wi, base, baseItems, baseIds, exMap, planned, upcoming, missed, done, ready, chance, prob, perWeek, prio, target, have, before,
+    cum, maxSteps, setsByEx, muscleGap, cands, byId: new Map(cands.map(c => [c.id, c])), locked, sec: params.volume.secondaryCredit, trainedDays, pairs: new Map(),
   };
 }
 
@@ -139,9 +165,11 @@ function limitsFor(S, lockedCands) {
   for (const c of lockedCands) {
     c.p.forEach(g => { min[g] += S.P.minSets; });
     c.s.forEach(g => { min[g] += S.P.minSets * S.sec; });
-    fat += S.P.minSets * c.m.fatigue;
+    fat += S.P.minSets * c.load;
   }
-  return { cap: cap.map((v, g) => Math.max(v, min[g])), fatigue: Math.max(S.P.maxFatigue, fat), count: Math.max(S.P.maxExercises, lockedCands.length) };
+  return { cap: cap.map((v, g) => Math.max(v, min[g])), fatigue: Math.max(S.P.maxFatigue, fat), count: Math.max(S.P.maxExercises, lockedCands.length), 
+    // Eine bewusst grösser geplante Vorlage wird nicht über die Satzzahl gekürzt
+    sets: Math.max(S.P.maxSessionSets, lockedCands.length * S.P.minSets, S.ctx.mode === 'adapt' ? S.baseItems.reduce((a, b) => a + b.sets, 0) : 0) };
 }
 
 const buf = new Float64Array(GROUP_KEYS.length), util = new Float64Array(GROUP_KEYS.length);
@@ -149,21 +177,22 @@ const buf = new Float64Array(GROUP_KEYS.length), util = new Float64Array(GROUP_K
 function value(S, items) {
   if (items.length > S.limits.count) return -Infinity;
   buf.fill(0); util.fill(0);
-  let v = 0, fat = 0;
+  let v = 0, fat = 0, n = 0;
   for (let i = 0; i < items.length; i++) {
     const { c, sets } = items[i];
-    c.p.forEach((g, n) => { buf[g] += sets; util[g] += n ? sets * S.P.extraPrimaryCredit : sets; });
+    c.p.forEach((g, k) => { buf[g] += sets; util[g] += k ? sets * S.P.extraPrimaryCredit : sets; });
     for (const g of c.s) { buf[g] += sets * S.sec; util[g] += sets * S.sec; }
     v += sets * c.perSet - S.W.transition;
     if (sets > 3) v -= S.P.monotony * (sets - 3) ** 2;
-    fat += sets * c.m.fatigue;
+    fat += sets * c.load;
+    n += sets;
     for (let j = 0; j < i; j++) {
       const o = items[j].c;
       if (o.m.sub === c.m.sub) v -= S.W.redundancy * 3;
       else if (o.p[0] === c.p[0]) v -= S.W.redundancy;
     }
   }
-  if (fat > S.limits.fatigue + 1e-9) return -Infinity;
+  if (n > S.limits.sets || fat > S.limits.fatigue + 1e-9) return -Infinity;
   for (let g = 0; g < buf.length; g++) {
     if (!buf[g]) continue;
     if (buf[g] > S.limits.cap[g] + 1e-9) return -Infinity;
@@ -218,6 +247,15 @@ function arrange(S, items) {
 }
 const timed = (S, items) => { const a = arrange(S, items); return { a, ...estimate({ items: a, exMap: S.exMap, params: S.params, timing: S.ctx.timing }) }; };
 const seconds = (S, items) => (items.length ? timed(S, items).seconds : 0);
+
+/** Aussichtsreiche Kandidaten je Hauptmuskel; hält die Suche auch bei grossen Bibliotheken kurz. */
+function shortlist(S) {
+  const all = S.cands.filter(c => !c.block), n = {};
+  if (all.length <= S.P.poolPerGroup * 6) return all;
+  const keep = new Set([...all].sort((a, b) => b.perSet - a.perSet || (a.id < b.id ? -1 : 1))
+    .filter(c => c.locked || c.inBase || (n[c.m.primary[0]] = (n[c.m.primary[0]] || 0) + 1) <= S.P.poolPerGroup));
+  return all.filter(c => keep.has(c));
+}
 
 // ── Suche ───────────────────────────────────────────────
 
@@ -314,10 +352,10 @@ function redistribute(S, drops, added) {
     if (S.prio[i] === 0 || n < 1) continue;
     const gapToTarget = min - (S.done[g].total + added[g] + plannedVolume({ sessions: S.upcoming, exMap: S.exMap, params: S.params })[g].total);
     if (gapToTarget < 1) continue;
-    const options = S.upcoming.map(ses => {
+    const options = S.upcoming.filter(s => S.chance.get(s.id) >= S.P.minSessionChance * S.prob).map(ses => {
       const vol = plannedVolume({ sessions: [ses], exMap: S.exMap, params: S.params })[g];
       const hours = (WEEKDAYS.indexOf(ses.weekday) - S.wi) * 24;
-      return { ses, vol, hours, room: S.P.maxSetsPerMuscle - vol.total - (extra[ses.id] || 0) };
+      return { ses, vol, hours, room: Math.min(S.P.maxSetsPerMuscle - vol.total, S.P.maxSessionSets - planItems(ses).reduce((a, x) => a + x.sets, 0)) - (extra[ses.id] || 0) };
     }).filter(o => o.room >= 1 && (added[g] < 3 || o.hours >= S.params.recovery.hours[g] * S.params.recovery.planGapFactor))
       .sort((a, b) => (b.vol.direct > 0) - (a.vol.direct > 0) || a.hours - b.hours);
     const o = options[0];
@@ -370,7 +408,7 @@ export function generatePlan(ctx) {
     if (tired) warnings.push(why('locked_recovery', { name: c.ex.name, group: tired }));
   }
   S.limits = limitsFor(S, lockedCands);
-  const free = S.cands.filter(c => !c.block);
+  const free = shortlist(S);
   const startSets = c => clamp(S.baseIds.get(c.id)?.sets ?? S.M.sets, P.minSets, P.maxSets);
 
   let items, removedWhy = new Map();
@@ -418,7 +456,7 @@ export function generatePlan(ctx) {
   const total = value(S, items);
   const out = result.a.map((it, i) => {
     const c = it.c;
-    const rec = recommend({ ex: c.ex, sets: S.setsByEx.get(c.id) || [], mode: c.recMode, params, rack: ctx.settings?.rack, now: ctx.now });
+    const rec = recommend({ ex: c.ex, sets: S.setsByEx.get(c.id) || [], mode: c.recMode, params, rack: ctx.settings?.rack, now: ctx.now, muscleGap: S.muscleGap(c) });
     return {
       exercise_id: c.id, sets: it.sets, superset_group: it.superset_group, reps: c.reps, rir: S.M.rir, rest: c.rest, ...(c.work ? { work: c.work } : {}),
       weight: rec.weight, repsTarget: rec.reps, recommendation: rec, seconds: result.perItem[i].seconds,

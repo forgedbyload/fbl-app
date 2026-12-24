@@ -30,7 +30,7 @@ export const PARAMS = {
   modes: {
     kraft: { label: 'Kraft', reps: [4, 6], rir: 2, rest: 180, sets: 3 },
     hyper: { label: 'Hypertrophie', reps: [8, 12], rir: 2, rest: 90, sets: 3 },
-    vol: { label: 'Volumen', reps: [12, 20], rir: 2, rest: 60, sets: 3, work: 40 },
+    vol: { label: 'Volumen', reps: [12, 20], rir: 2, rest: 75, sets: 3, work: 40 },
     flexibility: { label: 'Flexibility', reps: null, rir: null, rest: 0, sets: 1 },
   },
   progression: {
@@ -38,7 +38,11 @@ export const PARAMS = {
     confirmSessions: 2,       // so viele Einheiten in Folge müssen das Ziel erreichen
     minRirForIncrease: 1,     // protokollierte RIR darunter → Gewicht halten
     maxIncreasePct: 10,       // grössere Sprünge werden als «grosser Sprung» markiert
-    stagnationSessions: 4,    // ohne Fortschritt über so viele Einheiten → Stagnation
+    stagnationSessions: 4,    // ohne Fortschritt über mindestens so viele Einheiten …
+    stagnationDays: 21,       // … und mindestens so viele Tage → Stagnation
+    stagnationPct: 2,         // Zuwachs darüber gilt als Fortschritt (eine Wiederholung mehr sind rund 2.5 %)
+    rotationDays: 14,         // Muskel so kürzlich trainiert: Übungswechsel statt Trainingspause
+    maxReps: 30,              // höchste empfohlene Wiederholungszahl, wenn kein schwereres Gewicht da ist
     deloadPct: 10,
     layoffDays: 28,           // nach so langer Pause Gewicht reduzieren
     layoffPct: 10,
@@ -64,17 +68,23 @@ export const PARAMS = {
     minSets: 2, maxSets: 5, maxExercises: 8, minExercises: 1,
     toleranceMin: 2,          // so viele Minuten darf die Schätzung abweichen (nur nach unten hart)
     maxSetsPerMuscle: 8,      // pro Einheit (gewichtete Sätze)
-    maxFatigue: 14,
+    maxFatigue: 14,           // Gesamtermüdung; schwere Mehrgelenkübungen zählen überproportional
+    fatigueRef: 0.7,          // Ermüdungswert einer Übung, deren Satz genau diesen Wert beiträgt
+    maxSessionSets: 28,       // Arbeitssätze pro Einheit
+    minSessionChance: 0.6,    // Wochentage unter diesem Anteil der üblichen Häufigkeit bekommen kein verschobenes Volumen
+    expectedShare: 0.5,       // Anrechnung erwarteter Einheiten, wenn kein Plan hinterlegt ist
+    poolPerGroup: 10,         // so viele Kandidaten pro Hauptmuskel gehen in die Suche
     flexSeconds: 90,          // pro Mobilitätsübung
     extraPrimaryCredit: 0.6,  // jeder weitere Hauptmuskel zählt im Nutzen reduziert (Mehrzweckübungen reizen jeden Muskel schwächer)
     unfamiliarHardPenalty: 0.6, // technisch schwere Übung ohne Erfahrung
     overTarget: 2.5,          // Abzug pro Satz über dem oberen Wochenziel
     noveltyPenalty: 0.6,      // nie trainierte Übung ausserhalb des Plans (Bekanntes hat Vorrang)
+    drillPenalty: 0.8,        // Technik- und Gelenkübungen ausserhalb des Plans
     monotony: 0.25,           // Abzug ab dem vierten Satz derselben Übung (quadratisch)
     improveRounds: 6,         // Obergrenze der lokalen Verbesserung
     weights: {
       stimulus: 1.0, deficit: 1.6, priority: 0.5, plan: 0.5, preference: 0.35, quality: 0.3,
-      fatigue: 0.25, redundancy: 0.45, recovery: 0.8, transition: 0.15,
+      fatigue: 0.25, redundancy: 0.45, recovery: 0.8, protect: 0.5, transition: 0.15,
     },
   },
 };

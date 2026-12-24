@@ -4,7 +4,8 @@
 //
 // Format: [Hauptmuskeln, Nebenmuskeln, load, needs, Zusatz]
 // load: dumbbell_1x | dumbbell_2x | kettlebell_1x | kettlebell_2x | barbell | bodyweight
-// Zusatz: uni (einseitig), diff 1–3, fat (Ermüdung 0.2–1), sub (Ersatzfamilie), tracking
+// Zusatz: uni (einseitig), diff 1–3, fat (Ermüdung 0.2–1), sub (Ersatzfamilie), tracking,
+//         drill (Technik-/Gelenkübung: kaum steigerbar, wird nicht von selbst als Muskelaufbau eingeplant)
 
 const D2 = 'dumbbell_2x', D1 = 'dumbbell_1x', K1 = 'kettlebell_1x', BW = 'bodyweight';
 const DB = ['dumbbell'], KB = ['kettlebell'], BE = ['dumbbell', 'bench'], N = [];
@@ -25,8 +26,8 @@ export const CATALOG = {
   'db reverse fly':              [['rear_delts'], ['back'], D2, DB, { fat: .3, sub: 'rear' }],
   'db face pull':                [['rear_delts'], ['back'], D2, DB, { fat: .3, sub: 'rear' }],
   'db standing outward extension': [['rear_delts'], ['back'], D2, DB, { fat: .25, sub: 'rear' }],
-  'seated db external rotation': [['rear_delts'], [], D1, DB, { fat: .2, uni: 1, sub: 'rear' }],
-  'lying prone y raise':         [['back'], ['rear_delts'], BW, N, { fat: .2, sub: 'rear' }],
+  'seated db external rotation': [['rear_delts'], [], D1, DB, { fat: .2, uni: 1, sub: 'rear', drill: 1 }],
+  'lying prone y raise':         [['rear_delts'], ['back'], BW, N, { fat: .2, sub: 'rear', drill: 1 }],
   'db shrug':                    [['back'], [], D2, DB, { fat: .4, sub: 'shrug' }],
   'db overhead press':           [['front_delts'], ['side_delts', 'triceps'], D2, DB, { fat: .7, diff: 2, sub: 'press_v' }],
   'db double overhead press':    [['front_delts'], ['side_delts', 'triceps'], D2, DB, { fat: .7, diff: 2, sub: 'press_v' }],
@@ -36,8 +37,8 @@ export const CATALOG = {
   'kettlebell overhead press':   [['front_delts'], ['side_delts', 'triceps'], K1, KB, { fat: .55, uni: 1, sub: 'press_v' }],
   'db lateral raise':            [['side_delts'], [], D2, DB, { fat: .3, sub: 'side' }],
   'db front raise':              [['front_delts'], ['side_delts'], D2, DB, { fat: .3, sub: 'press_v' }],
-  'kettlebell halo':             [['rear_delts'], ['side_delts', 'front_delts', 'core'], K1, KB, { fat: .2, sub: 'mob_shoulder' }],
-  'kettlebell around the world': [['core'], ['side_delts'], K1, KB, { fat: .2, sub: 'core_rot' }],
+  'kettlebell halo':             [['rear_delts'], ['side_delts', 'front_delts', 'core'], K1, KB, { fat: .2, sub: 'mob_shoulder', drill: 1 }],
+  'kettlebell around the world': [['core'], ['side_delts'], K1, KB, { fat: .2, sub: 'core_rot', drill: 1 }],
   'db bicep curl':               [['biceps'], [], D2, DB, { fat: .35, sub: 'curl' }],
   'db hammer curl':              [['biceps'], [], D2, DB, { fat: .35, sub: 'curl' }],
   'db incline bicep curl':       [['biceps'], [], D2, BE, { fat: .35, diff: 2, sub: 'curl' }],
@@ -75,5 +76,5 @@ export const CATALOG = {
   'dumbbell side bend':          [['core'], [], D1, DB, { fat: .25, uni: 1, sub: 'core_rot' }],
   'dumbbell dead bug':           [['core'], [], D1, DB, { fat: .25, sub: 'core_flex' }],
   'dumbbell pallof press':       [['core'], [], D1, DB, { fat: .2, uni: 1, sub: 'core_rot' }],
-  'jefferson curl':              [['hamstrings'], ['back'], BW, N, { fat: .3, diff: 3, sub: 'hinge' }],
+  'jefferson curl':              [['hamstrings'], ['back'], BW, N, { fat: .3, diff: 3, sub: 'hinge', drill: 1 }],
 };
