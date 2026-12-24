@@ -53,7 +53,7 @@ function draw() {
 const H = {
   back: () => go('heute'),
   sync: () => store.sync(),
-  theme: el => { localStorage.setItem('fbl-theme', el.dataset.k); const l = el.dataset.k === 'light' || (el.dataset.k === 'auto' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]').content = l ? '#f3f4f4' : '#0d0d0d'; draw(); },
+  theme: el => { localStorage.setItem('fbl-theme', el.dataset.k); const l = el.dataset.k === 'light' || (el.dataset.k === 'auto' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]').content = l ? '#ffffff' : '#000000'; draw(); },
   flag: el => store.saveSetting(el.dataset.k, el.checked),
   notify: async el => { const r = await Notification.requestPermission(); el.checked = r === 'granted'; if (r !== 'granted') toast('Benachrichtigungen sind im Browser blockiert'); },
   eq: el => { const k = el.dataset.k, e = equipment(); store.saveSetting('equipment', e.includes(k) ? e.filter(x => x !== k) : [...e, k]); },

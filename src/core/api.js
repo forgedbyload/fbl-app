@@ -1,5 +1,5 @@
 // Direkter Zugriff auf Supabase Auth + PostgREST (ersetzt supabase-js).
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { SUPABASE_URL, SUPABASE_KEY, PREVIEW } from '../config.js';
 
 const REF = new URL(SUPABASE_URL).hostname.split('.')[0];
 const KEY = `sb-${REF}-auth-token`; // gleicher Schlüssel wie supabase-js: bestehende Anmeldung bleibt gültig
@@ -14,6 +14,7 @@ const loadSession = () => { try { return JSON.parse(localStorage.getItem(KEY)); 
 const saveSession = s => { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); };
 
 async function http(path, opt = {}, timeout = 20000) {
+  if (PREVIEW) throw new OfflineError('Vorschau ohne Server');
   let r, text;
   try {
     r = await fetch(SUPABASE_URL + path, { ...opt, signal: AbortSignal.timeout(timeout), headers: { apikey: SUPABASE_KEY, ...opt.headers } });
@@ -47,7 +48,7 @@ function refresh() {
 }
 
 export const auth = {
-  user: () => loadSession()?.user || null,
+  user: () => (PREVIEW ? null : loadSession())?.user || null,
   login: (email, password) => token('password', { email, password }),
   async logout() {
     const s = loadSession();
@@ -73,7 +74,7 @@ const UPSERT = { Prefer: 'resolution=merge-duplicates,return=minimal' };
 
 /** Gegenstelle für die Synchronisation; in Tests durch eine Attrappe ersetzbar. */
 export const remote = {
-  available: () => !!loadSession(),
+  available: () => !PREVIEW && !!loadSession(),
   /** 2 = Migration 002 ist eingespielt, 1 = ursprüngliches Schema */
   async schema() {
     try { await rest('user_settings?select=id&limit=1'); return 2; }

@@ -5,6 +5,8 @@ import { html, render, on, icon, sheetPop, toast } from './ui/dom.js';
 import { active, elapsed, remaining } from './ui/active.js';
 import { clock } from './ui/common.js';
 import { syncAssignment } from './core/coach.js';
+import { importJson } from './core/export.js';
+import { PREVIEW } from './config.js';
 
 const VIEWS = {
   heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
@@ -80,6 +82,16 @@ function login(message = '') {
   });
 }
 
+/** Einstieg der Vorschau: keine Anmeldung, Daten bleiben auf diesem Gerät. */
+function welcome() {
+  nav.hidden = true;
+  render(main, html`<div class="login"><h1>Vorschau</h1><p class="muted">Diese Version ist vom echten Trainingsprotokoll getrennt. Nichts, was du hier eingibst, verlässt dieses Gerät.</p>
+    <button class="btn primary big" id="demo">Mit Beispieldaten starten</button><label class="btn big">Eigene Daten einlesen<input type="file" accept=".json,application/json" hidden></label><p class="bad small" role="alert"></p></div>`);
+  const load = async text => { try { await importJson(store, text); start(); } catch (e) { main.querySelector('[role=alert]').textContent = e instanceof SyntaxError ? 'Die Datei ist kein gültiges JSON.' : e.message; } };
+  main.querySelector('#demo').onclick = async () => load(JSON.stringify((await import('./core/demo.js')).demo()));
+  main.querySelector('input').onchange = async e => load(await e.target.files[0].text());
+}
+
 function start() {
   main.dataset.ready = '1'; nav.hidden = false;
   route();
@@ -109,6 +121,7 @@ async function boot() {
 }
 async function run() {
   await active.restore();
+  if (PREVIEW && !store.get('exercises').length) { welcome(); return; }
   if (!store.get('exercises').length && !auth.user()) { login(); return; }
   if (!store.get('exercises').length) { // angemeldet, aber noch keine lokalen Daten (erster Start nach dem Update)
     render(main, html`<div class="login"><h1>FBL</h1><p class="muted">Deine Daten werden auf dieses Gerät geladen …</p></div>`);

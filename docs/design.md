@@ -1,0 +1,48 @@
+# Design-System
+
+Verbindlich für alle Ansichten. Tokens stehen in `css/app.css`, sonst nirgends feste Farben oder Schriften.
+
+## Haltung
+Die App ist ein Werkzeug für den Moment zwischen zwei Sätzen. Zahlen sind der Inhalt, alles andere tritt zurück. Ruhe wie bei Apple und Linear, Tempo beim Erfassen wie bei Hevy.
+
+## Farbe
+Ausschliesslich Schwarz, Weiss und neutrale Grautöne. Bedeutung entsteht durch Helligkeit, Gewicht, Form und Text.
+
+| Token | Dunkel | Hell | Verwendung |
+|---|---|---|---|
+| `--bg` | #000000 | #ffffff | Hintergrund |
+| `--surface` | #121212 | #f5f5f5 | Eingaben, Auswahlflächen, aktuelle Zeile |
+| `--raised` | #1c1c1c | #ffffff | Sheets, Dock |
+| `--track` | #262626 | #ebebeb | Tasten, Balkenspuren |
+| `--border` | #242424 | #e6e6e6 | Haarlinien |
+| `--faint` | #6e6e6e | #8c8c8c | Grafik zweiter Ordnung, nie Text |
+| `--muted` | #a1a1a1 | #636363 | Nebentext |
+| `--text`, `--ink` | #fafafa | #0a0a0a | Haupttext, primäre Taste, wichtigste Datenreihe |
+| `--bad` | #ff6b60 | #c4281c | einzige Farbe: Löschen und Fehler |
+
+Trainingsmodi werden mit Text benannt und nicht eingefärbt. In Diagrammen ist die Hauptreihe `--text`, der Vergleich `--faint`; Kategorien unterscheiden sich über Form (voll, Ring) statt Farbe.
+
+## Schrift
+Inter (variabel, lokal). Alle Zahlen mit `tabular-nums`.
+
+| Stufe | Grösse / Gewicht | Verwendung |
+|---|---|---|
+| Kennzahl | 40–64 / 600, Laufweite −0.03em | Gewicht × Wiederholungen, Minuten, Bestwert |
+| Titel | 28 / 650, −0.025em | Ansichtstitel |
+| Abschnitt | 17 / 600 | Zwischentitel |
+| Text | 16 / 400 | |
+| Neben | 14 / 400, `--muted` | |
+
+Keine Versalien, keine Rahmen um Beschriftungen, keine Mittelpunkt-Ketten.
+
+## Form und Raum
+- Raster 4 px. Seitenrand 20 px, unter 360 px Breite 16 px. Abschnitte trennen 32 px Weissraum statt Linien oder Karten.
+- Radius 10 px für Tasten und Felder, 20 px für Sheets, Kreis nur für den Satz-Haken.
+- Haarlinien nur zwischen Listenzeilen. Keine Schatten, keine Verläufe.
+- Tippziele mindestens 48 px, im Training 56 px. Häufige Aktionen liegen im unteren Drittel.
+
+## Bewegung
+120 bis 220 ms, `cubic-bezier(.2,.8,.2,1)`, nur Transform und Deckkraft. Eine Eingabe wirkt sofort, die Animation läuft hinterher und blockiert nie. `prefers-reduced-motion` schaltet alles ab. Haptik ist einstellbar: kurz beim Satz-Haken, Muster am Pausenende.
+
+## Sprache
+Kurz, konkret, Schweizer Rechtschreibung. Ein Erklärtext erscheint nur, wo sonst eine falsche Entscheidung droht. Begründungen stehen auf Nachfrage bereit.

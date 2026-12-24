@@ -1,32 +1,21 @@
-/* Design-System: Tokens → Grundlagen → Bausteine → Ansichten.
-   Idee: Hantelraum. Eisen und Kreide als Flächen, grosse Ziffern wie auf Hantelköpfen,
-   Farbe nur für den Trainingsmodus (Kraft/Hypertrophie/Volumen/Flexibility) und Zustände. */
-@font-face { font-family: 'Bebas Neue'; src: url('../assets/fonts/bebas-neue.woff2') format('woff2'); font-display: swap; }
-@font-face { font-family: 'DM Sans'; src: url('../assets/fonts/dm-sans.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+/* Tokens, Grundlagen, Bausteine. Verbindliche Regeln: docs/design.md */
+@font-face { font-family: 'Inter'; src: url('../assets/fonts/inter.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
   color-scheme: dark;
-  --bg: #0d0d0d; --surface: #161616; --raised: #1f1f1e; --border: #2b2b2a; --track: #2b2b2a;
-  --text: #f0ece4; --muted: #a09b92; --faint: #6f6b65;
-  --ink: #f0ece4; --on-ink: #0d0d0d;
-  --kraft: #c2851a; --hyper: #0f9f9a; --vol: #9a6cf0; --flexibility: #e0604f;
-  --good: #3fa66a; --warn: #d79a2b; --bad: #e0604f;
-  --mode: var(--ink);
-  --display: 'Bebas Neue', 'Arial Narrow', sans-serif; --body: 'DM Sans', system-ui, sans-serif;
+  --bg: #000000; --surface: #121212; --raised: #1c1c1c; --track: #262626; --border: #242424;
+  --text: #fafafa; --muted: #a1a1a1; --faint: #6e6e6e; --ink: #fafafa; --on-ink: #0a0a0a; --bad: #ff6b60;
+  --body: 'Inter', system-ui, sans-serif;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --r-s: 8px; --r-m: 12px; --r-l: 22px;
-  --tap: 48px; --nav: 60px; --ease: cubic-bezier(.2, .8, .3, 1);
+  --r-s: 8px; --r-m: 10px; --r-l: 20px; --pad: 20px;
+  --tap: 48px; --nav: 60px; --ease: cubic-bezier(.2, .8, .2, 1);
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
 }
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f3f4f4; --surface: #ffffff; --raised: #ffffff; --border: #dcdedd; --track: #e4e6e5;
-  --text: #151615; --muted: #5d605f; --faint: #8b8e8d; --ink: #151615; --on-ink: #ffffff;
-  --kraft: #a86a00; --hyper: #0083a0; --vol: #7a45c9; --flexibility: #d0452f;
-  --good: #1f7d48; --warn: #9a6400; --bad: #c0392b;
+  --bg: #ffffff; --surface: #f5f5f5; --raised: #ffffff; --track: #ebebeb; --border: #e6e6e6;
+  --text: #0a0a0a; --muted: #636363; --faint: #8c8c8c; --ink: #0a0a0a; --on-ink: #ffffff; --bad: #c4281c;
 }
-[data-mode='kraft'] { --mode: var(--kraft); } [data-mode='hyper'] { --mode: var(--hyper); }
-[data-mode='vol'] { --mode: var(--vol); } [data-mode='flexibility'] { --mode: var(--flexibility); }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { height: 100%; background: var(--bg); -webkit-text-size-adjust: 100%; }

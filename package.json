@@ -11,7 +11,11 @@
     "build:sw": "node tools/sw-manifest.mjs",
     "serve": "node tools/serve.mjs",
     "backup": "node tools/backup.mjs",
-    "media": "node tools/media.mjs"
+    "media": "node tools/media.mjs",
+    "restore-test": "node tools/restore-test.mjs",
+    "prepare": "git config core.hooksPath tools/hooks || exit 0",
+    "preview": "node tools/preview.mjs",
+    "preview:data": "node tools/preview-data.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

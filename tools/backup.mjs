@@ -20,6 +20,7 @@ if (arg === '--restore-help') {
 2. Im Table Editor die JSON-Dateien in dieser Reihenfolge einspielen, z. B. im SQL-Editor:
    insert into exercises select * from jsonb_populate_recordset(null::exercises, '<Inhalt der Datei>'::jsonb) on conflict (id) do nothing;
    Reihenfolge: exercises, sessions, training_log, set_log, user_settings, exercise_media.
+   Vor app_state die Standardzeile entfernen: delete from app_state;
    Vor set_log den Trigger pausieren: alter table set_log disable trigger trigger_update_pr; danach wieder «enable».
 3. Mit --verify <ordner> die Zeilenzahlen vergleichen.`);
 } else if (arg === '--verify') {

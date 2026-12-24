@@ -29,5 +29,7 @@ export async function importJson(store, text) {
     const fresh = (Array.isArray(d[t]) ? d[t] : []).filter(r => typeof r?.id === 'string' && VALID[t](r) && !store.byId(t, r.id));
     if (fresh.length) { await store.putMany(t, fresh); n += fresh.length; }
   }
+  // Medien nur aus lokal erzeugten Vorschau-Dateien (tools/preview-data.mjs)
+  for (const m of Array.isArray(d.media) ? d.media : []) if (store.byId('exercises', m?.id) && /^image\/(webp|gif|png|jpeg|avif)$/.test(m.mime) && /^[A-Za-z0-9+/=]+$/.test(m.data)) await store.setMedia(m.id, { mime: m.mime, data: m.data, thumb: /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(m.thumb) ? m.thumb : null });
   return n;
 }
