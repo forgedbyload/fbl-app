@@ -7,6 +7,8 @@ import { toExercise } from './library.js';
 import { uid } from './workout.js';
 
 export const STARTER_EQUIPMENT = { dumbbell: 'Kurzhanteln', barbell: 'Langhantel', kettlebell: 'Kettlebell' };
+/** Zusatzfrage; allein genügt eine Bank nicht. */
+export const STARTER_EXTRA = { bench: 'Ich habe eine Bank' };
 export const STARTER_PROGRAM = 'ganz3';
 const steps = (from, to, by) => Array.from({ length: Math.round((to - from) / by) + 1 }, (_, i) => from + i * by);
 /** Handelsübliche Gewichte, bis jemand die eigenen einträgt. */
@@ -35,7 +37,7 @@ export function starter(library, equipment) {
     exercises, gaps: plan.gaps, sessions: ['A', 'B'].flatMap(w => plan.weeks[w].map(d => toSession(d, w))),
     settings: [
       { id: 'equipment', value: [...equipment] },
-      { id: 'rack', value: Object.fromEntries(equipment.map(k => [k, STARTER_RACK[k]])) },
+      { id: 'rack', value: Object.fromEntries(equipment.filter(k => STARTER_RACK[k]).map(k => [k, STARTER_RACK[k]])) },
       { id: 'week_cycle', value: { every: 2 * program.days, shift: 0, since: localDate() } },
     ],
   };

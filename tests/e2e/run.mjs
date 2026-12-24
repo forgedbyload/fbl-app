@@ -327,10 +327,12 @@ await scenario('Neues Konto: Plätze, Geräte wählen, Plan steht bereit', 2, as
   Object.values(fake.T).forEach(t => t.clear()); await page.fill('[name=email]', 'neu@example.com'); await page.click('form .primary');
   await page.waitForSelector('.setup'); assert.ok(await page.isDisabled('#create'));
   await page.click('[data-k=kettlebell]'); await page.click('[data-k=barbell]'); await page.click('[data-k=kettlebell]'); await page.click('[data-k=kettlebell]');
+  await page.click('[data-k=barbell]'); await page.click('[data-k=kettlebell]'); await page.check('[data-extra=bench]'); assert.ok(await page.isDisabled('#create'), 'Bank allein genügt nicht');
+  await page.click('[data-k=barbell]'); await page.click('[data-k=kettlebell]'); assert.ok(await page.isChecked('[data-extra=bench]'));
   await page.click('#create'); await page.waitForSelector('.v-heute .week'); await synced();
-  assert.equal(fake.T.sessions.size, 6); assert.ok(fake.T.exercises.size > 60); assert.deepEqual(fake.T.user_settings.get('equipment').value, ['barbell', 'kettlebell']);
+  assert.equal(fake.T.sessions.size, 6); assert.ok(fake.T.exercises.size > 60); assert.deepEqual(fake.T.user_settings.get('equipment').value.sort(), ['barbell', 'bench', 'kettlebell']);
   assert.ok([...fake.T.sessions.values()].every(s => s.exercise_ids.length >= 3 && s.exercise_ids.every(i => fake.T.exercises.has(i.exercise_id))));
-  assert.ok([...fake.T.exercises.values()].every(e => e.meta.needs.every(n => ['barbell', 'kettlebell'].includes(n))));
+  assert.ok([...fake.T.exercises.values()].every(e => e.meta.needs.every(n => ['barbell', 'bench', 'kettlebell'].includes(n))));
   await page.reload(); await page.waitForSelector('.v-heute .week'); assert.equal(await page.locator('.setup').count(), 0, 'Auswahl kommt nur einmal');
   fake.seats = 0; await page.evaluate(async () => (await import('./src/app.js')).showLogin()); await page.click('#toSignup');
   await page.waitForFunction(() => /vergeben/.test(document.querySelector('#seats').textContent)); assert.ok(await page.isDisabled('form .primary'));

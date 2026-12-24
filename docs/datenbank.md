@@ -20,7 +20,7 @@ Stand der produktiven Datenbank: 001, 002, 004 und 005, ausgeführt am 24.12.202
 
 ## Konten
 - **Höchstzahl:** das Hauptkonto und drei weitere. Die Zahl steht in `max_accounts()` (006) und gilt für die App und das Dashboard.
-- **Selbst anlegen:** Anmeldeseite → «Neues Konto erstellen». Danach wählt man Kurzhanteln, Langhantel oder Kettlebell und erhält passende Übungen und einen Ganzkörperplan für drei Tage. Dafür muss unter **Authentication** → **Sign In / Providers** die Registrierung eingeschaltet und «Confirm email» ausgeschaltet sein: Der eingebaute Mailversand von Supabase stellt nur an Mitglieder der Organisation zu. Eingegebene Adressen sind damit ungeprüft.
+- **Selbst anlegen:** Anmeldeseite → «Neues Konto erstellen». Danach wählt man Kurzhanteln, Langhantel oder Kettlebell, gibt an, ob eine Bank vorhanden ist, und erhält passende Übungen und einen Ganzkörperplan für drei Tage. Dafür muss unter **Authentication** → **Sign In / Providers** die Registrierung eingeschaltet und «Confirm email» ausgeschaltet sein: Der eingebaute Mailversand von Supabase stellt nur an Mitglieder der Organisation zu. Eingegebene Adressen sind damit ungeprüft.
 - **Von Hand anlegen:** **Authentication** → **Users** → **Add user** → **Create new user**, **Auto Confirm User** eingeschaltet lassen.
 - **Übersicht:** im SQL-Editor `select * from account_overview();`
 - **Löschen mit allen Daten:** `select delete_account('test1@example.com');` Der Platz wird wieder frei. Eigene Animationen des Kontos bleiben im Dateispeicher und werden dort von Hand gelöscht (Ordner mit der Konto-ID). Das älteste Konto ist geschützt, und «Delete user» im Dashboard verweigert Konten mit Daten.

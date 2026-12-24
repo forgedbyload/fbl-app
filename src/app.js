@@ -127,16 +127,18 @@ async function setup() {
   const S = await import('./core/starter.js'), chosen = new Set();
   const draw = (busy = false, error = '') => render(main, html`<div class="login setup"><h1>Womit trainierst du?</h1><p class="muted">Daraus entsteht ein Ganzkörperplan für drei Tage pro Woche. Du kannst ihn danach frei ändern oder ein anderes Programm wählen.</p>
     <div class="stack" role="group" aria-label="Geräte">${Object.entries(S.STARTER_EQUIPMENT).map(([k, l]) => html`<button class="btn big pick" data-k="${k}" aria-pressed="${String(chosen.has(k))}">${l}</button>`)}</div>
-    <p class="note">Übungen mit dem eigenen Körpergewicht sind immer dabei. Weitere Geräte wie eine Bank findest du später in den Einstellungen.</p>
-    <p class="bad small" role="alert">${error}</p><button class="btn primary big" id="create" ${!chosen.size || busy ? html`disabled` : ''}>${busy ? 'Plan wird erstellt …' : 'Plan erstellen'}</button></div>`);
+    ${Object.entries(S.STARTER_EXTRA).map(([k, l]) => html`<label class="switch"><span>${l}</span><input type="checkbox" data-extra="${k}" ${chosen.has(k) ? html`checked` : ''}></label>`)}
+    <p class="note">Übungen mit dem eigenen Körpergewicht sind immer dabei. Weitere Geräte findest du später in den Einstellungen.</p>
+    <p class="bad small" role="alert">${error}</p><button class="btn primary big" id="create" ${!Object.keys(S.STARTER_EQUIPMENT).some(k => chosen.has(k)) || busy ? html`disabled` : ''}>${busy ? 'Plan wird erstellt …' : 'Plan erstellen'}</button></div>`);
   draw();
+  main.onchange = e => { const k = e.target.dataset.extra; if (k) { if (e.target.checked) chosen.add(k); else chosen.delete(k); } };
   main.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { const k = b.dataset.k; if (!chosen.delete(k)) chosen.add(k); draw(); main.querySelector(`[data-k=${k}]`)?.focus(); return; }
     draw(true);
     try {
       const L = await import('./core/library.js'), r = S.starter((await L.loadLibrary()).list, [...chosen]);
-      main.onclick = null;
+      main.onclick = main.onchange = null;
       await store.putMany('user_settings', r.settings); await store.putMany('exercises', r.exercises); await store.putMany('sessions', r.sessions);
       store.sync(); location.hash = '#/heute'; start();
     } catch { main.onclick ? draw(false, 'Die Übungen konnten nicht geladen werden. Bitte Internet prüfen und erneut versuchen.') : setup(); }

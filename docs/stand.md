@@ -44,7 +44,7 @@
 - Mehrere Konten, Android-Paket für den Play Store.
 
 ### Bekannte Grenzen
-- Nur mit einer Langhantel fehlt im Startplan eine Trizepsübung, weil die Bibliothek dafür immer eine Bank verlangt.
+- Nur mit einer Langhantel und ohne Bank fehlt im Startplan eine Trizepsübung, weil die Bibliothek dafür immer eine Bank verlangt.
 - Bis zur Migration 002 blieben Haltezeiten, Notizen, Satzarten, RPE, Ziele und angeheftete Übungen nur auf dem Gerät, auf dem sie entstanden sind. Die Einstellungen weisen darauf hin. Muskeln und Geräte von Bibliotheksübungen ergänzt ein zweites Gerät über den Namen, bei umbenannten Übungen gelingt das nicht.
 - Zwischen zwei Sätzen müssen mindestens 0.5 Sekunden liegen. Das verhindert, dass ein Doppeltipp den nächsten Satz mitbucht.
 - Erholung, Ermüdung und Gewichtung der Muskeln sind Faustregeln ([algorithmus.md](algorithmus.md)).
