@@ -1,0 +1,79 @@
+# Stand
+
+24.12.2026, Branch `overhaul`. Nichts davon ist veröffentlicht, die produktive Datenbank läuft unverändert auf Schema 001.
+
+## Prüfstand
+«Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
+
+### Umgesetzt und geprüft
+| Funktion | Nachweis |
+|---|---|
+| Training erfassen, offline, mit Neustart und späterem Abgleich | Browser-Test mit altem und neuem Schema, Satz für Satz verglichen |
+| Gewicht, Wiederholungen, Reserve und Pause im Dock | Browser-Test mit Tippen und Halten, Sichtprüfung bei 360 und 412 px |
+| Plan mit Wochen A und B, Vorlagen, Archiv | Browser-Test |
+| Zeitplaner ändert den Plan nur nach Bestätigung | Browser-Test |
+| Bibliothek suchen, übernehmen, offline verwenden | Browser-Test |
+| Sicherung, Wiederherstellung, Migration 002 und Rückweg | echtes Backup in lokaler PostgreSQL-Instanz, alle Zeilen identisch |
+| Trennung der Vorschau von der echten App | Browser-Test: eigene Datenbank, keine Verbindung nach aussen |
+| Schnellerer Start als die ursprüngliche App | Messung mit echten Daten, siehe unten |
+
+### Umgesetzt, aber noch nicht ausreichend geprüft
+| Funktion | Was fehlt |
+|---|---|
+| Nutzung auf dem Telefon | Bisher nur Chrome auf dem Desktop. Vibration, Ton und Pausenende bei gesperrtem Bildschirm, Installation in Vanadium und Bedienung mit verschwitzten Händen zeigt erst das Gerät. |
+| Abgleich mit der echten Datenbank | Schreibend nur gegen eine Attrappe getestet |
+| Trainingsvorschläge | Verhalten in 15 mehrwöchigen Szenarien geprüft. Ob sie sich im Training gut anfühlen, zeigt erst die Nutzung. |
+| Metadaten der Bibliothek | Aufbau automatisch geprüft, rund 120 Einträge gelesen. Eine fachkundige Durchsicht aller 1054 fehlt. |
+| Media Studio | Ablauf im Browser und Erkennung mit synthetischen Clips geprüft, dazu nur drei echte Videos. Upload nie gegen die echte Datenbank ausgeführt. |
+| Bedienung mit Screenreader | Beschriftungen gesetzt, mit TalkBack nicht getestet |
+
+### Teilweise umgesetzt
+| Funktion | Stand |
+|---|---|
+| Übungsanimationen | 67 von 78 Übungen haben ein GIF mit ungeklärten Rechten, 43 davon mit sichtbarem Wasserzeichen, Logo oder Text. Für bestimmte Bewegungen zeichnet die App eine schematische Figur. Bibliothekseinträge haben Anleitungen, meist aber keine Animation. |
+| Eigene Animationen | Prototyp mit zehn Übungen, nicht in der App. Empfehlung in [animation.md](animation.md). |
+| Körpergewichtsübungen | Wiederholungen und Zusatzgewicht werden erfasst, das Körpergewicht selbst fliesst nicht ein. |
+
+### Nicht umgesetzt
+- Übernahme eines in der alten App begonnenen Trainings. Vor dem Umstieg beenden.
+- Inkrementeller Abgleich. Jeder Start lädt alle Sätze, heute rund 0.3 MB.
+- Mehrere Konten, Android-Paket für den Play Store.
+
+### Bekannte Grenzen
+- Erholung, Ermüdung und Gewichtung der Muskeln sind Faustregeln ([algorithmus.md](algorithmus.md)).
+- Der Browser kann den Pausenton bei gesperrtem Bildschirm verzögern. Die angezeigte Restzeit bleibt richtig.
+- Unterarme, Adduktoren und Hüftbeuger haben kein eigenes Wochenziel.
+- Links zu Instagram und YouTube dienen nur als Referenz. Das Video muss aus einer erlaubten Quelle selbst hochgeladen werden.
+
+## Messwerte
+Chrome auf dem Desktop, 412 × 915, 150 ms Latenz, 1.6 Mbit/s, erfundener Verlauf mit 612 Sätzen, Median aus neun Läufen, Einzelwerte bei Start und Neustart des Trainings. Wiederholen mit `npm run bench`. Ein echtes Telefon kann abweichen.
+
+| Millisekunden | Phase 1, CPU 4x | heute, CPU 4x | heute, CPU 6x |
+|---|--:|--:|--:|
+| Neustart bis bedienbar | 613 | 573 | 651 |
+| Plan öffnen | 120 | 107 | 129 |
+| Übungen öffnen | 116 | 163 | 138 |
+| Analyse öffnen | 115 | 143 | 167 |
+| Verlauf einer Übung mit Diagramm | 125 | 107 | 161 |
+| Training starten | 397 | 171 | 145 |
+| Gewicht oder Wiederholungen ändern | – | 26 | 24 |
+| Satz abschliessen | 36 | 53 | 109 |
+| Training erstellen (20 bis 60 Min.) | 5–9 | 4–13 | 2–8 |
+| Laufendes Training nach Neustart, offline | 537 | 470 | 765 |
+| 50 Sätze übertragen | 193 | 168 | 159 |
+| Bibliothek laden, einmal pro Sitzung | – | 106 | 141 |
+| Bibliothek durchsuchen (1054 Einträge) | – | 1 | 1 |
+
+Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Die Datenmenge pro Start blieb bei 300 kB. Mit 1021 eigenen Übungen startet die App in 648 ms, die Übungsliste öffnet in 407 ms und jede Eingabe in der Suche braucht 189 ms.
+
+Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
+
+## Tests
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 13 Abläufe in Chrome gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+
+## Fahrplan
+1. Vorschau auf dem Telefon ausprobieren und Rückmeldungen einarbeiten
+2. Nach Freigabe veröffentlichen, einige Tage nutzen, dann Migration 002 ([deployment.md](deployment.md))
+3. GIFs ersetzen: eigene Aufnahmen über das Media Studio oder eigene Animationen, sofern die zehn Muster fachlich bestehen
+4. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
+5. Bei Bedarf: Körpergewicht erfassen, inkrementeller Abgleich ab etwa 5000 Sätzen, Android-Paket

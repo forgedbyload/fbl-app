@@ -8,6 +8,8 @@ Supabase (PostgreSQL, Frankfurt). Das Schema liegt in `supabase/migrations/`.
 | `002_overhaul.sql` | neue Spalten, `user_settings`, `exercise_media`, Indizes, Prüfregeln | additiv, mehrfach ausführbar |
 | `002_rollback.sql` | macht 002 rückgängig | verwirft nur die Inhalte der neuen Spalten und Tabellen |
 | `003_media_cleanup.sql` | optional: Original-GIFs entfernen | **destruktiv**, nur nach geprüftem Backup |
+| `004_media_video.sql` | Rechtestatus, Dauer und Quelle für Videos, setzt 002 voraus | additiv, mehrfach ausführbar |
+| `004_rollback.sql` | macht 004 rückgängig | verwirft nur die Angaben aus 004 |
 
 ## Migration ausführen
 1. Backup erstellen: `npm install`, danach `npm run backup`. Mit `npm run backup -- --verify backups/<Datum>` prüfen. Der kostenlose Supabase-Plan enthält keine Backups.
@@ -30,3 +32,5 @@ Rückgängig machen: Inhalt von `002_rollback.sql` auf dieselbe Weise ausführen
 Supabase pausiert kostenlose Projekte nach einer Woche ohne Aktivität. `.github/workflows/keepalive.yml` fragt darum zweimal pro Woche harmlos an. GitHub schaltet solche Zeitpläne nach 60 Tagen ohne Commit ab; dann unter **Actions** wieder aktivieren. Ein pausiertes Projekt lässt sich im Dashboard fortsetzen.
 
 `npm test` prüft alle Migrationen mit PGlite, einem echten PostgreSQL in WebAssembly, ohne Verbindung zur produktiven Datenbank.
+
+`npm run restore-test -- backups/<Datum>` geht weiter: Es spielt ein echtes Backup lokal ein, führt 002 zweimal und danach den Rückweg aus und vergleicht jede Zeile. Am 24.12.2026 stimmten alle Zeilen überein, 476 von 571 Sätzen erhielten eine `workout_id`.

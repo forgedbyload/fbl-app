@@ -16,7 +16,25 @@ App-Name ist noch nicht definiert – alle Komponenten sind branding-neutral ben
 - **Trainingslogik:** reine Funktionen in `src/engine/`, konfigurierbar über `params.js`
 - **Backend:** Supabase (PostgreSQL + Auth + RLS), Migrationen in `supabase/migrations/`
 - **Hosting:** GitHub Pages liefert `master` direkt aus, ein Push auf `master` ist eine Veröffentlichung
-- **Dokumentation:** `README.md` und `docs/` (Architektur, Umsetzung, Algorithmus, Datenbank, Medien)
+- **Dokumentation:** siehe «Wo was steht»
+
+### Wo was steht
+Vor einer Änderung das passende Dokument lesen, danach dort nachführen. Eine erneute Gesamtprüfung ist nicht nötig.
+
+| Frage | Dokument |
+|---|---|
+| Was kann die App, was soll sie nicht können | `docs/produkt.md` |
+| Was ist fertig, geprüft, offen; Messwerte, Fahrplan | `docs/stand.md` |
+| Farben, Schrift, Bausteine, Texte (verbindlich) | `docs/design.md` |
+| Aufbau, Abgleich, Entscheide, Datenformen | `docs/architektur.md`, `docs/schnittstellen.md` |
+| Volumen, Progression, Planer, Quellen | `docs/algorithmus.md` |
+| Übungsbibliothek und Pflege | `docs/bibliothek.md` |
+| GIFs, Videos, Media Studio, Rechte | `docs/medien.md` |
+| Eigene Animationen (Prototyp) | `docs/animation.md` |
+| Schema, Migration, Sicherung | `docs/datenbank.md` |
+| Vorschau, Veröffentlichen, Rückweg | `docs/deployment.md` |
+
+---
 
 ## Supabase Konfiguration
 
@@ -35,27 +53,7 @@ SUPABASE_ANON_KEY=dein_key
 
 ## Design System
 
-Konsistent durch alle Module:
-
-- **Font Display:** Bebas Neue (Google Fonts)
-- **Font Body:** DM Sans (Google Fonts)
-- **Theme:** Dark (Standard), Light wählbar
-- **Background:** #0d0d0d
-- **Surface:** #161616
-- **Border:** #242424
-- **Text:** #f0ece4
-- **Muted:** #666666
-
-### Akzentfarben pro Modus
-
-| Modus | Farbe |
-|---|---|
-| Kraft | #c2851a |
-| Hypertrophie | #0f9f9a |
-| Volumen | #9a6cf0 |
-| Flexibility | #e0604f |
-
-Werte für das dunkle Thema, auf Farbfehlsichtigkeit geprüft. Das helle Thema steht in `css/app.css`.
+Verbindlich ist `docs/design.md`. Kurzfassung: monochrom (Schwarz, Weiss, neutrale Grautöne), Inter für alles, Zahlen mit `tabular-nums`, einzige Farbe ist Rot für Löschen und Fehler. Trainingsmodi werden mit Text benannt, nie mit Farbe. Tokens stehen in `css/app.css`, neue Farbwerte in Ansichten sind nicht erlaubt.
 
 ---
 
@@ -82,92 +80,14 @@ Werte für das dunkle Thema, auf Farbfehlsichtigkeit geprüft. Das helle Thema s
 
 ---
 
-## App-Module (Buildpriorität)
+## App-Module
 
-### Modul 1: Übungsbibliothek
+Alle Module sind gebaut. Umfang und Grundsätze stehen in `docs/produkt.md`. Feste Regeln:
 
-- Übung erstellen: Name, GIF (Base64 Upload), Dreistufige Klassifizierung, DUP-Modi
-- CRUD: erstellen, bearbeiten, löschen – Persistenz: Supabase
-- Keine Wochenzuweisung beim Erstellen – erfolgt im Wochenplan-Builder (Modul 2)
-
-**DUP-Modi pro Übung (Mehrfachauswahl):**
-`kraft` / `hyper` / `vol` / `flexibility`
-
-**Kraft-spezifisch: Working Weight & PR**
-Pro Übung mit DUP-Modus `kraft` können bis zu 5 Gewichtsfelder (in kg) gespeichert werden:
-- Barbell
-- Dumbbell (1x)
-- Dumbbell (2x)
-- Kettlebell (1x)
-- Kettlebell (2x)
-Jedes Feld hat zwei Werte: `working_weight` (kg) und `personal_record` (kg).
-Felder sind optional – User fügt nur die hinzu, die er nutzt.
-
-**Bibliotheks-Ansicht – Sortierung:**
-Alphabetisch innerhalb dieser Gruppen (in dieser Reihenfolge):
-1. `Komplex` – body_regions.length > 1
-2. `Upper Body` – chest, back, shoulders, arms (einzeln)
-   - Chest / Back / Shoulders / Arms
-3. `Lower Body` – legs
-4. `Core`
-5. `Flexibility` – mobility
-
-**Status-Badge neben jeder Übung:**
-- `A` – in Woche A eingeplant
-- `B` – in Woche B eingeplant
-- `A+B` – in beiden Wochen
-- Kein Badge – unzugewiesen
-
-### Modul 2: Wochenplan-Builder (A/B)
-
-**Struktur:**
-- Zwei Tabs: Woche A / Woche B
-- Pro Woche: Sessions an festen Wochentagen (Mo–So)
-- Mehrere Sessions am gleichen Tag möglich
-- Sessions hinzufügen / bearbeiten / löschen
-
-**Session erstellen:**
-1. Wochentag wählen (Mo / Di / Mi / Do / Fr / Sa / So)
-2. DUP-Modus wählen: Kraft / Hyper / Vol / Flexibility
-3. Übungen aus Bibliothek hinzufügen (Mehrfachauswahl mit Suche + Filter nach Kategorie)
-4. Für Kraft / Hyper / Vol: Arbeitszeit und Pausenzeit konfigurieren (in Sekunden)
-   - Flexibility: kein Timer, kein Pausenfeld
-5. Reihenfolge der Übungen innerhalb einer Session nachträglich änderbar (Drag oder Pfeile)
-6. Session-Titel wird automatisch generiert:
-   Format: "[DUP-Modus], [Körperregionen aller Übungen]"
-   Beispiel: "Kraft, Shoulders, Arms"
-
-**Wochenzuweisung:**
-- Übungen aus Bibliothek → einer oder beiden Wochen zuweisen
-- week_assignment wird in Supabase sofort aktualisiert
-- Eine Übung kann week_assignment = ['A','B'] haben
-
-**Bias-Score (exkl. Flexibility-Sessions):**
-- Ebene 1: body_regions Verteilung als Balken
-- Ebene 2: movement_patterns Push/Pull Balance als Balken
-- Kein Warnsystem – nur visuelle Darstellung
-
-### Modul 3: Timer
-
-- Lädt Session des gewählten Tags aus Modul 2
-- Features: Skip, Pause, Set-Dots, Fortschrittsring
-
-**Kraft / Hyper / Vol Modus:**
-- Kraft: rep-basiert (4–6 Wdh.), Pausenzeit aus Session-Konfiguration
-- Hyper / Vol: Arbeitszeit und Pausenzeit aus Session-Konfiguration
-- GIF der aktuellen Übung: gross und prominent während Arbeitsphase
-- Während Pausenphase: GIF + Titel der NÄCHSTEN Übung klein in Ecke sichtbar
-- GIF der aktuellen Übung läuft weiterhin im Hintergrund während Pause
-
-**Flexibility Modus:**
-- Kein Timer, kein Countdown
-- GIF der aktuellen Übung wird gross abgespielt
-- Navigation: "Weiter" und "Zurück" Buttons
-- Kein Pausenfeld
-
-### Modul 4: Stats
-
-Dieses Modul bleibt vorerst leer. Inhalte folgen später.
+- Kraftübungen können bis zu 5 Gewichtsfelder mit `working_weight` und `personal_record` haben (`strength_weights`)
+- Badge in der Bibliothek: `A`, `B` oder `A + B`, abgeleitet aus dem Plan (`syncAssignment`)
+- Session-Titel automatisch: "[DUP-Modus], [Körperregionen]", zum Beispiel "Kraft, Schultern, Arme"
+- Flexibility hat keinen Timer und zählt nicht ins Muskelvolumen
 
 ---
 
@@ -241,61 +161,7 @@ Wide Push-Up:
 
 ## Supabase Datenbankschema
 
-```sql
--- Übungsbibliothek
-create table exercises (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  gif_base64 text,
-
-  -- Dreistufige Klassifizierung
-  body_regions text[],              -- ['chest','arms']
-  movement_patterns text[],         -- ['horizontal_push']
-  muscle_groups_anatomical text[],  -- ['pectoralis_major','triceps']
-
-  -- DUP-Modi: 'kraft','hyper','vol','flexibility'
-  dup_modes text[],
-
-  -- Gewichte für Kraft-Übungen (optional, max 5 Felder)
-  -- Struktur: JSONB Array [{type, working_weight, personal_record}]
-  -- type: 'barbell','dumbbell_1x','dumbbell_2x','kettlebell_1x','kettlebell_2x'
-  strength_weights jsonb,
-
-  week_assignment text[],           -- null, ['A'], ['B'], ['A','B']
-  created_at timestamptz default now()
-);
-
--- Sessions (Wochenplan)
-create table sessions (
-  id uuid primary key default gen_random_uuid(),
-  week text not null,               -- 'A' oder 'B'
-  weekday text not null,            -- 'mo','di','mi','do','fr','sa','so'
-  dup_mode text not null,           -- 'kraft','hyper','vol','flexibility'
-  exercise_ids uuid[],              -- geordnete Liste von Übungs-IDs
-  work_seconds int,                 -- Arbeitszeit (null für kraft+flexibility)
-  rest_seconds int,                 -- Pausenzeit (null für flexibility)
-  title text,                       -- auto-generiert: "Kraft, Shoulders, Arms"
-  created_at timestamptz default now()
-);
-
--- Trainingshistorie
-create table training_log (
-  id uuid primary key default gen_random_uuid(),
-  date date not null,
-  session_id uuid references sessions(id),
-  week text,                        -- 'A' oder 'B'
-  exercises_done uuid[],
-  sets_completed int,
-  duration_minutes int,
-  created_at timestamptz default now()
-);
-
--- App-State
-create table app_state (
-  id uuid primary key default gen_random_uuid(),
-  current_week text default 'A'     -- 'A' oder 'B'
-);
-```
+Massgebend sind die Dateien in `supabase/migrations/`, erklärt in `docs/datenbank.md`. Produktiv läuft 001. Die Migrationen 002 bis 004 sind geschrieben und lokal getestet, aber noch nicht ausgeführt.
 
 ---
 
@@ -309,40 +175,24 @@ create table app_state (
 
 ---
 
-## PWA Konfiguration
-
-```json
-// manifest.json (App-Name später anpassen)
-{
-  "name": "fbl-app",
-  "short_name": "fbl",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#0d0d0d",
-  "theme_color": "#0d0d0d",
-  "icons": [...]
-}
-```
-
----
-
 ## Arbeitsanweisungen für Claude Code
 
 1. Abhängigkeiten nur von `ui` über `core` nach `engine`; die Logik bleibt frei von DOM und Speicher
-2. Nach Änderungen an `index.html`, `src`, `css` oder `assets`: `npm run build:sw`, dann `npm test` und `npm run test:e2e`
-3. `.env`, `backups/` und `media-out/` niemals committen
-4. Vor destruktiven Datenbankänderungen und vor einem Push auf `master` nachfragen
-5. Historische Daten nie löschen: Sessions und trainierte Übungen werden archiviert
+2. Nach Änderungen an `index.html`, `src`, `css` oder `assets`: `npm run build:sw`, dann `npm test`, `npm run test:e2e` und `npm run test:preview`
+3. `.env`, `backups/`, `media-out/`, `studio-data/` und `dist-preview/` niemals committen
+4. Ohne ausdrückliche Freigabe: kein Push auf `master`, keine Schreibzugriffe auf die echte Datenbank, kein Medien-Upload
+5. Historische Daten nie löschen: Sessions und trainierte Übungen werden archiviert, IDs von Übungen ändern sich nie
 6. Alle Texte auf Deutsch in Schweizer Rechtschreibung (UI-Labels, Kommentare)
-7. Mobile-first: alle Komponenten für 380px Viewport optimiert
-8. Kein externes CSS-Framework – alles vanilla
-9. Übungs-GIFs gehören wegen ungeklärter Rechte nicht ins öffentliche Repository
+7. Mobile-first: bei 320, 360 und 412 px prüfen, beide Themen (`node tools/shots.mjs <Ordner>`)
+8. Kein CSS-Framework, keine Laufzeit-Abhängigkeiten, keine KI-Dienste zur Laufzeit
+9. Medien mit ungeklärten Rechten gehören nicht ins Repository und nicht in verteilbare Fassungen
+10. Leistung nach grösseren Änderungen mit `npm run bench` gegen die Werte in `docs/stand.md` prüfen
 
 ---
 
 ## Offene Entscheidungen
 
 - [ ] Finaler App-Name (Branding)
-- [ ] User Authentication (wann einführen?)
-- [ ] Übungsanalyse via YouTube/Instagram Link (Claude analysiert → schlägt Klassifizierung vor)
-- [ ] Konkrete Übungen für Woche A und B (werden sukzessive hinzugefügt)
+- [ ] Mehrbenutzerbetrieb (braucht `user_id` und Regeln auf allen Tabellen)
+- [ ] Eigene Animationen in Serie (Empfehlung und Bedingungen in `docs/animation.md`)
+- [ ] Ersatz der 67 GIFs mit ungeklärten Rechten
