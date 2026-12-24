@@ -8,7 +8,7 @@ import { localDate } from '../../engine/util.js';
 import { GROUPS } from '../../engine/taxonomy.js';
 import { weeklyVolume } from '../../engine/volume.js';
 import { weekStart, addDays, fmt } from '../../engine/util.js';
-import { analyzeExercise, fmtMetric, METRICS } from '../../engine/analytics.js';
+import { analyzeExercise, fmtMetric, METRICS } from '../../engine/progress.js';
 import { sparkline } from '../charts.js';
 import { statusLine } from './einstellungen.js';
 

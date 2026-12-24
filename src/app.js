@@ -11,7 +11,7 @@ import { localDate } from './engine/util.js';
 
 const VIEWS = {
   heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
-  analyse: () => import('./ui/views/analyse.js'), uebungen: () => import('./ui/views/uebungen.js'), einstellungen: () => import('./ui/views/einstellungen.js'),
+  analyse: () => import('./ui/views/auswertung.js'), uebungen: () => import('./ui/views/uebungen.js'), einstellungen: () => import('./ui/views/einstellungen.js'),
   training: () => import('./ui/views/training.js'), protokoll: () => import('./ui/views/protokoll.js'), programm: () => import('./ui/views/programm.js'), ziel: () => import('./ui/views/ziel.js'),
 };
 const TABS = [['heute', 'Heute', 'today'], ['plan', 'Plan', 'plan'], ['analyse', 'Analyse', 'chart'], ['uebungen', 'Übungen', 'dumbbell']];

@@ -3,7 +3,7 @@ import { html, render, on, icon, sheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
 import { setsOf } from '../../core/coach.js';
 import { fanChart, dateLabel } from '../charts.js';
-import { trackedExercises } from '../../engine/analytics.js';
+import { trackedExercises } from '../../engine/progress.js';
 import { goalStep, suggestGoal } from '../../engine/forecast.js';
 import { addDays, fmt, localDate } from '../../engine/util.js';
 import { go, redirect, thumb } from '../common.js';

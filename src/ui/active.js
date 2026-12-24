@@ -4,7 +4,7 @@ import * as W from '../core/workout.js';
 import { buzz, toast } from './dom.js';
 import { go } from './common.js';
 import { week, setsOf, learn } from '../core/coach.js';
-import { prCheck } from '../engine/analytics.js';
+import { prCheck } from '../engine/progress.js';
 import { fmt } from '../engine/util.js';
 
 let d = null, tick = null, lock = null, audio = null, beeped = null;

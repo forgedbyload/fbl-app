@@ -271,6 +271,7 @@ await scenario('Analyse: Ring, Kurven mit Filter und Suche, Punktmatrix mit Lüc
   for (let k = 0; k < 8; k++) fake.T.set_log.set(uuid(700 + k), { ...base, id: uuid(700 + k), workout_id: null, session_id: null, session_date: day(52 - k * 7), weight_kg: 20 + k, reps: 8, created_at: iso(52 - k * 7).toISOString() });
   await page.reload(); await page.waitForTimeout(500); await synced(); await page.waitForTimeout(500);
   const lead = () => page.innerText('#lead'), name = fake.T.exercises.get(base.exercise_id).name;
+  await page.route(/\/(analyse|analytics|tracking|stats)\.js/, r => r.abort('blockedbyclient')); await page.reload(); await synced(); // wie ein Werbeblocker
   await go('#/analyse'); await page.waitForSelector('.ring'); const text = await lead(); await page.click('[data-act=scenario][data-key=plan]'); assert.notEqual(await lead(), text);
   await go('#/analyse/fortschritt'); await page.click('[data-act=filter][data-key=all]'); await page.waitForSelector('.lifts'); const box = await page.locator('.lifts').boundingBox();
   await page.mouse.move(box.x + box.width - 2, box.y + 60); assert.match(await lead(), /[+−]\d+ %/); await page.waitForSelector('#lead a');

@@ -1,5 +1,5 @@
 // Aufbereitung für «Fortschritt» und den Jahresring. Reine Funktionen, die Ansichten zeichnen nur.
-import { analyzeExercise } from './analytics.js';
+import { analyzeExercise } from './progress.js';
 import { forecast, FORECAST_METRICS } from './forecast.js';
 import { addDays, clamp, daysBetween, groupBy, localDate, sum } from './util.js';
 import { planItems } from './volume.js';

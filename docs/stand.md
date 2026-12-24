@@ -84,7 +84,7 @@ Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (38
 ## Tests
 `npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 25 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 218 Tests, 25 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 24.12.2026: 219 Tests, 25 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 Browser-Skripte starten nur über `tests/browser.mjs`. Das installierte Chrome löst bei jedem frischen Profil eine fehlgeschlagene Windows-Anmeldung aus und führte am 24.12.2026 achtmal zur Kontosperre.
 

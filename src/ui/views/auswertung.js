@@ -3,7 +3,7 @@
 // Alle Zahlen kommen aus src/engine – hier wird nur dargestellt.
 import { store } from '../../core/app-store.js';
 import { equipment, recommendFor, workouts as grouped } from '../../core/coach.js';
-import { analyzeExercise, fmtMetric, METRICS, personalRecords, thin, trackedExercises, workoutHistory } from '../../engine/analytics.js';
+import { analyzeExercise, fmtMetric, METRICS, personalRecords, thin, trackedExercises, workoutHistory } from '../../engine/progress.js';
 import { progressCurves, ringData } from '../../engine/curves.js';
 import { GROUPS, GROUP_KEYS, loadFactor, REGIONS } from '../../engine/taxonomy.js';
 import { addDays, daysBetween, fmt, groupBy, localDate, weekdayOf, weekStart } from '../../engine/util.js';

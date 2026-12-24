@@ -1,7 +1,7 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '491459ece3';
+const VERSION = '32ddb3acc4';
 const LIBRARY = '7105ca7e40';
 const FILES = [
   "assets/fonts/inter.woff2",
@@ -12,8 +12,8 @@ const FILES = [
   "assets/icons/maskable-512.png",
   "assets/icons/monochrome-512.png",
   "assets/icons/monochrome.svg",
-  "css/analyse.css",
   "css/app.css",
+  "css/auswertung.css",
   "css/views.css",
   "index.html",
   "manifest.webmanifest",
@@ -28,7 +28,6 @@ const FILES = [
   "src/core/starter.js",
   "src/core/store.js",
   "src/core/workout.js",
-  "src/engine/analytics.js",
   "src/engine/catalog.js",
   "src/engine/curves.js",
   "src/engine/duration.js",
@@ -38,6 +37,7 @@ const FILES = [
   "src/engine/params.js",
   "src/engine/planner.js",
   "src/engine/programs.js",
+  "src/engine/progress.js",
   "src/engine/progression.js",
   "src/engine/taxonomy.js",
   "src/engine/util.js",
@@ -57,7 +57,7 @@ const FILES = [
   "src/ui/musclepaths.js",
   "src/ui/planview.js",
   "src/ui/ring.js",
-  "src/ui/views/analyse.js",
+  "src/ui/views/auswertung.js",
   "src/ui/views/einstellungen.js",
   "src/ui/views/generator.js",
   "src/ui/views/heute.js",

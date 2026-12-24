@@ -1,7 +1,7 @@
 // Persönliche Ziele: gespeicherte Werte mit Prognose verbinden. Ein Ziel pro Übung, Einstellung «goals».
 import { store } from '../core/app-store.js';
 import { setsOf } from '../core/coach.js';
-import { analyzeExercise } from '../engine/analytics.js';
+import { analyzeExercise } from '../engine/progress.js';
 import { forecast, FORECAST_METRICS, reachedOn } from '../engine/forecast.js';
 import { addDays, localDate } from '../engine/util.js';
 import { loadFactor } from '../engine/taxonomy.js';

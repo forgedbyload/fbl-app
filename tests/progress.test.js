@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyzeExercise, e1rm, personalRecords, prCheck, progress, suggestPins, thin, toSessions, workoutHistory } from '../src/engine/analytics.js';
+import { analyzeExercise, e1rm, personalRecords, prCheck, progress, suggestPins, thin, toSessions, workoutHistory } from '../src/engine/progress.js';
 import { addDays } from '../src/engine/util.js';
 
 const NOW = '2026-06-30';

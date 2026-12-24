@@ -29,6 +29,8 @@ Abhängigkeiten zeigen nur von `ui` über `core` nach `engine`. Die Logik lässt
 
 **Altes und neues Schema.** Die App läuft mit der heutigen und der migrierten Datenbank. Vor der Migration bleiben neue Angaben (Notizen, Satzarten, Ziele, angeheftete Übungen) auf dem Gerät und werden danach nachgereicht.
 
+**Dateinamen.** Werbeblocker sperren Dateien wie `analyse.js` oder `analytics.js`. Eine einzige gesperrte Datei verhindert auch die Installation des Offline-Speichers. Ausgelieferte Dateien tragen deshalb keine solchen Namen (`tests/blocker.test.js`), die Adresse `#/analyse` ist nicht betroffen.
+
 ## Entscheide
 | Entscheid | Begründung |
 |---|---|
