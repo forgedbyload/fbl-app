@@ -4,6 +4,7 @@ import { auth } from './core/api.js';
 import { html, render, on, icon, sheetPop, toast } from './ui/dom.js';
 import { active, elapsed, remaining } from './ui/active.js';
 import { clock } from './ui/common.js';
+import { syncAssignment } from './core/coach.js';
 
 const VIEWS = {
   heute: () => import('./ui/views/heute.js'), plan: () => import('./ui/views/plan.js'), generator: () => import('./ui/views/generator.js'),
@@ -58,10 +59,11 @@ function login(message = '') {
   render(main, html`<form class="login" data-act="none"><h1>FBL</h1><p class="muted">Melde dich einmal an. Danach funktioniert das Training auch ohne Internet.</p>
     <label class="field"><span>E-Mail</span><input class="input" type="email" name="email" autocomplete="username" required></label>
     <label class="field"><span>Passwort</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
-    <p class="bad small" id="loginErr" role="alert">${message}</p><button class="btn primary big">Anmelden</button></form>`);
+    <p class="bad small" id="loginErr" role="alert">${message}</p><button class="btn primary big">Anmelden</button>${store.get('exercises').length ? html`<button type="button" class="btn big" id="loginBack">Ohne Anmeldung weiter</button>` : ''}</form>`);
+  main.querySelector('#loginBack')?.addEventListener('click', start);
   main.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, btn = f.querySelector('button'), err = f.querySelector('#loginErr');
+    const f = e.target, btn = f.querySelector('.primary'), err = f.querySelector('#loginErr');
     btn.disabled = true; btn.textContent = 'Anmelden …'; err.textContent = '';
     try {
       const s = await auth.login(f.email.value.trim(), f.password.value);
@@ -84,8 +86,28 @@ function start() {
 }
 export const showLogin = login;
 
+// Nur ein Fenster arbeitet mit den Daten, sonst überschreiben sich zwei offene Fenster gegenseitig.
+let owner = false;
+const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('fbl-app') : null;
+const hold = opt => new Promise(res => { navigator.locks.request('fbl-app', opt, l => { if (!l) { res(false); return; } owner = true; res(true); return new Promise(() => {}); }); });
+async function claim() {
+  if (!navigator.locks || !channel) { owner = true; return true; }
+  if (await hold({ ifAvailable: true })) return true;
+  await new Promise(r => setTimeout(r, 400)); // Neuladen: vorherige Seite gibt die Sperre gerade frei
+  return hold({ ifAvailable: true });
+}
+channel?.addEventListener('message', async e => { if (e.data === 'takeover' && owner) { await store.flush(); location.reload(); } });
+function elsewhere() {
+  render(main, html`<div class="login"><h1>FBL</h1><p>Die App ist schon in einem anderen Fenster offen.</p><button class="btn primary big">Hier verwenden</button></div>`);
+  main.querySelector('button').addEventListener('click', async () => { const got = hold({}); channel.postMessage('takeover'); await got; await store.init(); run(); });
+}
+
 async function boot() {
   on(document.body, { login: () => login() });
+  if (!(await claim())) { elsewhere(); return; }
+  run();
+}
+async function run() {
   await active.restore();
   if (!store.get('exercises').length && !auth.user()) { login(); return; }
   if (!store.get('exercises').length) { // angemeldet, aber noch keine lokalen Daten (erster Start nach dem Update)
@@ -96,10 +118,12 @@ async function boot() {
   start();
   navigator.storage?.persist?.();
 }
+store.on(w => { if (w === 'sessions') syncAssignment(); });
 store.on(w => { if (w === 'status' && store.status.state === 'storage') toast('Speichern auf diesem Gerät fehlgeschlagen. Bitte Speicherplatz prüfen.'); });
-addEventListener('online', () => store.sync());
+addEventListener('online', () => { if (owner) store.sync(); });
 let last = Date.now();
 document.addEventListener('visibilitychange', () => {
+  if (!owner) return;
   if (document.hidden) { if (store.status.pending) store.sync(); last = Date.now(); } else if (Date.now() - last > 5 * 60000) store.sync();
 });
 

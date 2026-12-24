@@ -1,5 +1,10 @@
 // Export (JSON vollständig, CSV je Satz) und Import eines JSON-Exports.
 const DATA = ['exercises', 'sessions', 'training_log', 'set_log', 'user_settings'];
+const text = v => typeof v === 'string' && v.trim() !== '';
+const VALID = { // unvollständige Zeilen überspringen, sie würden Ansichten oder den Abgleich blockieren
+  exercises: r => text(r.name), sessions: r => text(r.week) && text(r.weekday) && text(r.dup_mode), training_log: r => /^\d{4}-\d\d-\d\d$/.test(r.date),
+  set_log: r => text(r.exercise_id) && /^\d{4}-\d\d-\d\d$/.test(r.session_date), user_settings: r => r.value !== undefined,
+};
 function cell(v) {
   let s = v == null ? '' : String(v);
   if (typeof v === 'string' && /^[=+@-]/.test(s)) s = `'${s}`; // Formeln in Tabellenprogrammen entschärfen
@@ -21,7 +26,7 @@ export async function importJson(store, text) {
   if (d.format !== 'fbl-export') throw new Error('Das ist kein Export dieser App.');
   let n = 0;
   for (const t of DATA) {
-    const fresh = (d[t] || []).filter(r => r?.id && !store.byId(t, r.id));
+    const fresh = (Array.isArray(d[t]) ? d[t] : []).filter(r => typeof r?.id === 'string' && VALID[t](r) && !store.byId(t, r.id));
     if (fresh.length) { await store.putMany(t, fresh); n += fresh.length; }
   }
   return n;

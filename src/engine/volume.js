@@ -61,7 +61,8 @@ export function volumeStatus(total, [min, max]) {
 function timeOf(s) {
   if (s.created_at) {
     const t = new Date(s.created_at);
-    if (localDate(t) === s.session_date) return +t;
+    const late = t - parseDate(s.session_date); // parseDate = Mittag; Training darf über Mitternacht dauern (bis 6 Uhr)
+    if (localDate(t) === s.session_date || (late > 0 && late < 18 * 36e5)) return +t;
   }
   return +parseDate(s.session_date);
 }

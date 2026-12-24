@@ -8,7 +8,7 @@ import { localDate } from '../../engine/util.js';
 import { GROUPS } from '../../engine/taxonomy.js';
 import { weeklyVolume, findings } from '../../engine/volume.js';
 import { weekStart, addDays, fmt } from '../../engine/util.js';
-import { analyzeExercise, fmtMetric } from '../../engine/analytics.js';
+import { analyzeExercise, fmtMetric, METRICS } from '../../engine/analytics.js';
 import { sparkline } from '../charts.js';
 import { statusLine } from './einstellungen.js';
 
@@ -42,9 +42,9 @@ function pinBlock() {
   const pins = store.setting('pins', []).map(id => store.exMap().get(id)).filter(Boolean);
   if (!pins.length) return html`<section class="block"><h2>Angeheftete Übungen</h2><p class="note">Hefte Übungen an, um ihren Fortschritt hier zu sehen.</p><a class="link" href="#/analyse">Übungen auswählen</a></section>`;
   return html`<section class="block"><h2>Angeheftete Übungen</h2><div class="list">${pins.map(ex => {
-    const r = analyzeExercise({ ex, sets: setsOf(ex.id), params: store.params(), now: new Date(), periodDays: 180 });
+    const r = analyzeExercise({ ex, sets: setsOf(ex.id), params: store.params(), now: localDate(), periodDays: 180 });
     const pts = r.series?.points || r.points || [], last = pts.at(-1);
-    return html`<a class="item" href="#/analyse/uebung/${ex.id}">${thumb(ex)}<span class="grow"><span class="t">${ex.name}</span><span class="s" style="display:block">${last ? `${fmtMetric(r.metric, last.value)}` : 'Noch keine Werte'}</span></span>${pts.length > 1 ? sparkline(pts.map(p => p.value)) : ''}</a>`;
+    return html`<a class="item" href="#/analyse/uebung/${ex.id}">${thumb(ex)}<span class="grow"><span class="t">${ex.name}</span><span class="s" style="display:block">${last ? `${METRICS[r.metric]?.label || ''} ${fmtMetric(r.metric, last.value)}` : 'Noch keine Werte'}</span></span>${pts.length > 1 ? sparkline(pts.map(p => p.value)) : ''}</a>`;
   })}</div></section>`;
 }
 function muscleBlock() {

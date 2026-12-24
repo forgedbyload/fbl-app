@@ -2,7 +2,7 @@
 import { html, render, on, icon, confirmSheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
 import { uid } from '../../core/workout.js';
-import { startWorkout } from '../active.js';
+import { startWorkout, active } from '../active.js';
 import { workouts, setsOf } from '../../core/coach.js';
 import { go, dateLong, modeTag, setText, thumb, valueSheet, pickExercises, autoTitle } from '../common.js';
 import { tonnage } from '../../engine/history.js';
@@ -16,6 +16,7 @@ const title = w => w.log?.title || store.byId('sessions', w.session_id)?.title |
 function draw() {
   const w = get();
   if (!w) { go('analyse/verlauf'); return; }
+  if (active.draft && w.sets.some(s => s.workout_id === active.draft.id)) { go('training'); return; } // läuft noch: dort bearbeiten
   const ex = store.exMap(), work = w.sets.filter(s => s.set_type !== 'warmup');
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${dateLong(w.date)}</h1></header>
     <p style="font-weight:600">${title(w)}</p><p style="margin:4px 0 20px">${modeTag(mode(w))}</p>
@@ -30,7 +31,7 @@ const plan = w => [...groupBy(w.sets.filter(s => s.set_type !== 'warmup'), s => 
 function addSet(id) {
   const w = get(), mine = w.sets.filter(s => s.exercise_id === id && s.set_type !== 'warmup'), p = mine.at(-1) || setsOf(id).at(-1), e = store.exMap().get(id);
   const at = w.sets.at(-1)?.created_at || w.log?.created_at || new Date().toISOString();
-  store.put('set_log', { id: uid(), workout_id: w.log?.id || p?.workout_id || null, exercise_id: id, session_id: w.session_id, session_date: w.date, set_number: mine.length + 1, total_sets_in_session: mine.length + 1, weight_kg: p?.weight_kg ?? null, reps: p?.reps ?? 10, rir: null, rpe: null, equipment: p?.equipment || e.m.load, dup_mode: mode(w), week: w.sets[0]?.week || null, set_type: 'work', duration_seconds: p?.duration_seconds ?? null, created_at: new Date(+new Date(at) + 1000).toISOString() });
+  store.put('set_log', { id: uid(), workout_id: w.log?.id || w.sets[0]?.workout_id || null, exercise_id: id, session_id: w.session_id, session_date: w.date, set_number: mine.length + 1, total_sets_in_session: mine.length + 1, weight_kg: p?.weight_kg ?? null, reps: p?.reps ?? 10, rir: null, rpe: null, equipment: p?.equipment || e.m.load, dup_mode: mode(w), week: w.sets[0]?.week || null, set_type: 'work', duration_seconds: p?.duration_seconds ?? null, created_at: new Date(+new Date(at) + 1000).toISOString() });
 }
 const H = {
   back: () => (history.length > 1 ? history.back() : go('analyse/verlauf')),

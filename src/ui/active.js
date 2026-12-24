@@ -15,9 +15,19 @@ const ctx = () => ({ mode: d.mode, sets: store.get('set_log'), params: store.par
 export const active = {
   get draft() { return d; },
   on(fn) { subs.add(fn); return () => subs.delete(fn); },
-  async restore() { const x = await store.kv.get('active'); if (x?.v === 2) { d = x; run(); } },
+  async restore() { const x = await store.kv.get('active'); if (x?.v === 2) { d = x; prune(); if (d) run(); } },
   save(what = 'draft') { if (d) store.kv.set('active', d).catch(() => {}); subs.forEach(f => f(what)); },
 };
+
+/** Übungen entfernen, die es nicht mehr gibt (zum Beispiel auf einem anderen Gerät gelöscht). */
+function prune() {
+  const keep = d.items.filter(i => exOf(i.exercise_id));
+  if (keep.length === d.items.length) return;
+  d.items = W.normalizeGroups(keep); d.at = Math.max(0, Math.min(d.at, keep.length - 1));
+  if (!keep.length && d.mode === 'flexibility') { clear(); return; }
+  active.save();
+}
+store.on(w => { if (d && (w === 'sync' || w === 'exercises')) prune(); });
 
 export function startWorkout({ session = null, items, mode, title, source, rest, workSeconds }) {
   if (d?.items.some(i => i.sets.some(s => s.done))) { toast('Es läuft noch ein Training. Beende es zuerst.'); go('training'); return; }
@@ -40,6 +50,8 @@ export function completeSet(it, s) {
   const row = W.toRow(d, it, s);
   if (first && s.type !== 'warmup') {
     const pr = prCheck({ ex, sets: setsOf(ex.id).filter(x => x.id !== s.id), candidate: row, params: store.params() });
+    const manual = (ex.strength_weights || []).find(x => x.type === it.load)?.personal_record;
+    if (manual >= s.weight) pr.weight = false; // von Hand erfasster Rekord gilt weiter
     if (pr.weight || pr.e1rm || pr.reps || pr.time) {
       s.pr = true;
       toast(pr.weight ? `Neuer Bestwert: ${fmt(s.weight)} kg` : pr.e1rm ? 'Neuer Bestwert beim geschätzten Maximum' : pr.time ? 'Neue Bestzeit' : 'Neuer Wiederholungsrekord');

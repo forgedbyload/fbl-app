@@ -81,3 +81,4 @@
 .why { padding-left: 18px; display: grid; gap: 6px; font-size: 15px; }
 .num-row { align-items: center; min-height: 52px; border-bottom: 1px solid var(--border); font-size: 15px; } .num-row output { min-width: 44px; }
 details .chips { margin-top: var(--s2); } summary { cursor: pointer; display: list-item; padding: 10px 0; }
+.sw { display: grid; grid-template-columns: 1fr 88px 88px; gap: var(--s2); align-items: center; margin-top: var(--s2); }

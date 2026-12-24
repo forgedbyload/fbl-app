@@ -102,7 +102,9 @@ export const remote = {
   async saveMedia(id, m, schema) {
     const patch = { thumbnail_base64: m.thumb };
     if (schema >= 2) {
-      await rest('exercise_media?on_conflict=exercise_id', { method: 'POST', headers: UPSERT, body: JSON.stringify([{ exercise_id: id, mime: m.mime, data: m.data, bytes: Math.round(m.data.length * 0.75), source: 'app-upload' }]) }, 90000);
+      const bin = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+      const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bin))].map(b => b.toString(16).padStart(2, '0')).join('');
+      await rest('exercise_media?on_conflict=exercise_id', { method: 'POST', headers: UPSERT, body: JSON.stringify([{ exercise_id: id, mime: m.mime, data: m.data, bytes: bin.length, sha256, source: 'app-upload' }]) }, 90000);
     } else patch.gif_base64 = `data:${m.mime};base64,${m.data}`;
     await rest(`exercises?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) }, 90000);
   },

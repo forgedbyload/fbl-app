@@ -32,6 +32,7 @@ const T = {
   rack_max: () => 'Kein schwereres Gewicht vorhanden. Steigere die Wiederholungen oder senke das Tempo.',
   hold_low: d => `Knapp unter ${d.lo} Wiederholungen geblieben. Eine einzelne schwächere Einheit ist normal, bleib beim Gewicht.`,
   reduce_low: d => `Mit ${kg(d.from)} unter ${d.lo} Wiederholungen geblieben. Eine Stufe leichter bringt dich zurück in den Zielbereich.`,
+  layoff_hold: d => `${d.days} Tage Pause bei dieser Übung. Leichter geht es mit deinen Gewichten nicht, beginn mit wenigen Wiederholungen.`,
   layoff: d => `${d.days} Tage Pause bei dieser Übung. Steig etwas leichter wieder ein.`,
   stagnation: d => `Seit ${d.n} Einheiten kein klarer Fortschritt. Ein leichterer Durchgang schafft Raum für neue Steigerung.`,
   stagnation_frequency: d => `Seit ${d.n} Einheiten stabil, bei durchschnittlich ${d.gap} Tagen Abstand. Häufigeres Training hilft hier mehr als weniger Gewicht.`,

@@ -101,7 +101,7 @@
 .recov .meter { width: 84px; }
 .recov .tnum { width: 44px; text-align: right; }
 .targets { display: grid; }
-.target { display: grid; grid-template-columns: 1fr 58px 58px 96px; gap: var(--s2); align-items: center; padding: 6px 0; }
+.target { display: grid; grid-template-columns: minmax(0, 1fr) minmax(46px, 58px) minmax(46px, 58px) minmax(80px, 96px); gap: var(--s2); align-items: center; padding: 6px 0; }
 .target .t { font-weight: 500; font-size: 15px; line-height: 1.25; }
 .target .input { padding: 8px; text-align: center; }
 .sheet .chart-note { margin: var(--s2) 0 var(--s4); }

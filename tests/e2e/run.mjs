@@ -113,6 +113,40 @@ await scenario('Übung anlegen, anheften, Verlauf korrigieren', 2, async ({ page
   assert.equal(fake.T.user_settings.get('pins').value.length, 1); assert.equal(fake.T.exercises.size, 9);
 });
 
+await scenario('Startseite mit angehefteter Übung, Rekord und laufendes Training', 2, async ({ page, go, synced }) => {
+  await go(`#/uebungen/${uuid(1)}`); await page.click('[data-act=pin]'); await go('#/heute');
+  assert.ok((await page.locator('#app').innerText()).includes('DB Bench Press'), 'angeheftete Übung sichtbar');
+  await go(`#/uebungen/${uuid(1)}/bearbeiten`); await page.click('summary:has-text("Rekord")');
+  await page.fill('[data-k=dumbbell_2x][data-f=personal_record]', '40'); await page.click('[data-act=save]');
+  await page.waitForSelector('text=Rekord 40 kg');
+  await go('#/heute'); await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok'); await page.click('.dock-ok');
+  await go(`#/uebungen/${uuid(3)}/bearbeiten`); await page.click('[data-act=del]'); await page.waitForSelector('#toast.show:has-text("laufenden Training")');
+  const id = await page.evaluate(async () => (await import('./src/ui/active.js')).active.draft.id);
+  await go(`#/training/${id}`); await page.waitForSelector('.dock-ok'); // laufendes Training wird nicht im Verlauf bearbeitet
+  await page.evaluate(async x => { const { store } = await import('./src/core/app-store.js'); await store.remove('exercises', x); }, uuid(3));
+  await page.reload(); await page.waitForSelector('.dock-ok'); assert.equal(await page.locator('.ex').count(), 2);
+});
+
+await scenario('Eigene Animation wird vollständig hochgeladen', 2, async ({ page, fake, go, synced }) => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await go(`#/uebungen/${uuid(2)}/bearbeiten`); await page.setInputFiles('input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('.small-media img'); await page.click('[data-act=save]'); await page.waitForTimeout(1800); await synced();
+  const m = [...fake.T.exercise_media.values()][0]; assert.equal(m.bytes, png.length); assert.match(m.sha256, /^[0-9a-f]{64}$/);
+});
+
+await scenario('Zweites Fenster übernimmt, ohne Daten zu überschreiben', 2, async ({ page, ctx }) => {
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok'); await page.click('.dock-ok'); await page.click('.dock-ok');
+  const p2 = await ctx.newPage(); await p2.goto(`http://localhost:${PORT}/`); await p2.click('text=Hier verwenden');
+  await p2.waitForSelector('.dock-ok'); assert.equal(await p2.locator('.set.done').count(), 2);
+  await page.waitForSelector('text=anderen Fenster offen');
+});
+
+await scenario('Archivierte Übungen werden nicht vorgeschlagen', 2, async ({ page, go }) => {
+  await page.evaluate(async ids => { const { store } = await import('./src/core/app-store.js'); await store.saveSetting('archived', ids); }, [1, 2, 3].map(uuid));
+  await go('#/generator?min=60'); await page.waitForSelector('.gen-row');
+  const ids = await page.locator('.gen-row').evaluateAll(l => l.map(x => x.dataset.id)); assert.ok(!ids.some(i => [1, 2, 3].map(uuid).includes(i)));
+});
+
 await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async ({ page, go }) => {
   await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
   const menu = async (i, act) => { await page.locator('.ex [data-act=itemMenu]').nth(i).click(); await page.click(`.menu [data-act=${act}]`); await page.waitForTimeout(350); };

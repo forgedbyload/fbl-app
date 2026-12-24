@@ -100,6 +100,7 @@ export function valueSheet({ ex, load, set, title, mode, onChange, onDone, doneL
         const f = el.dataset.f, val = el.dataset.v === '' ? null : +el.dataset.v;
         const next = ['rir', 'rpe'].includes(f) && v[f] === val ? null : val;
         onChange(f, next); render(s.body, view());
+        s.body.querySelector(`[data-f="${f}"][data-v="${el.dataset.v}"]`)?.focus({ preventScroll: true });
       },
       other: () => {
         const box = s.body.querySelector('.rack');

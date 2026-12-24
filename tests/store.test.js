@@ -104,3 +104,37 @@ test('Export und Import sind verlustfrei und wiederholbar', async () => {
   assert.deepEqual(other.get('set_log'), st.get('set_log'));
   assert.match(toCsv(st), /"Test, ""Übung"""/);
 });
+test('Migration mit offener Änderung behält alle nur lokal vorhandenen Felder', async () => {
+  const srv = fakeServer(1); const { st } = await make(srv);
+  await st.put('set_log', set('s1', { set_type: 'drop', rpe: 8, workout_id: 'w1' })); await st.sync();
+  await st.put('set_log', { ...st.byId('set_log', 's1'), reps: 9 });
+  srv.schemaV = 2; srv.db.set_log.get('s1').set_type = 'work';
+  await st.sync();
+  const r = srv.db.set_log.get('s1'); assert.deepEqual([r.set_type, r.rpe, r.workout_id, r.reps], ['drop', 8, 'w1', 9]);
+});
+test('Einstellungen zweier Geräte werden je Eintrag zusammengeführt', async () => {
+  const srv = fakeServer(1), a = (await make(srv)).st, b = (await make(srv)).st;
+  await a.saveSetting('notes', { x: 'Handy', z: 'a' }); await b.saveSetting('notes', { y: 'PC', z: 'b' });
+  await a.saveSetting('pins', ['1']); await b.saveSetting('pins', ['2']);
+  srv.schemaV = 2; await a.sync(); await b.sync(); await a.sync();
+  assert.deepEqual(a.setting('notes'), { x: 'Handy', y: 'PC', z: 'b' }); assert.deepEqual([...a.setting('pins')].sort(), ['1', '2']);
+  assert.equal(b.status.conflicts.length, 1);
+  await a.saveSetting('pins', ['2']); await a.sync(); await b.sync(); assert.deepEqual(b.setting('pins'), ['2'], 'Entfernen bleibt entfernt');
+});
+test('Abmelden während eines Abgleichs hinterlässt keine Daten', async () => {
+  const srv = fakeServer(); srv.db.set_log.set('s1', set('s1')); const { st, db } = await make(srv);
+  const all = srv.all; let go; srv.all = async (...x) => { if (x[0] === 'set_log') await new Promise(r => { go = r; }); return all(...x); };
+  const p = st.sync(); while (!go) await new Promise(r => setTimeout(r, 1));
+  await st.wipe(); go(); await p;
+  assert.equal((await db.getAll('set_log')).length, 0); assert.equal(st.get('set_log').length, 0);
+});
+test('unvollständige Serverantwort löscht nicht den Grossteil des Bestands', async () => {
+  const srv = fakeServer(); const { st } = await make(srv);
+  await st.putMany('set_log', Array.from({ length: 50 }, (_, i) => set(`s${i}`))); await st.sync();
+  [...srv.db.set_log.keys()].slice(1).forEach(k => srv.db.set_log.delete(k));
+  assert.equal(await st.sync(), false); assert.equal(st.get('set_log').length, 50);
+});
+test('Import überspringt unvollständige Zeilen', async () => {
+  const { st } = await make(fakeServer());
+  assert.equal(await importJson(st, JSON.stringify({ format: 'fbl-export', exercises: [{ id: '1', name: 'A' }, { id: '2' }] })), 1); assert.equal(st.exercises().length, 1);
+});

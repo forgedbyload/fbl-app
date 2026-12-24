@@ -49,10 +49,11 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
     return mk('reps', 'time_up', null, null, { last, next: last + 5 }, { seconds: last + 5 });
   }
   if (ex.m.tracking === 'bodyweight') {
-    const days = byDay(own.filter(s => s.reps > 0)).map(d => median(d[1].map(s => s.reps)));
+    const byD = byDay(own.filter(s => s.reps > 0)), days = byD.map(d => median(d[1].map(s => s.reps)));
+    const extra = byD.length ? median(byD[0][1].map(s => s.weight_kg || 0)) || null : null; // Zusatzgewicht beibehalten
     if (!days.length) return mk('start', 'start_bw', null, lo);
-    if (days.length >= P.confirmSessions && days.slice(0, P.confirmSessions).every(r => r >= hi)) return mk('increase', 'bw_harder', null, hi, { hi });
-    return mk('reps', 'bw_reps', null, clamp(Math.floor(days[0]) + 1, lo, hi), { last: days[0] });
+    if (days.length >= P.confirmSessions && days.slice(0, P.confirmSessions).every(r => r >= hi)) return mk('increase', 'bw_harder', extra, hi, { hi });
+    return mk('reps', 'bw_reps', extra, clamp(Math.floor(days[0]) + 1, lo, hi), { last: days[0] });
   }
 
   // Nur Sätze mit demselben Lasttyp vergleichen (Kettlebell ≠ Kurzhantel)
@@ -70,7 +71,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now }) {
   const layoff = w => {
     const pct = P.layoffPct * (gap >= 3 * P.layoffDays ? 2 : 1);
     const lighter = Math.min(floorTo(w * (1 - pct / 100), R, ex), w);
-    return mk(lighter < w ? 'reduce' : 'hold', 'layoff', lighter, lo, { days: gap }, base);
+    return mk(lighter < w ? 'reduce' : 'hold', lighter < w ? 'layoff' : 'layoff_hold', lighter, lo, { days: gap }, base);
   };
 
   // Keine (aktuellen) Daten in diesem Modus: aus der geschätzten Leistung ableiten

@@ -33,11 +33,33 @@ export function mergeRow(base, local, server) {
   return { row, conflicts };
 }
 
+const plain = v => v && typeof v === 'object' && !Array.isArray(v);
+/** Einstellungen bestehen aus Listen und Verzeichnissen: je Eintrag zusammenführen statt das Ganze zu ersetzen. */
+export function mergeValue(base, local, server) {
+  if (same(local, server) || server === undefined) return { value: local, conflict: false };
+  if (base !== undefined && same(local, base)) return { value: server, conflict: false };
+  if (Array.isArray(local) && Array.isArray(server)) {
+    const b = Array.isArray(base) ? base : [], has = (l, x) => l.some(y => same(x, y));
+    return { value: [...server.filter(x => has(local, x) || !has(b, x)), ...local.filter(x => !has(server, x) && !has(b, x))], conflict: false };
+  }
+  if (plain(local) && plain(server)) {
+    const value = {}; let conflict = false;
+    for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {
+      const b = plain(base) ? base[k] : undefined;
+      if (!(k in local)) { if (b === undefined) value[k] = server[k]; continue; }
+      if (!(k in server)) { if (b === undefined || !same(local[k], b)) value[k] = local[k]; continue; }
+      const m = mergeValue(b, local[k], server[k]); value[k] = m.value; conflict ||= m.conflict;
+    }
+    return { value, conflict };
+  }
+  return { value: local, conflict: base === undefined || !same(server, base) };
+}
+
 export function createStore({ db, remote, autoSync = true }) {
   const T = Object.fromEntries(TABLES.map(t => [t, new Map()]));
   const ver = Object.fromEntries(TABLES.map(t => [t, 0]));
   const dirty = new Map(), subs = new Set(), thumbs = new Map(), urls = new Map(), memo = new Map();
-  let rev = 1, schema = 1, running = null, timer = null, writes = Promise.resolve();
+  let rev = 1, schema = 1, running = null, timer = null, gen = 0, writes = Promise.resolve();
   const status = { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] };
 
   const emit = what => { status.pending = dirty.size; subs.forEach(f => f(what)); };
@@ -88,8 +110,9 @@ export function createStore({ db, remote, autoSync = true }) {
   // ── Synchronisation ──────────────────────────────────
   const schedule = (ms = 1500) => { if (!autoSync) return; clearTimeout(timer); timer = setTimeout(() => sync(), ms); };
 
-  async function pull() {
-    const next = await remote.schema();
+  const ABORT = Object.assign(new Error('Abgleich abgebrochen'), { kind: 'abort' });
+  async function pull(alive) {
+    const next = await remote.schema(); alive();
     if (next > schema) {
       // Migration wurde eingespielt: bisher nur lokal gehaltene Felder nachreichen
       const ops = [];
@@ -99,15 +122,21 @@ export function createStore({ db, remote, autoSync = true }) {
           ops.push(mark(t, r.id, 'upsert', base));
         }
       }
+      // Zeilen mit offener Änderung: der Server kannte diese Felder noch nicht, lokal gilt deshalb
+      for (const d of dirty.values()) if (V2[d.table]?.length && d.table !== 'user_settings' && d.base && V2[d.table].some(c => c in d.base)) {
+        d.base = { ...d.base }; V2[d.table].forEach(c => { delete d.base[c]; }); ops.push({ store: 'dirty', put: d });
+      }
       await persist(ops);
     }
     schema = next;
     await persist([{ store: 'kv', put: { id: 'schema', value: schema } }]);
     const tables = TABLES.filter(t => schema >= 2 || t !== 'user_settings');
     const data = await Promise.all(tables.map(t => remote.all(t, columns(t, schema).join(','))));
+    alive();
     tables.forEach((t, i) => {
       const clean = [...T[t].keys()].filter(id => !dirty.has(`${t}:${id}`)).length;
-      if (!data[i].length && clean > 5) throw new Error(`Server liefert keine Daten für ${t}. Der Abgleich wurde abgebrochen, lokal ist alles erhalten.`);
+      const ids = new Set(data[i].map(r => r.id)), gone = [...T[t].keys()].filter(id => !ids.has(id) && !dirty.has(`${t}:${id}`)).length;
+      if ((!data[i].length && clean > 5) || (gone > 20 && gone > clean / 2)) throw new Error(`Server liefert für ${t} auffallend wenige Daten. Der Abgleich wurde abgebrochen, lokal ist alles erhalten.`);
     });
     const ops = [];
     let changed = false;
@@ -120,9 +149,11 @@ export function createStore({ db, remote, autoSync = true }) {
         if (d?.op === 'delete') continue;
         let row;
         if (d && local) {
-          const m = mergeRow(d.base, local, s);
+          let m;
+          if (t === 'user_settings') { const v = mergeValue(d.base?.value, local.value, s.value); m = { row: { ...local, value: v.value }, conflicts: v.conflict ? [{ field: s.id, local: local.value, server: s.value }] : [] }; }
+          else m = mergeRow(d.base, local, s);
           row = m.row;
-          if (d.base) { d.base = { ...d.base, ...s }; ops.push({ store: 'dirty', put: d }); }
+          if (d.base || t === 'user_settings') { d.base = { ...d.base, ...s }; ops.push({ store: 'dirty', put: d }); }
           m.conflicts.forEach(c => status.conflicts.push({ table: t, id: s.id, at: new Date().toISOString(), ...c }));
         } else row = { ...local, ...s };
         if (local && same(local, row)) continue;
@@ -181,10 +212,10 @@ export function createStore({ db, remote, autoSync = true }) {
     }
   }
 
-  async function pullThumbs() {
+  async function pullThumbs(alive) {
     const need = [...T.exercises.keys()].filter(id => !thumbs.has(id));
     for (let i = 0; i < need.length; i += 40) {
-      const rows = await remote.thumbs(need.slice(i, i + 40)), at = Date.now();
+      const rows = await remote.thumbs(need.slice(i, i + 40)), at = Date.now(); alive();
       rows.forEach(r => thumbs.set(r.id, r.thumbnail_base64 || null));
       await persist(rows.map(r => ({ store: 'thumbs', put: { id: r.id, data: r.thumbnail_base64 || null, at } })));
       emit('thumbs');
@@ -196,6 +227,7 @@ export function createStore({ db, remote, autoSync = true }) {
     if (running) { running.again = true; return running.p; }
     if (!remote.available()) { status.state = 'login'; emit('status'); return Promise.resolve(false); }
     const run = running = { again: false };
+    const mine = gen, alive = () => { if (mine !== gen) throw ABORT; };
     const work = async () => {
       await writes;
       // Änderungen anderer Tabs übernehmen, bevor irgendetwas als «gelöscht» gelten könnte
@@ -204,15 +236,16 @@ export function createStore({ db, remote, autoSync = true }) {
         if (T[d.table] && d.op === 'upsert') { const r = await db.get(d.table, d.row); if (r) { T[d.table].set(d.row, r); ver[d.table]++; } }
       }
       status.state = 'syncing'; status.error = null; emit('status');
-      await pull(); await push();
+      await pull(alive); await push(); alive();
       status.at = Date.now(); status.state = status.failed.length ? 'failed' : 'idle';
       await persist([{ store: 'kv', put: { id: 'syncedAt', value: status.at } }]);
       emit('status');
-      await pullThumbs().catch(() => {});
+      await pullThumbs(alive).catch(() => {});
       return true;
     };
     const locked = autoSync && globalThis.navigator?.locks ? navigator.locks.request('fbl-sync', work) : work();
     run.p = locked.catch(e => {
+      if (e.kind === 'abort') return false;
       status.state = e.kind === 'auth' ? 'login' : e.kind === 'offline' ? 'offline' : 'error';
       status.error = e.message; emit('status');
       if (e.kind !== 'auth') schedule(60000);
@@ -226,6 +259,7 @@ export function createStore({ db, remote, autoSync = true }) {
     async init() {
       const all = await Promise.all([...TABLES, 'dirty', 'thumbs', 'kv'].map(s => db.getAll(s)));
       const n = TABLES.length;
+      dirty.clear();
       TABLES.forEach((t, i) => { T[t].clear(); all[i].forEach(r => T[t].set(r.id, r)); ver[t]++; });
       all[n].forEach(d => { dirty.set(d.id, d); rev = Math.max(rev, d.rev + 1); });
       all[n + 1].forEach(r => { if (r.data || Date.now() - (r.at || 0) < 7 * 864e5) thumbs.set(r.id, r.data); });
@@ -238,7 +272,7 @@ export function createStore({ db, remote, autoSync = true }) {
     version: () => TABLES.map(t => ver[t]).join(),
     get: t => cached(`get:${t}`, [t], () => [...T[t].values()]),
     byId: (t, id) => T[t].get(id),
-    exercises: () => cached('ex', ['exercises'], () => [...T.exercises.values()].map(e => ({ ...e, m: resolveMeta(e) })).sort((a, b) => a.name.localeCompare(b.name, 'de'))),
+    exercises: () => cached('ex', ['exercises'], () => [...T.exercises.values()].map(e => ({ ...e, m: resolveMeta(e) })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'de'))),
     exMap: () => cached('exMap', ['exercises'], () => new Map(api.exercises().map(e => [e.id, e]))),
     put: (t, row) => putMany(t, [row]), putMany,
     remove: (t, id) => removeMany(t, [id]), removeMany,
@@ -279,7 +313,7 @@ export function createStore({ db, remote, autoSync = true }) {
     clearConflicts() { status.conflicts = []; emit('status'); return persist([{ store: 'kv', del: 'conflicts' }]); },
     sync, flush: () => writes,
     async wipe() {
-      clearTimeout(timer);
+      clearTimeout(timer); gen++; dirty.clear(); // laufender Abgleich darf nichts mehr schreiben
       await persist(['dirty', 'kv', 'media', 'thumbs', ...TABLES].map(s => ({ store: s, clear: true })));
       TABLES.forEach(t => { T[t].clear(); ver[t]++; }); dirty.clear(); thumbs.clear(); urls.clear();
       Object.assign(status, { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] }); schema = 1;

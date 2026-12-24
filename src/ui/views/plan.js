@@ -7,22 +7,11 @@ import { sessionMinutes, week, workouts } from '../../core/coach.js';
 import { MODES, DAYS, WEEKDAYS, modeTag, go, plural, thumb, pickExercises, autoTitle, weekdayShort, clock, showMedia } from '../common.js';
 import { plannedVolume, volumeStatus } from '../../engine/volume.js';
 import { GROUPS } from '../../engine/taxonomy.js';
-import { fmt } from '../../engine/util.js';
+import { fmt, localDate } from '../../engine/util.js';
 
 let root, off, tab = null, edit = null;
 const items = s => (s.exercise_ids || []).map(c => (typeof c === 'string' ? { exercise_id: c, sets: 3 } : { ...c, sets: c.sets || 3 }));
 const save = s => store.put('sessions', s);
-
-function syncAssignment() { // week_assignment der Übungen aus dem Plan ableiten (Badge in der Bibliothek)
-  const use = new Map();
-  for (const s of store.get('sessions')) if (s.week === 'A' || s.week === 'B') for (const c of items(s)) use.set(c.exercise_id, new Set([...(use.get(c.exercise_id) || []), s.week]));
-  const rows = [];
-  for (const e of store.get('exercises')) {
-    const next = [...(use.get(e.id) || [])].sort();
-    if (next.join() !== [...(e.week_assignment || [])].sort().join()) rows.push({ ...e, week_assignment: next.length ? next : null });
-  }
-  if (rows.length) store.putMany('exercises', rows);
-}
 
 const card = s => html`<a class="item" href="#/plan/${s.id}" data-mode="${s.dup_mode}"><span class="grow"><span class="t">${(s.title || 'Ohne Titel').replace(/^[^,]+,\s*/, '')}</span><span class="s" style="display:flex;gap:12px">${modeTag(s.dup_mode)}<span>rund ${sessionMinutes(s)} Min.</span></span></span>
   <button class="icon-btn" data-act="start" data-id="${s.id}" aria-label="${s.title} starten">${icon('play')}</button></a>`;
@@ -78,7 +67,7 @@ const copy = (s, over) => ({ ...s, id: uid(), created_at: new Date().toISOString
 
 const H = {
   tab: el => { tab = el.dataset.k; list(); },
-  makeCurrent: () => { const c = store.setting('week_cycle', {}), every = c.every || 6; store.saveSetting('week_cycle', { every, shift: ((c.shift || 0) + every) % (2 * every) }); toast(`Woche ${tab} ist jetzt aktuell`); },
+  makeCurrent: () => { const c = store.setting('week_cycle', {}), every = c.every || 6; store.saveSetting('week_cycle', { every, shift: ((c.shift || 0) + every) % (2 * every), since: localDate() }); toast(`Woche ${tab} ist jetzt aktuell`); },
   new: el => { const d = el.dataset.day || 'mo'; edit = { id: uid(), week: tab === 'ARCHIVE' ? 'TEMPLATE' : tab, weekday: d, dup_mode: 'hyper', exercise_ids: [], rest_seconds: null, work_seconds: null, title: null, created_at: new Date().toISOString() }; go(`plan/${edit.id}`); },
   start: (el, e) => { e.preventDefault(); startWorkout({ session: store.byId('sessions', el.dataset.id) }); },
   back: async () => { if (edit && !(await confirmSheet({ title: 'Änderungen verwerfen?', text: 'Die Änderungen an dieser Session sind noch nicht gespeichert.', confirm: 'Verwerfen', danger: true }))) return; edit = null; go('plan'); },
@@ -86,7 +75,7 @@ const H = {
   save: async () => {
     const s = edit; if (!s.exercise_ids.length) { toast('Bitte zuerst eine Übung hinzufügen'); return; }
     s.title = autoTitle(s.dup_mode, s.exercise_ids.map(c => c.exercise_id)); edit = null;
-    await save(s); syncAssignment(); toast('Session gespeichert'); detail(s.id);
+    await save(s); toast('Session gespeichert'); detail(s.id);
   },
   day: el => change(s => { s.weekday = el.dataset.k; }),
   mode: el => change(s => { s.dup_mode = el.dataset.k; s.rest_seconds = null; s.work_seconds = null; }),
@@ -114,14 +103,13 @@ const H = {
       ${arch ? html`<button data-act="restore">In Woche A wiederherstellen</button>` : html`<button data-act="archive">Ins Archiv verschieben</button>`}${arch && !used ? html`<button class="bad" data-act="del">Endgültig löschen</button>` : ''}</div>${arch && used ? html`<p class="note">Diese Session gehört zu ${plural(used, 'Training', 'Trainings')} im Verlauf und bleibt deshalb im Archiv.</p>` : ''}`,
     handlers: {
       dup: () => { const c = copy(s); edit = null; save(c); m.close(); go(`plan/${c.id}`); toast('Session dupliziert'); },
-      copy: el => { const c = copy(s, { week: el.dataset.k }); save(c); syncAssignment(); m.close(); tab = el.dataset.k; go(`plan/${c.id}`); toast('Session kopiert'); },
-      archive: () => { save({ ...s, week: 'ARCHIVE' }); syncAssignment(); m.close(); go('plan'); toast('Ins Archiv verschoben', { label: 'Rückgängig', run: () => { save(s); syncAssignment(); } }); },
-      restore: () => { save({ ...s, week: 'A' }); syncAssignment(); m.close(); toast('Session wiederhergestellt'); },
+      copy: el => { const c = copy(s, { week: el.dataset.k }); save(c); m.close(); tab = el.dataset.k; go(`plan/${c.id}`); toast('Session kopiert'); },
+      archive: () => { save({ ...s, week: 'ARCHIVE' }); m.close(); go('plan'); toast('Ins Archiv verschoben', { label: 'Rückgängig', run: () => save(s) }); },
+      restore: () => { save({ ...s, week: 'A' }); m.close(); toast('Session wiederhergestellt'); },
       del: async () => { m.close(); if (await confirmSheet({ title: 'Session löschen?', text: 'Sie wurde nie trainiert und wird endgültig entfernt.', confirm: 'Session löschen', danger: true })) { store.remove('sessions', s.id); go('plan'); } },
     } });
   },
 };
-export { syncAssignment };
 export default {
   mount(el, [id]) {
     root = el; curId = id || null;

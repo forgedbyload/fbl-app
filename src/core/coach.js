@@ -1,7 +1,7 @@
 // Verbindet die reine Trainingslogik (engine/) mit den Daten im Store.
 import { store } from './app-store.js';
 import { DEFAULT_RACK } from '../config.js';
-import { currentWeek } from './workout.js';
+import { currentWeek, weekSince } from './workout.js';
 import { localDate, weekdayOf, WEEKDAYS, weekStart, addDays } from '../engine/util.js';
 import { recommend } from '../engine/progression.js';
 import { learnTiming, estimate } from '../engine/duration.js';
@@ -18,6 +18,7 @@ const keep = (key, tables, fn) => {
 
 export const workouts = () => keep('wo', [2, 3], () => groupWorkouts(store.get('set_log'), store.get('training_log')));
 export const week = () => currentWeek(store.get('training_log').length, store.setting('week_cycle', {}));
+const since = () => weekSince(store.get('training_log'), store.setting('week_cycle', {}));
 export const equipment = () => store.setting('equipment', ['dumbbell', 'kettlebell', 'bench']);
 export function rackFor(load) {
   const r = { ...DEFAULT_RACK, ...store.setting('rack', {}) };
@@ -43,13 +44,14 @@ export function recommendFor(ex, mode, load = null, excludeWorkout = null) {
 
 /** Kontext für den Planer; `over` ergänzt minutes, base, mode, dupMode und einmalige Einschränkungen. */
 export function planContext({ settings = {}, ...over } = {}) {
-  const p = store.params();
+  const p = store.params(), archived = store.setting('archived', []);
+  const excluded = [...(settings.excluded || store.setting('excluded', [])), ...archived];
   return {
-    date: localDate(), now: new Date(), mode: 'generate', base: null, dupMode: null,
+    weekSince: since(), date: localDate(), now: new Date(), mode: 'generate', base: null, dupMode: null,
     exercises: store.exercises(), sets: store.get('set_log'), workouts: store.get('training_log'),
     sessions: store.get('sessions').filter(s => s.week === 'A' || s.week === 'B'), week: week(), params: p, timing: timing(),
     feedback: store.setting('feedback', {}),
-    settings: { equipment: equipment(), excluded: store.setting('excluded', []), preferred: store.setting('preferred', []), locked: [], priorities: p.priorities, targets: p.targets, rack: rackMap(), ...settings },
+    settings: { equipment: equipment(), preferred: store.setting('preferred', []), locked: [], priorities: p.priorities, targets: p.targets, rack: rackMap(), ...settings, excluded },
     ...over,
   };
 }
@@ -63,6 +65,17 @@ export function learn(changes) {
   return store.saveSetting('feedback', f);
 }
 
+/** week_assignment der Übungen aus dem Plan ableiten (Badge in der Bibliothek). */
+export function syncAssignment() {
+  const use = new Map(), rows = [];
+  for (const s of store.get('sessions')) if (s.week === 'A' || s.week === 'B') for (const c of s.exercise_ids || []) { const id = c.exercise_id || c; use.set(id, new Set([...(use.get(id) || []), s.week])); }
+  for (const e of store.get('exercises')) {
+    const next = [...(use.get(e.id) || [])].sort();
+    if (next.join() !== [...(e.week_assignment || [])].sort().join()) rows.push({ ...e, week_assignment: next.length ? next : null });
+  }
+  if (rows.length) store.putMany('exercises', rows);
+}
+
 /** Heute sinnvolle Plan-Sessions: heutiger Wochentag, sonst verpasste dieser Woche, sonst die nächste. */
 export function agenda(date = localDate()) {
   const w = week(), today = WEEKDAYS.indexOf(weekdayOf(date)), start = weekStart(date);
@@ -70,6 +83,6 @@ export function agenda(date = localDate()) {
   const done = workouts().filter(x => x.date >= start && x.date <= date);
   const doneIds = new Set(done.map(x => x.session_id)), open = plan.filter(s => !doneIds.has(s.id));
   const day = s => WEEKDAYS.indexOf(s.weekday);
-  const now = open.filter(s => day(s) === today), missed = open.filter(s => day(s) < today), next = open.filter(s => day(s) > today);
+  const now = open.filter(s => day(s) === today), from = since(), missed = open.filter(s => day(s) < today && (!from || addDays(start, day(s)) > from)), next = open.filter(s => day(s) > today);
   return { week: w, plan, done, today: now, missed, next, main: now[0] || missed.at(-1) || next[0] || plan[0] || null, days: WEEKDAYS.map((d, i) => ({ day: d, date: addDays(start, i), planned: plan.filter(s => s.weekday === d), done: done.filter(x => x.date === addDays(start, i)) })) };
 }

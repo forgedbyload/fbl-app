@@ -16,10 +16,10 @@ const why = (code, data) => ({ code, text: explain(code, data) });
 const isActive = s => s.week === 'A' || s.week === 'B';
 
 /** Diese Woche ausgelassene Plan-Sessions (Wochentag vorbei, kein Training dazu erfasst). */
-export function missedSessions({ sessions, workouts = [], sets = [], week, date }) {
+export function missedSessions({ sessions, workouts = [], sets = [], week, date, since = null }) {
   const from = weekStart(date), today = WEEKDAYS.indexOf(weekdayOf(date));
   const done = new Set([...workouts.filter(w => w.date >= from && w.date <= date), ...sets.filter(s => s.session_date >= from && s.session_date <= date)].map(x => x.session_id));
-  return sessions.filter(s => s.week === week && isActive(s) && s.dup_mode !== 'flexibility' && WEEKDAYS.indexOf(s.weekday) < today && !done.has(s.id))
+  return sessions.filter(s => s.week === week && isActive(s) && s.dup_mode !== 'flexibility' && WEEKDAYS.indexOf(s.weekday) < today && !done.has(s.id) && (!since || addDays(from, WEEKDAYS.indexOf(s.weekday)) > since))
     .sort((a, b) => WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday));
 }
 
@@ -53,7 +53,7 @@ function prepare(ctx) {
   const prob = hasHistory || trainedDays.size ? clamp(perWeek / Math.max(1, plannedDays), 0.1, 0.95) : 0.7;
   const upcoming = planned.filter(s => WEEKDAYS.indexOf(s.weekday) > wi && s.id !== base?.id && s.dup_mode !== 'flexibility');
   const coming = plannedVolume({ sessions: upcoming, exMap, params });
-  const missed = missedSessions({ sessions, workouts, sets, week, date }).filter(s => s.id !== base?.id);
+  const missed = missedSessions({ sessions, workouts, sets, week, date, since: ctx.weekSince }).filter(s => s.id !== base?.id);
 
   const prio = GROUP_KEYS.map(g => { const p = params.priorities[g] ?? 1; return p <= 0 ? 0 : 1 + (p - 1) * W.priority; });
   const target = GROUP_KEYS.map(g => params.targets[g]);

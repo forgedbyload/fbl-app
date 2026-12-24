@@ -3,8 +3,10 @@ import { html, render, on, icon, sheet, confirmSheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
 import { uid } from '../../core/workout.js';
 import { setsOf } from '../../core/coach.js';
+import { fmt } from '../../engine/util.js';
 import { MODES, go, thumb, fillMedia } from '../common.js';
 import { editNote } from './training.js';
+import { active } from '../active.js';
 import { GROUPS, REGIONS, PATTERNS, MUSCLES, LOADS, NEEDS, TRACKING, resolveMeta } from '../../engine/taxonomy.js';
 
 let root, off, q = '', region = '', cur = null;
@@ -43,7 +45,8 @@ function detail(id) {
       ${line('Hauptmuskeln', m.primary.map(g => GROUPS[g]).join(', '))}${line('Nebenmuskeln', m.secondary.map(g => GROUPS[g]).join(', '))}
       ${line('Im Detail', (e.muscle_groups_anatomical || []).map(x => MUSCLES[x]?.[0] || x).join(', '))}${line('Bewegung', (e.movement_patterns || []).map(x => PATTERNS[x] || x).join(', '))}
       ${line('Gewicht', LOADS[m.load])}${line('Benötigt', m.needs.map(x => NEEDS[x] || x).join(', '))}${line('Einseitig', m.unilateral ? 'Ja, Wiederholungen je Seite' : '')}${line('Modi', (e.dup_modes || []).map(x => MODES[x]).join(', '))}
-    </div></section>`);
+    </div></section>
+    ${e.strength_weights?.length ? html`<section class="block"><h2>Arbeitsgewicht und Rekord</h2><div class="list">${e.strength_weights.map(s => line(LOADS[s.type] || s.type, `${s.working_weight ? `${fmt(s.working_weight, 2)} kg` : '–'}, Rekord ${s.personal_record ? `${fmt(s.personal_record, 2)} kg` : '–'}`))}</div></section>` : ''}`);
   fillMedia(root.querySelector('.media'), e);
 }
 
@@ -74,6 +77,7 @@ function drawForm() {
     <div class="field"><span>Erfassung</span>${chips('tracking', TRACKING, [meta.tracking])}</div>
     <label class="switch"><span>Einseitig, Wiederholungen je Seite</span><input type="checkbox" data-change="uni" ${meta.unilateral ? html`checked` : ''}></label>
     <div class="field"><span>Wie stark ermüdet die Übung?</span><div class="seg">${[[.3, 'Wenig'], [.6, 'Mittel'], [.85, 'Stark']].map(([v, l]) => html`<button type="button" data-act="fat" data-v="${v}" aria-pressed="${String(Math.abs(meta.fatigue - v) <= .14)}">${l}</button>`)}</div></div>
+    <details><summary class="link">Arbeitsgewicht und Rekord je Gerät</summary><div class="sw"><span></span><span class="note">Arbeit, kg</span><span class="note">Rekord, kg</span>${Object.entries(LOADS).filter(([k]) => /^(barbell|dumbbell|kettlebell)/.test(k)).map(([k, l]) => { const s = (e.strength_weights || []).find(x => x.type === k) || {}; return html`<span>${l}</span>${['working_weight', 'personal_record'].map(f => html`<input class="input" inputmode="decimal" data-change="sw" data-k="${k}" data-f="${f}" value="${s[f] ?? ''}" aria-label="${l}, ${f === 'personal_record' ? 'Rekord' : 'Arbeitsgewicht'} in kg">`)}`; })}</div></details>
     <details><summary class="link">Einzelne Muskeln (für die Detailansicht)</summary>${chips('muscle_groups_anatomical', MUSCLES, e.muscle_groups_anatomical || [])}</details>
     ${form.isNew ? '' : html`<button class="btn danger" data-act="del">${setsOf(e.id).length ? 'Übung archivieren' : 'Übung löschen'}</button>`}</div>
     <div class="sticky-foot"><button class="btn" data-act="back">Abbrechen</button><button class="btn primary" data-act="save">Übung speichern</button></div>`);
@@ -95,6 +99,12 @@ const H = {
   pin: () => { const p = store.setting('pins', []), id = cur[0]; store.saveSetting('pins', p.includes(id) ? p.filter(x => x !== id) : [...p, id]); toast(p.includes(id) ? 'Nicht mehr angeheftet' : 'Übung angeheftet'); },
   note: () => editNote(store.exMap().get(cur[0])),
   name: el => { form.e.name = el.value; },
+  sw: el => {
+    const n = parseFloat(el.value.replace(',', '.')), v = n > 0 && n <= 500 ? n : null, { k, f } = el.dataset; el.value = v ?? '';
+    const list = (form.e.strength_weights || []).map(x => ({ ...x })); let s = list.find(x => x.type === k);
+    if (!s) list.push(s = { type: k, working_weight: null, personal_record: null });
+    s[f] = v; const out = list.filter(x => x.working_weight || x.personal_record); form.e.strength_weights = out.length ? out : null;
+  },
   uni: el => { form.meta.unilateral = el.checked; form.touched = true; },
   fat: el => { form.meta.fatigue = +el.dataset.v; form.touched = true; drawForm(); },
   file: async el => { try { form.media = await readMedia(el.files[0]); drawForm(); } catch (e) { toast(e.message); } },
@@ -120,6 +130,7 @@ const H = {
     form = null; toast('Übung gespeichert'); go(`uebungen/${e.id}`);
   },
   del: async () => {
+    if (active.draft?.items.some(i => i.exercise_id === form.e.id)) { toast('Diese Übung gehört zum laufenden Training. Beende es zuerst.'); return; }
     const e = form.e, has = setsOf(e.id).length, inPlan = store.get('sessions').filter(s => (s.week === 'A' || s.week === 'B') && (s.exercise_ids || []).some(c => (c.exercise_id || c) === e.id));
     if (!(await confirmSheet({ title: has ? 'Übung archivieren?' : 'Übung löschen?', text: `${has ? 'Dein Verlauf bleibt erhalten, die Übung wird nur ausgeblendet.' : 'Die Übung wurde nie trainiert und wird endgültig gelöscht.'}${inPlan.length ? ` Sie steht noch in ${inPlan.length} geplanten Sessions und wird dort entfernt.` : ''}`, confirm: has ? 'Übung archivieren' : 'Übung löschen', danger: !has }))) return;
     if (inPlan.length) store.putMany('sessions', inPlan.map(s => ({ ...s, exercise_ids: s.exercise_ids.filter(c => (c.exercise_id || c) !== e.id) })));

@@ -66,7 +66,12 @@ export function sheet({ title = '', content = '', handlers = {}, onClose, classN
     },
   };
   on(el, { ...handlers, __close: () => api.close() });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape') api.close(); });
+  el.addEventListener('keydown', e => { 
+    if (e.key === 'Escape') { e.stopPropagation(); api.close(); }
+    if (e.key !== 'Tab') return; // Fokus bleibt im Sheet
+    const f = [...el.querySelectorAll('button, input, textarea, a[href]')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0)?.focus(); }
+  });
   document.body.append(el);
   open.push(api);
   settled(() => { if (!closed) { history.pushState({ sheet: true }, ''); pushed = true; } });

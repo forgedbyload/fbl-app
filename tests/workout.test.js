@@ -70,3 +70,11 @@ test('Altbestand: Sätze ohne workout_id finden ihr Training; Mehrdeutiges bleib
 test('Planwoche wechselt wie bisher nach sechs Trainings', () => {
   assert.deepEqual([0, 5, 6, 11, 12, 48].map(n => W.currentWeek(n)), ['A', 'A', 'B', 'B', 'A', 'A']); assert.equal(W.currentWeek(0, { shift: 6 }), 'B');
 });
+test('nach dem Wechsel der A/B-Woche gelten frühere Wochentage nicht als verpasst', async () => {
+  const { weekSince } = await import('../src/core/workout.js'), { missedSessions } = await import('../src/engine/planner.js');
+  const logs = ['01', '02', '03', '04', '05', '08'].map(d => ({ date: `2030-05-${d}`, created_at: d })); // 6. Training am Mittwoch, 8. Mai
+  assert.equal(weekSince(logs), '2030-05-08'); assert.equal(weekSince([...logs, { date: '2030-05-09' }]), '2030-05-08'); assert.equal(weekSince(logs.slice(0, 3)), null);
+  const sessions = ['mo', 'mi', 'do'].map(weekday => ({ id: weekday, week: 'B', weekday, dup_mode: 'hyper', exercise_ids: [{ exercise_id: 'x', sets: 1 }] }));
+  const q = o => missedSessions({ sessions, week: 'B', date: '2030-05-10', ...o }).map(s => s.id);
+  assert.deepEqual(q(), ['mo', 'mi', 'do']); assert.deepEqual(q({ since: '2030-05-08' }), ['do']);
+});

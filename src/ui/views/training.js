@@ -134,7 +134,7 @@ const H = {
   less: () => A.shiftTimer(-15), moreT: () => A.shiftTimer(15), skip: () => A.stopTimer(),
   work: el => {
     const { it, s } = find(el);
-    A.startTimer('work', +el.dataset.secs, () => { if (ex(it).m.tracking === 'time') { if (A.completeSet(it, s)) scrollToNext(); } else openValues(it, s); });
+    A.startTimer('work', +el.dataset.secs, () => { if (!D()?.items.includes(it) || !it.sets.includes(s)) return; if (ex(it).m.tracking === 'time') { if (A.completeSet(it, s)) scrollToNext(); } else openValues(it, s); });
   },
   prev: () => { D().at--; A.active.save(); },
   next: () => {

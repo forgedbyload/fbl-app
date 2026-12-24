@@ -83,7 +83,7 @@ const H = {
     const r = plan.redistribute[+el.dataset.i], s = store.byId('sessions', r.session_id); if (!s) return;
     const list = (s.exercise_ids || []).map(c => ({ ...c })), hit = list.find(c => store.exMap().get(c.exercise_id)?.m.primary.includes(r.group));
     if (hit) list.forEach(c => { if (c === hit || (hit.superset_group && c.superset_group === hit.superset_group)) c.sets = Math.min(6, c.sets + r.sets); });
-    else { const from = plan.removed.find(x => x.group === r.group) || {}; const e = from.exercise_id || store.exercises().find(x => x.m.primary[0] === r.group && !store.setting('excluded', []).includes(x.id))?.id; if (!e) return; list.push({ exercise_id: e, sets: r.sets }); }
+    else { const from = plan.removed.find(x => x.group === r.group) || {}; const e = from.exercise_id || store.exercises().find(x => x.m.primary[0] === r.group && !store.setting('archived', []).includes(x.id) && !store.setting('excluded', []).includes(x.id))?.id; if (!e) return; list.push({ exercise_id: e, sets: r.sets }); }
     store.put('sessions', { ...s, exercise_ids: list, title: autoTitle(s.dup_mode, list.map(c => c.exercise_id)) });
     st.applied.add(r.group + r.session_id); draw(); toast('Plan geändert', { label: 'Rückgängig', run: () => { store.put('sessions', s); st.applied.delete(r.group + r.session_id); draw(); } });
   },

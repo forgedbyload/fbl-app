@@ -144,6 +144,12 @@ export function toLog(d, now = new Date()) {
 }
 
 /** Aktuelle Planwoche: wechselt wie bisher nach jeweils `every` Trainings; `shift` = manuelle Verschiebung. */
+/** Tag, an dem die aktuelle A/B-Woche begonnen hat (null = unbekannt). Frühere Wochentage gelten nicht als verpasst. */
+export function weekSince(logs, { every = 6, shift = 0, since = null } = {}) {
+  const sorted = [...logs].sort((a, b) => (a.date + (a.created_at || '')).localeCompare(b.date + (b.created_at || '')));
+  const auto = sorted[sorted.length - 1 - ((logs.length + shift) % every)]?.date || null;
+  return [auto, since].filter(Boolean).sort().at(-1) || null;
+}
 export function currentWeek(count, { every = 6, shift = 0 } = {}) {
   return Math.floor((count + shift) / every) % 2 === 0 ? 'A' : 'B';
 }
