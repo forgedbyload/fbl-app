@@ -59,3 +59,6 @@ Neue Sätze belegen auch nach Jahren nur wenige Megabyte. Beim Verkehr wächst d
 
 ## Mögliche nächste Schritte
 Siehe Fahrplan in [stand.md](stand.md).
+
+## Teilabgleich
+`sync_state()` liefert je Tabelle Anzahl, jüngste Änderung und eine Prüfsumme der Änderungszeiten. Stimmt alles mit dem letzten Stand überein, lädt die App nichts. Sonst holt sie nur Zeilen ab der letzten Änderung minus fünf Minuten. Passt die Anzahl danach nicht zu den bekannten IDs, wurde anderswo gelöscht, und die Tabelle wird ganz geladen. Einmal pro Woche und bei «Jetzt abgleichen» lädt sie immer alles. Ohne Migration 006 gilt der volle Abgleich.

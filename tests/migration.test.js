@@ -184,3 +184,56 @@ test('Konten verwalten: Übersicht, Testkonto löschen, Hauptkonto geschützt', 
   await db.exec(sql('005_rollback.sql'));
   await as(db, 'authenticated', U1, async () => assert.equal((await rows(db, 'select * from set_log')).length, 4));
 });
+
+// ── 006 und 007: Beta-Betrieb ─────────────────────────
+const clean = async () => { const m = await multi(); await m.db.exec(`delete from set_log where weight_kg < 0 or reps < 0`); return m.db; };
+test('006 begrenzt auf vier Konten, auch für neue Anmeldungen', async () => {
+  const db = await clean(); await db.exec(sql('006_beta.sql')); await db.exec(sql('006_beta.sql'));
+  const free = () => as(db, 'anon', '', async () => (await rows(db, 'select free_seats() n'))[0].n);
+  assert.equal(await free(), 3);
+  for (const i of [2, 3, 4]) await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a${i}', 'k${i}@example.com')`);
+  assert.equal(await free(), 0);
+  await assert.rejects(db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a5', 'k5@example.com')`), /vergeben/);
+  await db.query(`select delete_account('k4@example.com')`); assert.equal(await free(), 1, 'gelöschtes Konto gibt den Platz frei');
+  await as(db, 'anon', '', async () => { for (const f of ['sync_state()', 'export_accounts()', 'limit_accounts()']) await assert.rejects(db.query(`select ${f}`)); });
+});
+test('sync_state zählt nur eigene Zeilen und bemerkt jede Änderung', async () => {
+  const db = await clean(); await db.exec(sql('006_beta.sql')); await second(db);
+  const state = u => as(db, 'authenticated', u, async () => (await rows(db, 'select sync_state() s'))[0].s);
+  const a = await state(U1), b = await state(U2);
+  assert.ok(a.set_log.n > 0 && a.set_log.at); assert.equal(b.set_log.n, 0); assert.equal(b.set_log.at, null);
+  assert.deepEqual(await state(U1), a);
+  await db.exec(`update sessions set title = 'neu' where id = '${S1}'`);
+  const c = await state(U1); assert.notEqual(c.sessions.sum, a.sessions.sum); assert.deepEqual(c.set_log, a.set_log);
+});
+test('Tägliche Sicherung: alle Konten, Wiederherstellen ergänzt nur Fehlendes', async () => {
+  const db = await clean(); await second(db); await db.exec(sql('006_beta.sql'));
+  assert.equal((await rows(db, 'select * from backup.list()')).length, 2);
+  const full = `select id, exercise_id, weight_kg, reps, user_id, updated_at from set_log order by id`, before = await rows(db, full);
+  await db.exec(`delete from set_log; update sessions set title = 'behalten' where id = '${S1}'`);
+  const r = (await rows(db, `select backup.restore('konto1@example.com', current_date) r`))[0].r;
+  assert.equal(r.set_log, before.length); assert.equal(r.sessions, 0);
+  assert.deepEqual(await rows(db, full), before); assert.equal((await rows(db, `select title t from sessions where id='${S1}'`))[0].t, 'behalten');
+  await db.exec(`insert into backup.snapshots (day, user_id, data) values (current_date - 40, '${U1}', '{}'), (current_date - 5, '${U1}', '{}')`);
+  await db.exec('select backup.take()'); assert.equal((await rows(db, `select 1 from backup.snapshots where user_id='${U1}'`)).length, 2, 'älter als 30 Tage ist weg');
+  await as(db, 'authenticated', U1, async () => { assert.equal((await rows(db, 'select export_accounts() x'))[0].x.length, 2); await assert.rejects(db.query('select * from backup.snapshots'), /permission denied/); });
+  await as(db, 'authenticated', U2, () => assert.rejects(db.query('select export_accounts()'), /Hauptkonto/));
+  await db.exec(sql('006_rollback.sql')); assert.ok((await rows(db, 'select 1 from backup.snapshots')).length);
+});
+test('007 trennt Dateien nach Konto und begrenzt den Platz', async () => {
+  const db = await clean(); await second(db);
+  await db.exec(`create schema storage; grant usage on schema storage to authenticated, anon;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, metadata jsonb, unique (bucket_id, name));
+    alter table storage.objects enable row level security; grant all on storage.objects to authenticated, anon;`);
+  await db.exec(sql('007_storage.sql')); await db.exec(sql('007_storage.sql'));
+  const put = (u, size = 1) => db.exec(`insert into storage.objects (bucket_id, name, metadata) values ('media', '${u}/' || gen_random_uuid(), '{"size":${size}}')`);
+  await as(db, 'authenticated', U1, () => put(U1));
+  await as(db, 'authenticated', U2, async () => {
+    assert.equal((await rows(db, 'select 1 from storage.objects')).length, 0);
+    await assert.rejects(put(U1), /row-level security/);
+    await put(U2, 50000000); await assert.rejects(put(U2), /row-level security/, 'Platz voll');
+    assert.equal((await rows(db, `delete from storage.objects where name like '${U1}%' returning 1`)).length, 0);
+  });
+  await as(db, 'anon', '', async () => { assert.equal((await rows(db, 'select 1 from storage.objects')).length, 0); await assert.rejects(put(U1), /row-level security/); });
+});

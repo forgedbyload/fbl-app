@@ -12,15 +12,26 @@ Supabase (PostgreSQL, Frankfurt). Das Schema liegt in `supabase/migrations/`.
 | `004_rollback.sql` | macht 004 rückgängig | verwirft nur die Angaben aus 004 |
 | `005_multiuser.sql` | mehrere Konten, jedes sieht nur eigene Daten | additiv, mehrfach ausführbar, **vor** dem zweiten Konto ausführen |
 | `005_rollback.sql` | macht 005 rückgängig | bricht ab, sobald ein zweites Konto Daten hat |
+| `006_beta.sql` | höchstens vier Konten, Teilabgleich, Tagessicherung | additiv, mehrfach ausführbar |
+| `006_rollback.sql` | macht 006 rückgängig | gesammelte Sicherungen bleiben |
+| `007_storage.sql` | Animationen im Dateispeicher | additiv, mehrfach ausführbar |
 
-Stand der produktiven Datenbank: 001, 002 und 004, ausgeführt am 24.12.2026. Alle Zeilen stimmten danach mit der Sicherung überein.
+Stand der produktiven Datenbank: 001, 002, 004 und 005, ausgeführt am 24.12.2026. Alle Zeilen stimmten danach mit der Sicherung überein.
 
-## Testkonten (nach 005)
-- **Anlegen:** Supabase-Dashboard → **Authentication** → **Users** → **Add user** → **Create new user**. E-Mail und Startpasswort eingeben, **Auto Confirm User** eingeschaltet lassen. Die Person meldet sich in der App an und ändert das Passwort unter Einstellungen → Konto. Eine Bestätigungs-Mail braucht es nicht.
+## Konten
+- **Höchstzahl:** das Hauptkonto und drei weitere. Die Zahl steht in `max_accounts()` (006) und gilt für die App und das Dashboard.
+- **Selbst anlegen:** Anmeldeseite → «Neues Konto erstellen». Danach wählt man Kurzhanteln, Langhantel oder Kettlebell und erhält passende Übungen und einen Ganzkörperplan für drei Tage. Dafür muss unter **Authentication** → **Sign In / Providers** die Registrierung eingeschaltet und «Confirm email» ausgeschaltet sein: Der eingebaute Mailversand von Supabase stellt nur an Mitglieder der Organisation zu. Eingegebene Adressen sind damit ungeprüft.
+- **Von Hand anlegen:** **Authentication** → **Users** → **Add user** → **Create new user**, **Auto Confirm User** eingeschaltet lassen.
 - **Übersicht:** im SQL-Editor `select * from account_overview();`
-- **Löschen mit allen Daten:** `select delete_account('test1@example.com');` Der Knopf «Delete user» im Dashboard verweigert Konten mit Daten, damit kein Verlauf versehentlich verschwindet. Das älteste Konto ist zusätzlich geschützt.
-- Die öffentliche Registrierung bleibt ausgeschaltet (**Authentication** → **Sign In / Providers**).
-- Pro Konto sind 50 MB Animationen erlaubt. `npm run backup` sichert nur das Konto aus `.env`.
+- **Löschen mit allen Daten:** `select delete_account('test1@example.com');` Der Platz wird wieder frei. Eigene Animationen des Kontos bleiben im Dateispeicher und werden dort von Hand gelöscht (Ordner mit der Konto-ID). Das älteste Konto ist geschützt, und «Delete user» im Dashboard verweigert Konten mit Daten.
+
+## Sicherung aller Konten (006)
+- Täglich um 03:15 UTC hält `backup.take()` den Stand jedes Kontos in der Datenbank fest, 30 Tage lang, ohne Bilder. Übersicht: `select * from backup.list();`
+- Zurückholen: `select backup.restore('name@example.com', '2027-01-15');` ergänzt fehlende Zeilen und ändert vorhandene nicht.
+- Gegen den Verlust des ganzen Projekts hilft nur eine Kopie ausserhalb. `npm run backup` sichert das eigene Konto vollständig, dazu die Trainingsdaten aller Konten (`accounts.json`).
+
+## Animationen im Dateispeicher (007)
+Bucket `media`, privat, Pfad `<Konto>/<Übung>`, 6 MB je Datei, 50 MB je Konto. Bestand übertragen: `npm run media -- --from backups/<Datum> --upload`. Jede Datei wird zur Kontrolle zurückgelesen. Die App sucht zuerst im Dateispeicher, dann in `exercise_media`, dann in `gif_base64`.
 
 ## Migration ausführen
 Vor der Umstellung muss die aktuelle App veröffentlicht und auf jedem Gerät einmal geöffnet und aktualisiert sein. Ältere Fassungen würden beim Umstieg Sätze wieder hochladen, die ein anderes Gerät inzwischen gelöscht hat.

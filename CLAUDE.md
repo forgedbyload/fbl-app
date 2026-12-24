@@ -162,7 +162,7 @@ Wide Push-Up:
 
 ## Supabase Datenbankschema
 
-Massgebend sind die Dateien in `supabase/migrations/`, erklärt in `docs/datenbank.md`. Produktiv laufen 001, 002 und 004 (seit 24.12.2026). 003 ist optional und löscht Original-GIFs. 005 trennt mehrere Konten und ist geschrieben und getestet, aber noch nicht ausgeführt. Vorher kein zweites Konto anlegen.
+Massgebend sind die Dateien in `supabase/migrations/`, erklärt in `docs/datenbank.md`. Produktiv laufen 001, 002 und 004 (seit 24.12.2026). 003 ist optional und löscht Original-GIFs. 005 trennt mehrere Konten und läuft ebenfalls seit 24.12.2026. 006 (Höchstzahl Konten, Teilabgleich, Tagessicherung) und 007 (Dateispeicher) sind geschrieben und getestet, aber noch nicht ausgeführt. Beide müssen vor der nächsten Veröffentlichung laufen.
 
 ---
 

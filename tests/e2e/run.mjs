@@ -140,7 +140,9 @@ await scenario('Eigene Animation wird vollständig hochgeladen', 2, async ({ pag
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await go(`#/uebungen/${uuid(2)}/bearbeiten`); await page.setInputFiles('input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: png });
   await page.waitForSelector('.small-media img'); await page.click('[data-act=save]'); await page.waitForTimeout(1800); await synced();
-  const m = [...fake.T.exercise_media.values()][0]; assert.equal(m.bytes, png.length); assert.match(m.sha256, /^[0-9a-f]{64}$/);
+  const f = fake.files.get(uuid(2)); assert.equal(f.mime, 'image/png'); assert.ok(f.body.equals(png), 'Datei kommt unverändert an');
+  // Zweites Gerät: lokale Kopie weg, die App lädt sie aus dem Dateispeicher
+  assert.equal(await page.evaluate(async id => { const { store } = await import('./src/core/app-store.js'); const { remote } = await import('./src/core/api.js'); const m = await remote.media(id, 2); return m.mime + atob(m.data).length + !!store; }, uuid(2)), `image/png${png.length}true`);
 });
 
 await scenario('Zweites Fenster übernimmt, ohne Daten zu überschreiben', 2, async ({ page, ctx }) => {
@@ -313,9 +315,35 @@ await scenario('Kontowechsel nimmt keine fremden Daten mit, Passwort ändern', 2
   await signIn(); await page.click('.sheet [data-act=__close]'); await page.waitForTimeout(400);
   assert.equal(await page.evaluate(() => Object.values(localStorage).some(v => v.includes('zwei@'))), false, 'Abbruch meldet nicht um');
   Object.values(fake.T).forEach(t => t.clear()); // Konto 2 ist auf dem Server leer
-  await signIn(); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('.v-heute'); await synced();
+  await signIn(); await page.click('.sheet [data-act=ok]'); await page.waitForSelector('.setup'); await synced();
   assert.equal(await page.evaluate(async () => (await import('./src/core/app-store.js')).store.get('set_log').length), 0);
   assert.ok(Object.values(fake.T).every(t => t.size === 0), 'nichts von Konto 1 übertragen');
+});
+await scenario('Neues Konto: Plätze, Geräte wählen, Plan steht bereit', 2, async ({ page, fake, synced }) => {
+  await page.evaluate(async () => (await import('./src/app.js')).showLogin()); await page.click('#toSignup');
+  await page.waitForFunction(() => /3 Plätze/.test(document.querySelector('#seats')?.textContent));
+  await page.fill('[name=email]', 'test@example.com'); await page.fill('[name=password]', 'ein-langes-passwort'); await page.click('form .primary');
+  await page.waitForFunction(() => /schon ein Konto/.test(document.querySelector('#loginErr').textContent));
+  Object.values(fake.T).forEach(t => t.clear()); await page.fill('[name=email]', 'neu@example.com'); await page.click('form .primary');
+  await page.waitForSelector('.setup'); assert.ok(await page.isDisabled('#create'));
+  await page.click('[data-k=kettlebell]'); await page.click('[data-k=barbell]'); await page.click('[data-k=kettlebell]'); await page.click('[data-k=kettlebell]');
+  await page.click('#create'); await page.waitForSelector('.v-heute .week'); await synced();
+  assert.equal(fake.T.sessions.size, 6); assert.ok(fake.T.exercises.size > 60); assert.deepEqual(fake.T.user_settings.get('equipment').value, ['barbell', 'kettlebell']);
+  assert.ok([...fake.T.sessions.values()].every(s => s.exercise_ids.length >= 3 && s.exercise_ids.every(i => fake.T.exercises.has(i.exercise_id))));
+  assert.ok([...fake.T.exercises.values()].every(e => e.meta.needs.every(n => ['barbell', 'kettlebell'].includes(n))));
+  await page.reload(); await page.waitForSelector('.v-heute .week'); assert.equal(await page.locator('.setup').count(), 0, 'Auswahl kommt nur einmal');
+  fake.seats = 0; await page.evaluate(async () => (await import('./src/app.js')).showLogin()); await page.click('#toSignup');
+  await page.waitForFunction(() => /vergeben/.test(document.querySelector('#seats').textContent)); assert.ok(await page.isDisabled('form .primary'));
+});
+await scenario('Abgleich lädt nur Geändertes und bemerkt Löschungen', 2, async ({ page, fake, synced }) => {
+  await synced(); const sync = () => page.evaluate(async () => { const { store } = await import('./src/core/app-store.js'); await store.sync(); return store.get('set_log').length; });
+  for (const t of Object.values(fake.T)) for (const r of t.values()) r.updated_at = '2026-01-01T00:00:00.000Z';
+  const [s, last] = [...fake.T.set_log.values()]; last.updated_at = '2026-02-01T00:00:00.000Z';
+  await sync(); fake.pulls.length = 0; const n = await sync(); assert.deepEqual(fake.pulls, [], 'nichts geändert, nichts geladen');
+  s.reps = 77; s.updated_at = new Date().toISOString(); await sync();
+  assert.deepEqual(fake.pulls, ['set_log neu 2']);
+  assert.equal(await page.evaluate(async id => (await import('./src/core/app-store.js')).store.byId('set_log', id).reps, s.id), 77);
+  fake.T.set_log.delete(s.id); assert.equal(await sync(), n - 1);
 });
 await browser.close(); server.close();
 console.log(failed ? `${failed} fehlgeschlagen` : 'Alle Browser-Tests bestanden'); process.exit(failed ? 1 : 0);

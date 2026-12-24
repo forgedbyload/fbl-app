@@ -2,7 +2,7 @@
 import { html, render, on, icon, confirmSheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
 import { equipment, sessionMinutes, week } from '../../core/coach.js';
-import { uid } from '../../core/workout.js';
+import { nameOf, strip, toSession } from '../../core/starter.js';
 import { startWorkout } from '../active.js';
 import { fillProgram, programById, SLOTS } from '../../engine/programs.js';
 import { localDate } from '../../engine/util.js';
@@ -11,9 +11,6 @@ import { check, rules, stairs, weekGrid } from '../planview.js';
 
 let root, off, id, wk = 'A';
 export const filled = program => fillProgram({ program, exercises: store.exercises(), sets: store.get('set_log'), equipment: equipment(), excluded: [...store.setting('excluded', []), ...store.setting('archived', [])], date: localDate() });
-const strip = l => l.map(({ slot, ...i }) => i);
-const nameOf = d => `${MODES[d.dup_mode]}, ${d.name}`;
-const toSession = (d, w) => ({ id: uid(), week: w, weekday: d.weekday, dup_mode: d.dup_mode, title: nameOf(d), exercise_ids: strip(d.exercise_ids), rest_seconds: null, work_seconds: null, created_at: new Date().toISOString() });
 const top = title => html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${title}</h1></header>`;
 
 function drawProgram(p) {

@@ -168,3 +168,32 @@ test('Andere Schlüsselreihenfolge und Zeitschreibweise des Servers sind kein Ko
   const r = mergeRow(base, local, { v: [{ exercise_id: 'a', sets: 3 }], at: '2026-01-01T10:00:00Z' });
   assert.equal(r.conflicts.length, 0); assert.equal(r.row.v[0].sets, 4);
 });
+
+/** Attrappe mit Änderungszeit und Prüfsumme wie Migration 006. */
+function deltaServer() {
+  const s = fakeServer(), all = s.all, up = s.upsert; let clock = Date.parse('2026-01-01T00:00:00Z'); s.pulls = [];
+  s.tick = ms => { clock += ms; }; s.stamp = (t, id, o = {}) => s.db[t].set(id, { ...s.db[t].get(id), id, ...o, updated_at: new Date(clock).toISOString() });
+  s.state = async () => { s.gate(); return Object.fromEntries(Object.entries(s.db).map(([t, m]) => { const a = [...m.values()].map(r => r.updated_at).sort(); return [t, { n: a.length, at: a.at(-1) || null, sum: String(a.reduce((x, d) => x + Date.parse(d), 0)) }]; })); };
+  s.all = async (t, c, since) => { const rows = await all(t, `${c},updated_at`), r = rows.filter(x => !since || x.updated_at >= since).map(({ updated_at, ...x }) => x); s.pulls.push(`${t}${since ? '+' : ''} ${r.length}`); return r; };
+  s.upsert = async (t, rows) => { await up(t, rows); rows.forEach(r => s.stamp(t, r.id)); };
+  return s;
+}
+test('Teilabgleich: zufällige Änderungen auf zwei Geräten führen zum gleichen Stand wie ein voller Abgleich', async () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    let x = seed * 7919; const rnd = n => (x = (x * 48271) % 2147483647) % n;
+    const srv = deltaServer(), dev = [await make(srv), await make(srv)];
+    for (let i = 0; i < 60; i++) {
+      const d = dev[rnd(2)], id = `s${rnd(15)}`; srv.tick(rnd(4) * 200000);
+      const k = rnd(10);
+      if (k < 5) await d.st.put('set_log', { ...(d.st.byId('set_log', id) || set(id)), reps: rnd(30) });
+      else if (k < 7) await d.st.remove('set_log', id);
+      else if (k === 7) { srv.mode = 'offline'; await d.st.sync(); srv.mode = 'ok'; }
+      else if (k === 8) dev[dev.indexOf(d)] = await make(srv, d.db); // Neustart
+      else assert.equal(await d.st.sync(), true);
+    }
+    for (let r = 0; r < 3; r++) for (const d of dev) assert.equal(await d.st.sync(), true);
+    const rows = st => Object.fromEntries(st.get('set_log').map(r => [r.id, r.reps])), want = Object.fromEntries([...srv.db.set_log.values()].map(r => [r.id, r.reps]).sort());
+    for (const d of dev) { assert.deepEqual(rows(d.st), want, `Durchlauf ${seed}`); assert.equal(d.st.status.pending, 0); }
+    srv.pulls.length = 0; await dev[0].st.sync(); assert.deepEqual(srv.pulls, [], 'unverändert: nichts laden');
+  }
+});

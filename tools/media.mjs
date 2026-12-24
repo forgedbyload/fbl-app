@@ -1,6 +1,6 @@
 // Medien-Pipeline: GIF/Bild → einheitliches animiertes WebP.
 //   node tools/media.mjs [--from <backup-ordner>] [--import <ordner>] [--out media-out] [--report] [--upload] [--license "…"] [--source "…"]
-// Ohne --upload wird nichts an die Datenbank geschickt.
+// Ohne --upload wird nichts verschickt. Ziel ist der Dateispeicher (Migration 007), nicht die Datenbank.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -87,7 +87,6 @@ async function main() {
   let api = null, exercises;
   if (has('--upload') || !from) {
     api = await (await import('./env.mjs')).connect();
-    if (has('--upload') && await api.count('exercise_media') == null) throw new Error('Tabelle exercise_media fehlt – zuerst Migration 002 ausführen.');
   }
   if (from) exercises = JSON.parse(readFileSync(path.join(from, 'exercises.json'), 'utf8'));
   else exercises = await (await api.request('exercises?select=id,name&order=name')).json();
@@ -125,12 +124,11 @@ async function main() {
   if (has('--upload')) {
     for (const r of rows) {
       if (r.problems.some(isBlocking)) { console.log(`Nicht hochgeladen: ${r.name} (${r.problems.join(', ')})`); continue; }
-      const res = await api.request('exercise_media?on_conflict=exercise_id', {
-        method: 'POST', headers: { 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify([{ exercise_id: r.ex.id, mime: r.mime, data: r.data.toString('base64'), bytes: r.bytes, width: r.width, height: r.height,
-          frames: r.frames, sha256: r.sha256, source: r.source, license: arg('--license') || 'unbekannt – nur privat' }]),
-      });
+      const res = await api.storage(`object/media/${api.userId}/${r.ex.id}`, { method: 'POST', headers: { 'content-type': r.mime, 'x-upsert': 'true' }, body: r.data });
       if (!res.ok) throw new Error(`${r.name}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+      const back = await api.storage(`object/authenticated/media/${api.userId}/${r.ex.id}`); // zur Kontrolle zurücklesen
+      const sum = createHash('sha256').update(Buffer.from(await back.arrayBuffer())).digest('hex');
+      if (!back.ok || sum !== r.sha256) throw new Error(`${r.name}: Datei kam nicht unverändert an`);
       console.log(`Hochgeladen: ${r.name}`);
     }
   }

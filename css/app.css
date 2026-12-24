@@ -57,6 +57,7 @@ body.focus .nav { display: none; }
 .btn:active { transform: scale(.98); opacity: .8; }
 .btn:disabled { opacity: .4; pointer-events: none; }
 .btn.primary { background: var(--ink); color: var(--on-ink); }
+.btn.pick[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
 .btn.big { min-height: 56px; font-size: 16.5px; width: 100%; }
 .btn.danger { color: var(--bad); }
 .btn.slim { min-height: 44px; font-size: 14px; padding: 0 14px; }

@@ -41,14 +41,15 @@ function draw() {
     <section class="block"><h2>Meine Geräte</h2><div class="chips">${Object.entries(NEEDS).map(([k, l]) => html`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${String(equipment().includes(k))}">${l}</button>`)}</div>
       <details ${Object.keys(NEEDS_MORE).some(k => equipment().includes(k)) ? html`open` : ''}><summary class="link">Weitere Geräte</summary><div class="chips">${Object.entries(NEEDS_MORE).map(([k, l]) => html`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${equipment().includes(k)}">${l}</button>`)}</div></details>
       <label class="field" style="margin-top:16px"><span>Vorhandene Kurzhantel-Gewichte in kg</span><textarea class="input" data-change="rack" data-k="dumbbell">${rackFor('dumbbell_2x').join('  ')}</textarea></label>
-      <label class="field" style="margin-top:12px"><span>Vorhandene Kettlebells in kg</span><input class="input" data-change="rack" data-k="kettlebell" value="${rackFor('kettlebell_1x').join('  ')}"></label></section>
+      <label class="field" style="margin-top:12px"><span>Vorhandene Kettlebells in kg</span><input class="input" data-change="rack" data-k="kettlebell" value="${rackFor('kettlebell_1x').join('  ')}"></label>
+      ${equipment().includes('barbell') ? html`<label class="field" style="margin-top:12px"><span>Langhantel, mögliche Gesamtgewichte in kg</span><textarea class="input" data-change="rack" data-k="barbell">${rackFor('barbell').join('  ')}</textarea></label>` : ''}</section>
     <section class="block"><h2>Übungsnamen aus der Bibliothek</h2><div class="seg">${[['de', 'Deutsch'], ['en', 'Englisch']].map(([k, l]) => html`<button data-act="lang" data-k="${k}" aria-pressed="${store.setting('libraryLang', 'de') === k}">${l}</button>`)}</div></section>
     <section class="block"><details><summary class="h2">Trainingslogik</summary><p class="note">Alle Vorschläge entstehen auf dem Gerät aus festen Regeln und deinem Verlauf. Die Werte sind Faustregeln und dürfen angepasst werden.</p>
       <div class="field" style="margin-top:12px"><span>Steigerung</span><div class="seg">${[['double', 'Wdh., dann Gewicht'], ['load', 'Gewicht'], ['reps', 'Wdh.']].map(([k, l]) => html`<button data-act="scheme" data-k="${k}" aria-pressed="${String(p.progression.scheme === k)}">${l}</button>`)}</div></div>
       ${NUM.map(([k, l, min, max, step, unit]) => html`<div class="row-head num-row"><span>${l}</span><span class="step"><button class="icon-btn" data-act="num" data-k="${k}" data-v="${Math.max(min, +(val(k) - step).toFixed(2))}" aria-label="${l} verringern">${icon('minus', 18)}</button><output>${fmt(val(k), 2)}${unit || ''}</output><button class="icon-btn" data-act="num" data-k="${k}" data-v="${Math.min(max, +(val(k) + step).toFixed(2))}" aria-label="${l} erhöhen">${icon('plus', 18)}</button></span></div>`)}
       <a class="link small" href="#/analyse/muskeln">Wochenziele pro Muskel ändern</a><br><button class="link small" data-act="resetEngine">Trainingslogik zurücksetzen</button>
       ${store.setting('excluded', []).length ? html`<br><button class="link small" data-act="excluded">Nie vorgeschlagene Übungen (${store.setting('excluded', []).length})</button>` : ''}</details></section>
-    <section class="block"><h2>Daten</h2><p class="note">Supabase Free erstellt keine Sicherungen. Exportiere deine Daten deshalb ab und zu.</p>
+    <section class="block"><h2>Daten</h2><p class="note">Dein Trainingsverlauf wird täglich auf dem Server gesichert und 30 Tage aufbewahrt. Eine eigene Kopie schadet trotzdem nicht.</p>
       <div class="stack" style="margin-top:12px"><button class="btn" data-act="json">Alles als JSON sichern</button><button class="btn" data-act="csv">Sätze als CSV exportieren</button><label class="btn">JSON-Sicherung einlesen<input type="file" accept=".json,application/json" data-change="import" hidden></label>
       <button class="btn" data-act="media" ${loading ? html`disabled` : ''}>${loading || 'Alle Animationen offline speichern'}</button></div></section>
     <section class="block">${PREVIEW ? '' : html`<h2>Konto</h2><p class="note">${user?.email || 'Nicht angemeldet'}</p>`}${user ? html`<div class="cols" style="margin-top:12px"><button class="btn" data-act="password">Passwort ändern</button><button class="btn danger" data-act="logout">Abmelden</button></div>` : ''}<p class="note" style="margin-top:20px">Version ${APP_VERSION}</p></section>`);
@@ -56,7 +57,7 @@ function draw() {
 }
 const H = {
   back: () => go('heute'),
-  sync: () => store.sync(),
+  sync: () => store.sync({ full: true }),
   wipePreview: async () => { if (await confirmSheet({ title: 'Vorschau zurücksetzen?', text: 'Alle Trainings und Übungen in dieser Vorschau werden gelöscht. Deine echte App ist davon nicht betroffen.', confirm: 'Zurücksetzen', danger: true })) { await store.wipe(); location.hash = '#/heute'; location.reload(); } },
   theme: el => { localStorage.setItem('fbl-theme', el.dataset.k); const l = el.dataset.k === 'light' || (el.dataset.k === 'auto' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; document.querySelector('meta[name="theme-color"]').content = l ? '#ffffff' : '#000000'; draw(); },
   flag: el => store.saveSetting(el.dataset.k, el.checked),

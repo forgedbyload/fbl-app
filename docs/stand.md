@@ -1,6 +1,6 @@
 # Stand
 
-24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten ist geprobt und wartet auf Freigabe.
+24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 sind getestet und warten auf Freigabe.
 
 ## Prüfstand
 «Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
@@ -44,7 +44,7 @@
 - Mehrere Konten, Android-Paket für den Play Store.
 
 ### Bekannte Grenzen
-- Neue Konten starten ohne Übungen. Programme und Zeitplaner funktionieren erst, wenn Übungen aus der Bibliothek übernommen sind.
+- Nur mit einer Langhantel fehlt im Startplan eine Trizepsübung, weil die Bibliothek dafür immer eine Bank verlangt.
 - Bis zur Migration 002 blieben Haltezeiten, Notizen, Satzarten, RPE, Ziele und angeheftete Übungen nur auf dem Gerät, auf dem sie entstanden sind. Die Einstellungen weisen darauf hin. Muskeln und Geräte von Bibliotheksübungen ergänzt ein zweites Gerät über den Namen, bei umbenannten Übungen gelingt das nicht.
 - Zwischen zwei Sätzen müssen mindestens 0.5 Sekunden liegen. Das verhindert, dass ein Doppeltipp den nächsten Satz mitbucht.
 - Erholung, Ermüdung und Gewichtung der Muskeln sind Faustregeln ([algorithmus.md](algorithmus.md)).
@@ -76,9 +76,9 @@ Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der T
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 22 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 24 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 197 Tests, 22 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 24.12.2026: 203 Tests, 24 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 Browser-Skripte starten nur über `tests/browser.mjs`. Das installierte Chrome löst bei jedem frischen Profil eine fehlgeschlagene Windows-Anmeldung aus und führte am 24.12.2026 achtmal zur Kontosperre.
 

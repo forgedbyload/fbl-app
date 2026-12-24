@@ -55,6 +55,28 @@ if (arg === '--restore-help') {
     manifest.tables[t] = { rows: rows.length, bytes: Buffer.byteLength(raw), sha256: sha(raw) };
     console.log(`${t.padEnd(16)} ${String(rows.length).padStart(6)} Zeilen  ${(Buffer.byteLength(raw) / 1e6).toFixed(2)} MB`);
   }
+  // Animationen aus dem Dateispeicher (eigenes Konto)
+  const files = [];
+  for (;;) {
+    const r = await api.storage('object/list/media', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prefix: api.userId, limit: 100, offset: files.length, sortBy: { column: 'name', order: 'asc' } }) });
+    if (!r.ok) { if (files.length) throw new Error(`Dateispeicher: HTTP ${r.status}`); console.log('Dateispeicher    nicht vorhanden (vor Migration 007)'); break; }
+    const page = await r.json(); files.push(...page); if (page.length < 100) break;
+  }
+  if (files.length) {
+    mkdirSync(new URL('media/', dir)); manifest.media = {};
+    for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map(async f => {
+      const r = await api.storage(`object/authenticated/media/${api.userId}/${f.name}`); if (!r.ok) throw new Error(`${f.name}: HTTP ${r.status}`);
+      const buf = Buffer.from(await r.arrayBuffer()), ext = f.metadata.mimetype.split('/')[1];
+      writeFileSync(new URL(`media/${f.name}.${ext}`, dir), buf); manifest.media[`${f.name}.${ext}`] = sha(buf);
+    }));
+    console.log(`Dateispeicher    ${files.length} Animationen`);
+  }
+  // Trainingsdaten aller Konten; der Server erlaubt das nur dem Hauptkonto
+  const ex = await api.request('rpc/export_accounts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  if (ex.ok) {
+    const raw = await ex.text(), list = JSON.parse(raw); writeFileSync(new URL('accounts.json', dir), raw);
+    manifest.accounts = { count: list.length, sha256: sha(raw) }; console.log(`Alle Konten      ${list.length} gesichert`);
+  } else console.log(ex.status === 404 ? 'Alle Konten      nicht verfügbar (vor Migration 006)' : `Alle Konten      übersprungen (HTTP ${ex.status})`);
   writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 2));
   console.log(`Gesichert in backups/${name}/ (${readdirSync(dir).length} Dateien)`);
 }

@@ -66,6 +66,8 @@ export function createStore({ db, remote, autoSync = true }) {
   const T = Object.fromEntries(TABLES.map(t => [t, new Map()]));
   const ver = Object.fromEntries(TABLES.map(t => [t, 0]));
   const dirty = new Map(), subs = new Set(), thumbs = new Map(), urls = new Map(), mimes = new Map(), memo = new Map();
+  // Stand des Servers je Tabelle beim letzten Holen: { n, at, sum, ids }. Damit genügt es, Geändertes zu laden.
+  const cursor = new Map();
   let rev = 1, schema = 1, running = null, timer = null, gen = 0, writes = Promise.resolve();
   const status = { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] };
 
@@ -119,14 +121,26 @@ export function createStore({ db, remote, autoSync = true }) {
   const schedule = (ms = 1500) => { if (!autoSync) return; clearTimeout(timer); timer = setTimeout(() => sync(), ms); };
 
   const ABORT = Object.assign(new Error('Abgleich abgebrochen'), { kind: 'abort' });
-  async function pull(alive) {
-    const next = await remote.schema(); alive();
+  const FULL_EVERY = 7 * 864e5; // einmal pro Woche trotzdem alles, als Netz gegen unbemerkte Abweichungen
+  /** Holt je Tabelle nichts, nur Geändertes oder alles. `part`: Die Zeilen sind nicht der ganze Bestand. */
+  async function fetchTable(t, next, now, full) {
+    const cols = columns(t, next).join(','), c = cursor.get(t);
+    const all = async () => { const rows = await remote.all(t, cols); return { rows, part: false, cur: now && { ...now, ids: rows.map(r => r.id), full: Date.now() } }; };
+    if (!now || !c || full || Date.now() - c.full > FULL_EVERY) return all();
+    if (c.n === now.n && c.sum === now.sum && c.ids.length === now.n) return { rows: [], part: true, cur: null };
+    if (!c.at || !now.at) return all();
+    const rows = await remote.all(t, cols, new Date(Date.parse(c.at) - 5 * 60000).toISOString()); // Überlappung für gleichzeitig laufende Schreibzugriffe
+    const ids = new Set(c.ids); rows.forEach(r => ids.add(r.id));
+    return ids.size === now.n ? { rows, part: true, cur: { ...now, ids: [...ids], full: c.full } } : all(); // Anzahl passt nicht: anderswo gelöscht
+  }
+  async function pull(alive, full) {
+    const now = await remote.state?.() || null, next = now ? 2 : await remote.schema(); alive();
     const tables = TABLES.filter(t => next >= 2 || t !== 'user_settings');
-    const data = await Promise.all(tables.map(t => remote.all(t, columns(t, next).join(','))));
-    alive();
     const up = next > schema;
+    const got = await Promise.all(tables.map(t => fetchTable(t, next, now?.[t], full || up))), data = got.map(g => g.rows);
+    alive();
     tables.forEach((t, i) => {
-      if (up && t === 'user_settings') return;
+      if ((up && t === 'user_settings') || got[i].part) return;
       const clean = [...T[t].keys()].filter(id => !dirty.has(`${t}:${id}`)).length;
       const ids = new Set(data[i].map(r => r.id)), gone = [...T[t].keys()].filter(id => !ids.has(id) && !dirty.has(`${t}:${id}`)).length;
       if ((!data[i].length && clean > 5) || (gone > 20 && gone > clean / 2)) throw new Error(`Server liefert für ${t} auffallend wenige Daten. Der Abgleich wurde abgebrochen, lokal ist alles erhalten.`);
@@ -174,7 +188,7 @@ export function createStore({ db, remote, autoSync = true }) {
         if (local && same(local, row)) continue;
         T[t].set(s.id, row); ops.push({ store: t, put: row }); hit = true;
       }
-      for (const id of [...T[t].keys()]) {
+      if (!got[i].part) for (const id of [...T[t].keys()]) {
         if (seen.has(id) || dirty.has(`${t}:${id}`)) continue; // ungesendete lokale Zeilen bleiben immer erhalten
         if (needed.has(`${t}:${id}`)) { ops.push(mark(t, id, 'upsert', null)); continue; } // offline trainiert: Übung oder Session behalten
         T[t].delete(id); ops.push({ store: t, del: id }); hit = true;
@@ -182,6 +196,8 @@ export function createStore({ db, remote, autoSync = true }) {
       if (hit) { ver[t]++; changed = true; }
     });
     if (status.conflicts.length) ops.push({ store: 'kv', put: { id: 'conflicts', value: status.conflicts.slice(-100) } });
+    // Der neue Stand gilt erst, wenn die Zeilen dazu gespeichert sind (gleiche Transaktion)
+    tables.forEach((t, i) => { if (got[i].cur) { cursor.set(t, got[i].cur); ops.push({ store: 'kv', put: { id: `cursor:${t}`, value: got[i].cur } }); } });
     await persist(ops);
     if (changed) emit('sync');
   }
@@ -221,7 +237,11 @@ export function createStore({ db, remote, autoSync = true }) {
     for (const t of [...TABLES].reverse()) {
       if (t === 'user_settings' && schema < 2) continue;
       const items = [...dirty.values()].filter(d => d.table === t && d.op === 'delete').map(d => ({ d: { ...d }, row: null }));
-      for (let i = 0; i < items.length; i += 100) await send(items.slice(i, i + 100), xs => remote.remove(t, xs.map(x => x.d.row)));
+      for (let i = 0; i < items.length; i += 100) await send(items.slice(i, i + 100), async xs => {
+        await remote.remove(t, xs.map(x => x.d.row));
+        const c = cursor.get(t), gone = new Set(xs.map(x => x.d.row));
+        if (c) { c.ids = c.ids.filter(id => !gone.has(id)); await persist([{ store: 'kv', put: { id: `cursor:${t}`, value: c } }]); }
+      });
     }
     for (const d of [...dirty.values()].filter(x => x.table === 'media')) {
       const m = await db.get('media', d.row);
@@ -240,7 +260,7 @@ export function createStore({ db, remote, autoSync = true }) {
   }
 
   /** Abgleich: erst holen und zusammenführen, dann senden. Läuft nie doppelt. */
-  function sync() {
+  function sync({ full = false } = {}) {
     if (running) { running.again = true; return running.p; }
     if (!remote.available()) { status.state = 'login'; emit('status'); return Promise.resolve(false); }
     const run = running = { again: false };
@@ -253,7 +273,7 @@ export function createStore({ db, remote, autoSync = true }) {
         if (T[d.table] && d.op === 'upsert') { const r = await db.get(d.table, d.row); if (r) { T[d.table].set(d.row, r); ver[d.table]++; } }
       }
       status.state = 'syncing'; status.error = null; emit('status');
-      await pull(alive); await push(); alive();
+      await pull(alive, full); await push(); alive();
       status.at = Date.now(); status.state = status.failed.length ? 'failed' : 'idle';
       await persist([{ store: 'kv', put: { id: 'syncedAt', value: status.at } }]);
       emit('status');
@@ -281,6 +301,7 @@ export function createStore({ db, remote, autoSync = true }) {
       all[n].forEach(d => { dirty.set(d.id, d); rev = Math.max(rev, d.rev + 1); });
       all[n + 1].forEach(r => { if (r.data) thumbs.set(r.id, r.data); });
       const kv = Object.fromEntries(all[n + 2].map(r => [r.id, r.value]));
+      cursor.clear(); TABLES.forEach(t => { if (kv[`cursor:${t}`]) cursor.set(t, kv[`cursor:${t}`]); });
       schema = kv.schema || 1; status.at = kv.syncedAt || null; status.conflicts = kv.conflicts || [];
       status.pending = dirty.size;
       return api;
@@ -333,7 +354,7 @@ export function createStore({ db, remote, autoSync = true }) {
     async wipe() {
       clearTimeout(timer); gen++; dirty.clear(); // laufender Abgleich darf nichts mehr schreiben
       await persist(['dirty', 'kv', 'media', 'thumbs', ...TABLES].map(s => ({ store: s, clear: true })));
-      TABLES.forEach(t => { T[t].clear(); ver[t]++; }); dirty.clear(); thumbs.clear(); urls.clear();
+      TABLES.forEach(t => { T[t].clear(); ver[t]++; }); dirty.clear(); thumbs.clear(); urls.clear(); cursor.clear();
       Object.assign(status, { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] }); schema = 1;
     },
   };

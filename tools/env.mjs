@@ -25,6 +25,9 @@ export async function connect() {
   if (!auth.access_token) throw new Error(`Anmeldung fehlgeschlagen (${res.status})`);
   const headers = { apikey, authorization: `Bearer ${auth.access_token}` };
   return {
+    userId: auth.user.id,
+    /** Dateispeicher, Bucket «media» */
+    storage: (path, init = {}) => fetch(`${base}/storage/v1/${path}`, { ...init, headers: { ...headers, ...init.headers } }),
     async request(path, init = {}) {
       return fetch(`${base}/rest/v1/${path}`, { ...init, headers: { ...headers, ...init.headers } });
     },

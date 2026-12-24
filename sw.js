@@ -1,7 +1,7 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '86fc96c2d6';
+const VERSION = 'cc900f4fa9';
 const LIBRARY = '7105ca7e40';
 const FILES = [
   "assets/fonts/inter.woff2",
@@ -25,6 +25,7 @@ const FILES = [
   "src/core/export.js",
   "src/core/idb.js",
   "src/core/library.js",
+  "src/core/starter.js",
   "src/core/store.js",
   "src/core/workout.js",
   "src/engine/analytics.js",

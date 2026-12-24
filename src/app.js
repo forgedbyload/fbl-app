@@ -56,13 +56,29 @@ function tickBar() {
 }
 active.on(w => { if (w === 'tick') tickBar(); else if (w === 'end') drawBar(); });
 
+/** Nach geprüften Zugangsdaten: Konto übernehmen und Daten laden. Rückgabe false, wenn der Wechsel abgelehnt wurde. */
+async function enter(s, button) {
+  const before = await store.kv.get('userId');
+  if (before && before !== s.user.id) { // anderes Konto: Daten des bisherigen vom Gerät entfernen, sonst landen sie beim neuen
+    if (store.status.pending && !(await confirmSheet({ title: 'Konto wechseln?', text: 'Auf diesem Gerät liegen Änderungen des bisherigen Kontos, die noch nicht übertragen sind. Beim Wechsel gehen sie verloren.', confirm: 'Trotzdem wechseln', danger: true }))) return false;
+    await store.wipe(); await store.kv.set('userId', s.user.id); auth.use(s);
+    location.hash = ''; location.reload(); return true;
+  }
+  await store.kv.set('userId', s.user.id); auth.use(s);
+  button.textContent = 'Daten werden geladen …';
+  if (!(await store.sync()) && !store.get('exercises').length) throw Object.assign(new Error(store.status.error), { kind: 'offline' });
+  start();
+  return true;
+}
+
 function login(message = '') {
   nav.hidden = true; delete main.dataset.ready;
   view?.unmount?.(); view = null;
   render(main, html`<form class="login" data-act="none"><h1>FBL</h1><p class="muted">Melde dich einmal an. Danach funktioniert das Training auch ohne Internet.</p>
     <label class="field"><span>E-Mail</span><input class="input" type="email" name="email" autocomplete="username" required></label>
     <label class="field"><span>Passwort</span><input class="input" type="password" name="password" autocomplete="current-password" required></label>
-    <p class="bad small" id="loginErr" role="alert">${message}</p><button class="btn primary big">Anmelden</button>${store.get('exercises').length ? html`<button type="button" class="btn big" id="loginBack">Ohne Anmeldung weiter</button>` : ''}</form>`);
+    <p class="bad small" id="loginErr" role="alert">${message}</p><button class="btn primary big">Anmelden</button>${store.get('exercises').length ? html`<button type="button" class="btn big" id="loginBack">Ohne Anmeldung weiter</button>` : ''}<button type="button" class="btn big" id="toSignup">Neues Konto erstellen</button></form>`);
+  main.querySelector('#toSignup').addEventListener('click', signup);
   main.querySelector('#loginBack')?.addEventListener('click', start);
   main.querySelector('form').addEventListener('submit', async e => {
     e.preventDefault();
@@ -70,21 +86,61 @@ function login(message = '') {
     btn.disabled = true; btn.textContent = 'Anmelden …'; err.textContent = '';
     try {
       const s = await auth.login(f.email.value.trim(), f.password.value);
-      const before = await store.kv.get('userId');
-      if (before && before !== s.user.id) { // anderes Konto: Daten des bisherigen vom Gerät entfernen, sonst landen sie beim neuen
-        if (store.status.pending && !(await confirmSheet({ title: 'Konto wechseln?', text: 'Auf diesem Gerät liegen Änderungen des bisherigen Kontos, die noch nicht übertragen sind. Beim Wechsel gehen sie verloren.', confirm: 'Trotzdem wechseln', danger: true }))) { login(); return; }
-        await store.wipe(); await store.kv.set('userId', s.user.id); auth.use(s);
-        location.hash = ''; location.reload(); return;
-      }
-      await store.kv.set('userId', s.user.id); auth.use(s);
-      btn.textContent = 'Daten werden geladen …';
-      if (!(await store.sync()) && !store.get('exercises').length) throw Object.assign(new Error(store.status.error), { kind: 'offline' });
-      start();
+      if (!(await enter(s, btn))) login();
     } catch (x) {
       err.textContent = x.kind === 'offline' ? 'Keine Verbindung zum Server. Bitte Internet prüfen und erneut versuchen.' : x.status === 429 ? 'Zu viele Versuche. Bitte kurz warten.' : 'E-Mail oder Passwort stimmt nicht.';
       btn.disabled = false; btn.textContent = 'Anmelden';
     }
   });
+}
+
+async function signup() {
+  render(main, html`<form class="login" data-act="none"><h1>Konto erstellen</h1><p class="muted" id="seats">Freie Plätze werden geprüft …</p>
+    <label class="field"><span>E-Mail</span><input class="input" type="email" name="email" autocomplete="username" required></label>
+    <label class="field"><span>Passwort, mindestens 10 Zeichen</span><input class="input" type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+    <p class="note">Gespeichert werden deine E-Mail-Adresse und deine Trainingsdaten auf einem Server in Frankfurt. Der Betreiber der Beta sichert die Daten aller Konten und kann sie dabei einsehen.</p>
+    <p class="bad small" id="loginErr" role="alert"></p><button class="btn primary big" disabled>Konto erstellen</button><button type="button" class="btn big" id="toLogin">Ich habe schon ein Konto</button></form>`);
+  const f = main.querySelector('form'), btn = f.querySelector('.primary'), err = f.querySelector('#loginErr'), seats = f.querySelector('#seats');
+  f.querySelector('#toLogin').addEventListener('click', () => login());
+  const check = async () => {
+    try { const n = await auth.seats(); btn.disabled = !(n > 0); seats.textContent = n > 0 ? `Die App ist in der Beta und kostenlos. ${n === 1 ? 'Ein Platz ist' : `${n} Plätze sind`} noch frei.` : 'Alle Plätze der Beta sind vergeben.'; return n; }
+    catch (x) { seats.textContent = x.kind === 'offline' ? 'Keine Verbindung zum Server. Bitte Internet prüfen und die Seite neu laden.' : 'Zurzeit lassen sich keine Konten erstellen.'; return 0; }
+  };
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    btn.disabled = true; btn.textContent = 'Konto wird erstellt …'; err.textContent = '';
+    try {
+      const s = await auth.signup(f.email.value.trim(), f.password.value);
+      if (!s) { login('Fast fertig: Bestätige zuerst den Link in der E-Mail und melde dich dann an.'); return; }
+      if (!(await enter(s, btn))) login();
+    } catch (x) {
+      err.textContent = x.code === 'user_already_exists' || x.code === 'email_exists' ? 'Zu dieser E-Mail gibt es schon ein Konto.' : x.code === 'weak_password' ? 'Dieses Passwort ist zu einfach.' : x.code === 'signup_disabled' ? 'Zurzeit lassen sich keine Konten erstellen.' : x.status === 429 ? 'Zu viele Versuche. Bitte kurz warten.' : x.code === 'email_address_invalid' || x.code === 'validation_failed' ? 'Diese E-Mail-Adresse ist ungültig.' : 'Das Konto konnte nicht erstellt werden.';
+      btn.textContent = 'Konto erstellen'; await check();
+    }
+  });
+  await check();
+}
+
+/** Erster Start eines neuen Kontos: Geräte wählen, dann stehen Übungen und Plan bereit. */
+async function setup() {
+  nav.hidden = true;
+  const S = await import('./core/starter.js'), chosen = new Set();
+  const draw = (busy = false, error = '') => render(main, html`<div class="login setup"><h1>Womit trainierst du?</h1><p class="muted">Daraus entsteht ein Ganzkörperplan für drei Tage pro Woche. Du kannst ihn danach frei ändern oder ein anderes Programm wählen.</p>
+    <div class="stack" role="group" aria-label="Geräte">${Object.entries(S.STARTER_EQUIPMENT).map(([k, l]) => html`<button class="btn big pick" data-k="${k}" aria-pressed="${String(chosen.has(k))}">${l}</button>`)}</div>
+    <p class="note">Übungen mit dem eigenen Körpergewicht sind immer dabei. Weitere Geräte wie eine Bank findest du später in den Einstellungen.</p>
+    <p class="bad small" role="alert">${error}</p><button class="btn primary big" id="create" ${!chosen.size || busy ? html`disabled` : ''}>${busy ? 'Plan wird erstellt …' : 'Plan erstellen'}</button></div>`);
+  draw();
+  main.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k) { const k = b.dataset.k; if (!chosen.delete(k)) chosen.add(k); draw(); main.querySelector(`[data-k=${k}]`)?.focus(); return; }
+    draw(true);
+    try {
+      const L = await import('./core/library.js'), r = S.starter((await L.loadLibrary()).list, [...chosen]);
+      main.onclick = null;
+      await store.putMany('user_settings', r.settings); await store.putMany('exercises', r.exercises); await store.putMany('sessions', r.sessions);
+      store.sync(); location.hash = '#/heute'; start();
+    } catch { main.onclick ? draw(false, 'Die Übungen konnten nicht geladen werden. Bitte Internet prüfen und erneut versuchen.') : setup(); }
+  };
 }
 
 /** Einstieg der Vorschau: keine Anmeldung, Daten bleiben auf diesem Gerät. */
@@ -98,6 +154,8 @@ function welcome() {
 }
 
 function start() {
+  // Nur nach einem erfolgreichen Abgleich ist sicher, dass das Konto wirklich leer ist
+  if (!PREVIEW && store.status.at && auth.user() && !store.get('exercises').length && !store.get('sessions').length && !store.get('set_log').length) { setup(); return; }
   main.dataset.ready = '1'; nav.hidden = false;
   route();
 }
