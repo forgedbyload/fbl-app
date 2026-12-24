@@ -34,7 +34,8 @@ Jeder Schritt mit Wirkung auf die echte App wartet auf eine Freigabe.
 
 ## Rückweg
 - **Fehler in einer neuen Version:** Commit mit `git revert` rückgängig machen, `npm run build:sw`, pushen.
-- **Zurück zur ursprünglichen App:** zuerst in der App abgleichen, bis keine Änderung mehr offen ist. Dann den alten Stand veröffentlichen und `tools/rollback-sw.js` als `sw.js` dazulegen, sonst zeigen installierte Geräte weiter die neue App aus dem Cache.
+- **Schnell zurück zur alten App:** zuerst in der neuen App abgleichen, bis nichts mehr offen ist. Dann auf GitHub unter Settings, Pages den Branch von `master` auf `alte-app` umstellen. Der Branch enthält den Stand 462ffd9 und den nötigen `sw.js`. Zurück auf `master` geht es genauso.
+- **Dasselbe von Hand:** zuerst in der App abgleichen, bis keine Änderung mehr offen ist. Dann den alten Stand veröffentlichen und `tools/rollback-sw.js` als `sw.js` dazulegen, sonst zeigen installierte Geräte weiter die neue App aus dem Cache.
 - **Datenbank:** `004_rollback.sql`, dann `002_rollback.sql`. Beide entfernen nur, was die Migrationen ergänzt haben. Die alte App läuft auch mit der migrierten Datenbank, ein Rückweg ist dort also selten nötig.
 
 ## Schutz vor versehentlichen Commits
