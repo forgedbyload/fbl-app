@@ -23,6 +23,11 @@ export function find(q, { region = '', mine = false, limit = 40 } = {}) {
   const top = mine ? all : [...all.filter(has), ...all.filter(e => !has(e))];
   return { rows: top.slice(0, limit), total: all.length };
 }
+/** IDs eigener Übungen, die über Namen oder Alias der Bibliothek zum Suchtext passen («Bankdrücken» findet «DB Bench Press»). */
+export function ownMatches(q) {
+  const mine = owned();
+  return new Set(L.searchLibrary(q, { limit: Infinity }).map(e => mine.get(e.id)?.id).filter(Boolean));
+}
 const label = e => (store.setting('libraryLang', 'de') === 'en' ? e.en : e.name);
 export const libRow = (e, { act = 'lib', mark = '' } = {}) => html`<button class="item" data-act="${act}" data-id="${e.id}"><span class="grow"><span class="t">${label(e)}</span><span class="s" style="display:block">${e.mobility ? 'Mobilität' : e.primary.map(g => GROUPS[g]).join(', ')}${e.needs.length ? ` mit ${e.needs.map(n => NEEDS[n] || NEEDS_MORE[n] || n).join(', ')}` : ''}</span></span>${mark}</button>`;
 

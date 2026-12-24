@@ -8,6 +8,10 @@ const EX = [ // Name, Regionen, Muster, Startgewicht, Zuwachs pro Woche, Zielwie
   ['Plank', ['core'], 'isometrie', 0, 0, 0], ['Dead Bug', ['core'], 'anti_rotation', 0, 0, 12], ['Cat-Cow', ['mobility'], 'mobility', 0, 0, 0],
   ['Assisted Dip', ['chest', 'arms'], 'vertical_push', 26, -.6, 8], // Unterstützung, weniger ist besser
 ];
+const META = {
+  'Assisted Dip': { primary: ['chest'], secondary: ['triceps', 'front_delts'], load: 'bodyweight', tracking: 'assisted' }, 'DB Romanian Deadlift': { primary: ['hamstrings', 'glutes'], secondary: ['back'] }, 'DB Calf Raise': { primary: ['calves'], secondary: [] },
+  'Dead Bug': { primary: ['core'], secondary: [] }, 'DB Rear Delt Fly': { primary: ['rear_delts'], secondary: ['back'] }, 'DB Overhead Triceps Extension': { primary: ['triceps'], secondary: [] }, 'Push-Up': { primary: ['chest'], secondary: ['triceps', 'front_delts'] }, 'Pull-Up': { primary: ['back'], secondary: ['biceps'] },
+};
 const PLAN = { A: { mo: ['kraft', [0, 3, 6, 9]], mi: ['hyper', [12, 14, 16, 18]], fr: ['hyper', [1, 4, 7, 8, 10, 11]] }, B: { mo: ['hyper', [13, 15, 16, 17]], mi: ['kraft', [0, 4, 6, 20]], sa: ['hyper', [2, 5, 7, 9, 11, 18]] } };
 const DAY = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'], RACK = [6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40];
 const id = n => `d0000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -15,7 +19,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')
 export function demo(now = new Date(), weeks = 16) {
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const created_at = new Date(+now - 200 * 864e5).toISOString();
-  const exercises = EX.map(([name, body_regions, p], i) => ({ id: id(i + 1), name, body_regions, movement_patterns: [p], muscle_groups_anatomical: [], dup_modes: p === 'mobility' ? ['flexibility'] : ['kraft', 'hyper', 'vol'], week_assignment: null, strength_weights: null, ...(name === 'Assisted Dip' && { meta: { primary: ['chest'], secondary: ['triceps', 'front_delts'], load: 'bodyweight', tracking: 'assisted' } }), created_at }));
+  const exercises = EX.map(([name, body_regions, p], i) => ({ id: id(i + 1), name, body_regions, movement_patterns: [p], muscle_groups_anatomical: [], dup_modes: p === 'mobility' ? ['flexibility'] : ['kraft', 'hyper', 'vol'], week_assignment: null, strength_weights: null, ...(META[name] && { meta: META[name] }), created_at }));
   const sessions = []; let n = 100;
   for (const [week, days] of Object.entries(PLAN)) for (const [weekday, [dup_mode, list]] of Object.entries(days)) {
     const reg = [...new Set(list.flatMap(i => EX[i][1]))].map(r => ({ chest: 'Brust', back: 'Rücken', shoulders: 'Schultern', arms: 'Arme', legs: 'Beine', core: 'Core' }[r]));

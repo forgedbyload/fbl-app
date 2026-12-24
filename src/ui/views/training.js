@@ -8,7 +8,9 @@ import { recommendFor, rackFor, substitutes } from '../../core/coach.js';
 import { LOADS, loadFactor } from '../../engine/taxonomy.js';
 import { fmt } from '../../engine/util.js';
 
-let off = [], root, recs, just = null, hold = null;
+let off = [], root, recs, just = null, hold = null, lastTap = 0, viaPointer = false;
+// Nach einem Satz rückt sofort der nächste unter den Finger: ein Doppeltipp darf ihn nicht mitbuchen.
+const doubled = () => Date.now() - lastTap < 500;
 const D = () => A.active.draft;
 const ex = it => store.exMap().get(it.exercise_id);
 const patch = (el, h) => { const s = String(h); if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
@@ -49,7 +51,7 @@ function itemHtml(d, it, i, cur) {
       <p>${it.reps && t !== 'time' ? `${it.reps[0]}–${it.reps[1]} Wdh.${e.m.unilateral ? ' je Seite' : ''}, ` : ''}${clock(restOf(it))} Pause</p></div>
       <button class="icon-btn" data-act="itemMenu" aria-label="Optionen für ${e.name}">${icon('more')}</button></div>
     ${note ? html`<p class="ex-note">${note}</p>` : ''}${hint(it)}
-    <div class="sets"><div class="set-h" aria-hidden="true"><span>Satz</span><span>${it.sets.some(s => s.prev) ? 'Zuletzt' : ''}</span>${t === 'time' ? html`<span></span><span></span>` : html`<span>${/_2x$/.test(it.load) ? 'kg/Hantel' : 'kg'}</span><span>Wdh.</span>`}<span></span></div>${it.sets.map((s, k) => row(it, s, k, cur?.s.id === s.id))}</div>
+    <div class="sets"><div class="set-h" aria-hidden="true"><span>Satz</span><span>${it.sets.some(s => s.prev) ? 'Zuletzt' : ''}</span>${t === 'time' ? html`<span></span><span></span>` : html`<span>kg</span><span>Wdh.</span>`}<span></span></div>${it.sets.map((s, k) => row(it, s, k, cur?.s.id === s.id))}</div>
     <button class="link small" data-act="addSet">Satz hinzufügen</button>`;
 }
 const stepper = (f, v, unit, label) => html`<div class="stepper"><button class="icon-btn" data-step="-1" data-f="${f}" aria-label="${label} verringern">${icon('minus')}</button><button class="dock-v" data-act="edit" aria-label="${label} ${v}, ändern"><b>${v}</b><i>${unit}</i></button><button class="icon-btn" data-step="1" data-f="${f}" aria-label="${label} erhöhen">${icon('plus')}</button></div>`;
@@ -84,7 +86,7 @@ function step(o) {
 function onStep(e) {
   const b = e.target.closest?.('[data-step]');
   if (!b || e.button > 0) return;
-  e.preventDefault(); stopHold();
+  e.preventDefault(); stopHold(); viaPointer = true;
   const o = { f: b.dataset.f, dir: +b.dataset.step }; step(o);
   hold = setTimeout(() => { hold = setInterval(() => step(o), 80); }, 380);
 }
@@ -94,7 +96,12 @@ function onStepKey(e) {
   e.preventDefault(); step({ f: b.dataset.f, dir: +b.dataset.step });
   root.querySelector(`[data-step="${b.dataset.step}"][data-f="${b.dataset.f}"]`)?.focus();
 }
-const stopHold = () => { clearTimeout(hold); clearInterval(hold); hold = null; };
+const stopHold = () => { clearTimeout(hold); clearInterval(hold); hold = null; setTimeout(() => { viaPointer = false; }, 80); };
+/** Screenreader lösen nur «click» aus, ohne Zeigerereignis davor. */
+function onStepClick(e) {
+  const b = e.target.closest?.('[data-step]');
+  if (b && !viaPointer) step({ f: b.dataset.f, dir: +b.dataset.step });
+}
 
 function draw() {
   const d = D();
@@ -146,7 +153,7 @@ function openValues(it, s) {
   valueSheet({
     ex: ex(it), load: it.load, set: s, mode: D().mode, title: ex(it).name,
     onChange: (f, v) => A.editSet(it, s, f, v),
-    onDone: s.done ? null : () => { if (A.completeSet(it, s)) scrollToNext(); },
+    onDone: s.done ? null : () => { if (doubled()) return; lastTap = Date.now(); if (A.completeSet(it, s)) scrollToNext(); },
   });
 }
 const menu = items => html`<div class="menu">${items.filter(Boolean).map(([act, label, cls]) => html`<button data-act="${act}" class="${cls || ''}">${label}</button>`)}</div>`;
@@ -155,10 +162,10 @@ const H = {
   leave: () => go('heute'),
   media: el => showMedia(store.exMap().get(el.dataset.id)),
   edit: el => { const { it, s } = find(el); openValues(it, s); },
-  done: el => { const { it, s } = find(el); just = s.id; if (A.completeSet(it, s)) scrollToNext(); else openValues(it, s); },
+  done: el => { if (doubled()) return; const { it, s } = find(el), keys = el.matches(':focus-visible') && el.closest('.dock'); just = s.id; if (A.completeSet(it, s)) { lastTap = Date.now(); scrollToNext(); if (keys) root.querySelector('.dock-ok')?.focus(); } else openValues(it, s); },
   why: el => { const { it } = find(el); it.why = !it.why; A.active.save(); },
-  reopen: el => { const { it, s } = find(el); A.reopenSet(it, s); },
-  rir: el => { const { it, s } = find(el); A.editSet(it, s, 'rir', +el.dataset.v); },
+  reopen: el => { if (doubled()) return; const { it, s } = find(el); A.reopenSet(it, s); },
+  rir: el => { const { it, s } = find(el); const keys = el.matches(':focus-visible'); A.editSet(it, s, 'rir', +el.dataset.v); if (keys) root.querySelector('.dock-ok')?.focus(); },
   addSet: el => { const { it } = find(el); W.addSet(it); A.renumber(it); A.active.save(); },
   useRec: el => {
     const { it } = find(el), r = rec(it);
@@ -168,7 +175,7 @@ const H = {
   less: () => A.shiftTimer(-15), moreT: () => A.shiftTimer(15), skip: () => A.stopTimer(),
   work: el => {
     const { it, s } = find(el);
-    A.startTimer('work', +el.dataset.secs, () => { if (!D()?.items.includes(it) || !it.sets.includes(s)) return; if (ex(it).m.tracking === 'time') { if (A.completeSet(it, s)) scrollToNext(); } else openValues(it, s); });
+    A.startTimer('work', +el.dataset.secs, { key: it.key, set: s.id });
   },
   prev: () => { D().at--; A.active.save(); },
   next: () => {
@@ -299,12 +306,12 @@ export default {
     document.body.classList.add('focus');
     render(root, html`<header class="wo-head" id="head"></header><div id="items"></div>${d.mode === 'flexibility' ? '' : html`<button class="btn big" style="margin-top:24px" data-act="add">Übung hinzufügen</button>`}<div class="dock" id="dock"></div>`);
     on(root, H); draw();
-    root.addEventListener('pointerdown', onStep); root.addEventListener('keydown', onStepKey);
+    root.addEventListener('pointerdown', onStep); root.addEventListener('keydown', onStepKey); root.addEventListener('click', onStepClick);
     root.addEventListener('contextmenu', e => { if (e.target.closest('[data-step]')) e.preventDefault(); });
     ['pointerup', 'pointercancel', 'blur'].forEach(t => addEventListener(t, stopHold)); setTimeout(scrollToNext, 60);
     off = [
       () => { stopHold(); ['pointerup', 'pointercancel', 'blur'].forEach(t => removeEventListener(t, stopHold)); },
-      A.active.on(w => { if (w === 'tick') tickClock(); else if (w !== 'end') draw(); }),
+      A.active.on((w, x) => { if (w === 'tick') tickClock(); else if (w === 'scroll') scrollToNext(); else if (w === 'values') openValues(x.it, x.s); else if (w !== 'end') draw(); }),
       store.on(w => { if (w === 'user_settings' || w === 'thumbs') draw(); }),
     ];
   },

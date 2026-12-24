@@ -27,7 +27,7 @@ Jeder Schritt mit Wirkung auf die echte App wartet auf eine Freigabe.
 1. Offenes Training in der alten App beenden.
 2. `npm run backup`, danach `npm run restore-test -- backups/<Datum>`. Der zweite Befehl spielt das Backup in eine lokale PostgreSQL-Instanz ein, führt die Migration und den Rückweg aus und vergleicht jede Zeile.
 3. `npm run build:sw`, `npm test`, `npm run test:e2e`, `npm run test:preview`.
-4. `overhaul` nach `master` übernehmen und pushen. Nach ein bis zwei Minuten ist die Version online.
+4. `overhaul` nach `master` übernehmen und pushen. Damit werden auch `docs/`, die Screenshots und die Rechteliste `tools/studio/rechte-bestand.json` öffentlich, falls das Repository öffentlich ist. Wer das nicht möchte, entfernt sie vorher aus dem Branch. Nach ein bis zwei Minuten ist die Version online.
 5. App auf dem Telefon öffnen, einmal neu laden, anmelden. Anzahl Trainings und letzte Sätze mit der alten App vergleichen.
 6. Einige Tage nutzen. Die App läuft mit dem alten Schema, neue Angaben wie Notizen bleiben so lange auf dem Gerät.
 7. Migration 002 nach [datenbank.md](datenbank.md) ausführen, bei Bedarf danach 004 für Videos. 003 ist destruktiv und nicht nötig.

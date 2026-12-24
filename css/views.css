@@ -21,7 +21,7 @@ body.focus #app { padding-bottom: calc(300px + var(--safe-b)); }
 .hint button { min-height: 44px; padding: 0 10px; font-weight: 600; } .hint button:last-child { margin-right: -10px; } .hint .why-btn { color: var(--muted); font-weight: 500; } .hint p { color: var(--muted); padding-bottom: 6px; }
 .v-einstellungen .hint, .v-generator .hint { background: var(--surface); border-radius: var(--r-m); padding: 12px 14px; }
 .sets { margin-top: 6px; }
-.set, .set-h { display: grid; grid-template-columns: 42px minmax(0, 1fr) 66px 50px 50px; align-items: center; }
+.set, .set-h { display: grid; grid-template-columns: 44px minmax(0, 1fr) 66px 50px 50px; align-items: center; }
 .set-h { font-size: 12.5px; color: var(--muted); height: 26px; } .set-h span:nth-child(n+3) { text-align: center; white-space: nowrap; }
 .set { min-height: 52px; margin: 0 -10px; padding-left: 10px; border-radius: var(--r-m); transition: background .16s; }
 .set-h { margin: 0 -10px; padding-left: 10px; }
@@ -55,7 +55,7 @@ body.focus #app { padding-bottom: calc(300px + var(--safe-b)); }
 
 /* Werte-Sheet */
 .vs-now { display: flex; align-items: baseline; gap: 6px; } .vs-now b { font-size: 44px; } .vs-now > span { color: var(--muted); } .vs-now .vs-prev { margin-left: auto; font-size: 14px; }
-.values .label { margin: 18px 0 8px; } .values .row-head { align-items: end; } .values .row-head .link { padding: 0 0 8px; margin: 0; }
+.values .label { margin: 18px 0 8px; } .values .row-head { align-items: end; } .values .row-head .link { min-height: 44px; padding: 0; margin: 0; } .values .row-head .label { margin-bottom: 12px; }
 .rack, .grid-n { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; } .grid-n { grid-template-columns: repeat(7, 1fr); } .grid-n.wide { grid-template-columns: repeat(4, 1fr); }
 .rack button, .grid-n button { height: 46px; border-radius: var(--r-s); background: var(--track); font-size: 16px; font-weight: 500; letter-spacing: -.02em; } .rack button:active, .grid-n button:active { opacity: .6; }
 .rack button[aria-pressed='true'], .grid-n button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink); font-weight: 650; }
@@ -94,3 +94,4 @@ summary::after { content: ''; width: 8px; height: 8px; border-right: 1.75px soli
 .steps { display: grid; gap: 10px; padding-left: 20px; margin-top: var(--s3); min-height: 60px; } .steps li::marker { color: var(--muted); } .steps li { padding-left: 4px; }
 .media.none { aspect-ratio: auto; background: var(--surface); } .media.none .note { color: var(--muted); padding: var(--s4); }
 .picker-foot { margin-top: auto; } .sheet .item .grow { min-width: 0; }
+@media (max-width: 359px) { .grid-n, .rack { grid-template-columns: repeat(5, 1fr); } }

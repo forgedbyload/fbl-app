@@ -108,3 +108,8 @@ test('nach einem Ladefehler ist ein neuer Versuch möglich', async () => {
   const [a, c] = await Promise.all([L.loadLibrary(), L.loadLibrary()]);
   assert.equal(a, c); assert.equal(n, 2);
 });
+
+test('zusammengeschriebene Namen und Mehrzahl finden dieselben Übungen', () => {
+  assert.match(L.searchLibrary('benchpress')[0].en, /Bench Press/);
+  assert.ok(L.searchLibrary('Liegestütze').length > 10);
+});

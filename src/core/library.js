@@ -33,7 +33,7 @@ const loadKey = l => (l in LOADS ? l : LOAD_FALLBACK[l] || 'bodyweight');
 export const LIBRARY_NEEDS = { ...NEEDS_MORE, ...NEEDS };
 
 // ── Normalisierung ──
-const WORDS = { db: 'dumbbell', dbs: 'dumbbell', dumbbells: 'dumbbell', kb: 'kettlebell', kettlebells: 'kettlebell', bb: 'barbell', kh: 'kurzhantel', lh: 'langhantel', kurzhanteln: 'kurzhantel', tricep: 'triceps', bicep: 'biceps', bizep: 'bizeps', trizep: 'trizeps', '1arm': 'single arm', pushup: 'push up', pushups: 'push up', pullup: 'pull up', pullups: 'pull up', chinup: 'chin up', chinups: 'chin up', situps: 'sit up', situp: 'sit up' };
+const WORDS = { db: 'dumbbell', dbs: 'dumbbell', dumbbells: 'dumbbell', kb: 'kettlebell', kettlebells: 'kettlebell', bb: 'barbell', kh: 'kurzhantel', lh: 'langhantel', kurzhanteln: 'kurzhantel', tricep: 'triceps', bicep: 'biceps', bizep: 'bizeps', trizep: 'trizeps', '1arm': 'single arm', benchpress: 'bench press', facepull: 'face pull', facepulls: 'face pull', legpress: 'leg press', pushup: 'push up', pushups: 'push up', pullup: 'pull up', pullups: 'pull up', chinup: 'chin up', chinups: 'chin up', situps: 'sit up', situp: 'sit up' };
 const fold = s => String(s || '').toLowerCase().replace(/ä|ae/g, 'a').replace(/ö|oe/g, 'o').replace(/ü|ue/g, 'u').replace(/ß/g, 'ss')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '');
 const split = w => w.replace(/^(kurzhantel|langhantel|kettlebell|kabelzug|schragbank|maschinen)[ns]?(?=[a-z]{4})/, '$1 ');
@@ -94,6 +94,7 @@ const bits = n => { let c = 0; while (n) { n &= n - 1; c++; } return c; };
 function wordScore(q, w) {
   if (w === q) return 1;
   if (w.startsWith(q)) return 0.6 + 0.3 * q.length / w.length;
+  if (w.length >= 5 && q.length - w.length <= 2 && q.startsWith(w)) return 0.75; // Mehrzahl, Beugung
   if (q.length >= 3 && w.includes(q)) return 0.5 + 0.2 * q.length / w.length;
   return 0;
 }

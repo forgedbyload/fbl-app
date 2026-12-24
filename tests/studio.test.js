@@ -68,6 +68,10 @@ test('Ablauf: Referenz, Datei, Analyse, Freigabe, Export, Duplikat', { timeout: 
   assert.deepEqual(exportDistributable(s.lib, path.join(dir, 'v')), { exported: 0, excluded: 1 });
   await post(`asset/${a.id}/edit`, { rights: { status: 'eigen' } }); assert.equal(s.lib.get(a.id).status, 'offen'); // Änderung hebt die Freigabe auf
   await post(`asset/${a.id}/approve`); assert.equal(exportDistributable(s.lib, path.join(dir, 'v')).exported, 1);
+  // Rechte entzogen: ein erneuter Export entfernt die Datei wieder
+  const keep = s.lib.get(a.id).rights; s.lib.update(a.id, { rights: { ...keep, status: 'ungeklärt' } }); exportDistributable(s.lib, path.join(dir, 'v')); assert.deepEqual(fs.readdirSync(path.join(dir, 'v')), ['quellen.json']); s.lib.update(a.id, { rights: keep, status: 'freigegeben' });
+  // Änderung während der Freigabe
+  const run = s.approve(a.id); setTimeout(() => s.edit(a.id, { edit: { start: 0.2, end: 0.9 } }), 30); await assert.rejects(run, /geändert/);
   const small = path.join(dir, 'andere.webm'); await F.run(['-i', src, '-an', '-vf', 'scale=200:-2', '-c:v', 'libvpx-vp9', '-crf', '40', '-b:v', '0', '-cpu-used', '6', small]);
   const b = (await post('upload?name=andere.webm', null, fs.readFileSync(small))).body; await s.idle(); assert.equal(s.view(s.lib.get(b.id)).duplicates[0]?.id, a.id);
   const row = toRow(s.lib.get(a.id), dir); assert.equal(row.license_status, 'eigen'); assert.ok(row.duration_ms > 2000);

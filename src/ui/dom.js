@@ -33,7 +33,7 @@ export function toast(msg, action) {
   let el = document.getElementById('toast');
   render(el, html`<span>${msg}</span>${action ? html`<button type="button">${action.label}</button>` : ''}`);
   if (action) el.querySelector('button').onclick = () => { el.classList.remove('show'); action.run(); };
-  el.classList.add('show');
+  el.classList.toggle('act', !!action); el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), action ? 6000 : 2600);
 }
@@ -65,7 +65,8 @@ export function sheet({ title = '', content = '', handlers = {}, onClose, classN
       onClose?.();
     },
   };
-  on(el, { ...handlers, __close: () => api.close() });
+  const live = Object.fromEntries(Object.entries(handlers).map(([k, f]) => [k, (...a) => { if (!closed) return f(...a); }])); // während des Schliessens wirkt kein zweiter Tipp
+  on(el, { ...live, __close: () => api.close() });
   el.addEventListener('keydown', e => { 
     if (e.key === 'Escape') { e.stopPropagation(); api.close(); }
     if (e.key !== 'Tab') return; // Fokus bleibt im Sheet

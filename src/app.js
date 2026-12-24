@@ -100,8 +100,9 @@ export const showLogin = login;
 
 // Nur ein Fenster arbeitet mit den Daten, sonst überschreiben sich zwei offene Fenster gegenseitig.
 let owner = false;
-const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('fbl-app') : null;
-const hold = opt => new Promise(res => { navigator.locks.request('fbl-app', opt, l => { if (!l) { res(false); return; } owner = true; res(true); return new Promise(() => {}); }); });
+const APP = PREVIEW ? 'fbl-preview' : 'fbl-app';
+const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel(APP) : null;
+const hold = opt => new Promise(res => { navigator.locks.request(APP, opt, l => { if (!l) { res(false); return; } owner = true; res(true); return new Promise(() => {}); }); });
 async function claim() {
   if (!navigator.locks || !channel) { owner = true; return true; }
   if (await hold({ ifAvailable: true })) return true;
@@ -134,6 +135,17 @@ async function run() {
 store.on(w => { if (w === 'sessions') syncAssignment(); });
 const applyHaptics = () => { haptics.on = store.setting('haptics', true); };
 store.on(applyHaptics); applyHaptics();
+// Vor Migration 002 kennt der Server das Feld meta nicht. Auf einem zweiten Gerät fehlen übernommenen Übungen dann Muskeln und Geräte.
+store.on(async w => {
+  if (w !== 'sync' || store.schema >= 2) return;
+  const bare = store.exercises().filter(e => !e.meta && e.m.source === 'abgeleitet');
+  if (!bare.length) return;
+  try {
+    const L = await import('./core/library.js'); await L.loadLibrary();
+    const rows = bare.map(e => [store.byId('exercises', e.id), L.matchExercise(e.name)]).filter(([e, m]) => e && !e.meta && m).map(([e, m]) => ({ ...e, meta: L.toExercise(m).meta }));
+    if (rows.length) store.putMany('exercises', rows);
+  } catch { /* offline: beim nächsten Abgleich */ }
+});
 store.on(w => { if (w === 'status' && store.status.state === 'storage') toast('Speichern auf diesem Gerät fehlgeschlagen. Bitte Speicherplatz prüfen.'); });
 addEventListener('online', () => { if (owner) store.sync(); });
 let last = Date.now();

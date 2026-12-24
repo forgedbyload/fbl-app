@@ -18,7 +18,8 @@ Standard ist die doppelte Progression: zuerst Wiederholungen bis zum oberen Ende
 4. Eine einzelne schwächere Einheit gilt als Schwankung. Zwei in Folge oder ein deutliches Verfehlen senken das Gewicht um eine Stufe.
 5. Nach `layoffDays` ohne die Übung sinkt das Gewicht um 10 Prozent, nach der dreifachen Zeit um 20 Prozent. Wurde der Hauptmuskel in den letzten 14 Tagen mit einer anderen Übung trainiert, bleibt das Gewicht, und der Einstieg erfolgt am unteren Ende des Wiederholungsbereichs. Planer und Empfehlung im Training verwenden dafür denselben Wert (`lastTrained`).
 6. Stillstand wird erst gemeldet, wenn über mindestens vier Einheiten und 21 Tage kein Zuwachs über 2 Prozent erreicht wurde. Eine zusätzliche Wiederholung entspricht rund 2.5 Prozent und gilt damit als Fortschritt. Liegen im Schnitt mehr als 10 Tage dazwischen, nennt die App die Häufigkeit als Ursache und schlägt keine Entlastung vor.
-7. Fehlen aktuelle Daten im gewählten Modus, wird aus dem geschätzten 1RM (Epley) umgerechnet und abgerundet.
+7. Bei Körpergewicht und Haltezeit liegt der Vorschlag nie unter der letzten Leistung, auch wenn sie über dem Zielbereich liegt. Nach einer langen Pause gelten dieselben 10 oder 20 Prozent Abzug wie beim Gewicht.
+8. Fehlen aktuelle Daten im gewählten Modus, wird aus dem geschätzten 1RM (Epley) umgerechnet und abgerundet.
 
 ## Dauer (`duration.js`)
 
@@ -67,6 +68,7 @@ In grossen Bibliotheken kommen pro Hauptmuskel die zehn aussichtsreichsten Übun
 | `planner.extraPrimaryCredit` | 0.6 | Wert weiterer Hauptmuskeln einer Mehrzweckübung |
 | `planner.overTarget` | 2.5 | Abzug pro Satz über dem oberen Wochenziel |
 | `planner.noveltyPenalty` | 0.6 | Zurückhaltung bei nie trainierten Übungen |
+| `planner.easyVariantPenalty` | 1.2 | Abzug für einfache Körpergewichtsvarianten, wenn dieselbe Bewegung mit Gewicht möglich ist |
 
 ## Was belegt ist und was nicht
 

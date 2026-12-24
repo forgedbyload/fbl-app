@@ -4,6 +4,14 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { serve } from '../../tools/serve.mjs';
 import { fakeSupabase } from './server.mjs';
+/** waitForFunction wartet bei asynchronen Bedingungen nicht auf «true»; deshalb hier selbst abfragen. */
+async function until(page, fn, arg = null, { timeout = 15000 } = {}) {
+  for (const end = Date.now() + timeout; ;) {
+    if (await page.evaluate(fn, arg)) return;
+    if (Date.now() > end) throw new Error('Bedingung nicht eingetreten');
+    await page.waitForTimeout(60);
+  }
+}
 
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NAMES = [['DB Bench Press', ['chest'], 'horizontal_push'], ['DB Bent-Over Row', ['back'], 'horizontal_pull'], ['DB Overhead Press', ['shoulders'], 'vertical_push'], ['Goblet Squat', ['legs'], 'squat'], ['DB Romanian Deadlift', ['legs'], 'hip_hinge'], ['DB Bicep Curl', ['arms'], 'isolation'], ['DB Lateral Raise', ['shoulders'], 'isolation'], ['Plank', ['core'], 'isometrie']];
@@ -24,13 +32,14 @@ const PORT = 8791, server = await serve(PORT);
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let failed = 0;
 async function scenario(name, schema, fn) {
+  if (process.argv[2] && !name.includes(process.argv[2])) return;
   const fake = fakeSupabase(data(), { schema }), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 380, height: 800 }, isMobile: true, hasTouch: true, locale: 'de-CH' });
   await ctx.route('https://*.supabase.co/**', fake.handle);
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
   const go = async h => { await page.evaluate(x => { location.hash = x; }, h); await page.waitForTimeout(250); };
-  const synced = () => page.waitForFunction(async () => { const { store } = await import('./src/core/app-store.js'); return !store.status.pending && store.status.state === 'idle'; }, null, { timeout: 15000 });
+  const synced = () => until(page, async () => { const { store } = await import('./src/core/app-store.js'); return !store.status.pending && store.status.state === 'idle'; }, null, { timeout: 15000 });
   try {
     await page.goto(`http://localhost:${PORT}/`);
     await page.fill('[name=email]', 'test@example.com'); await page.fill('[name=password]', 'geheim'); await page.click('form .btn');
@@ -50,7 +59,7 @@ for (const schema of [1, 2]) await scenario(`Training offline, Neustart, Abgleic
   await page.click('.dock-ok'); // Satz 1, online
   await page.waitForSelector('.set.done');
   fake.offline = true; await ctx.setOffline(true);
-  await page.click('.dock-ok');
+  await page.waitForTimeout(550); await page.click('.dock-ok');
   await page.reload(); // App wird beendet, während kein Netz da ist
   await page.waitForSelector('.dock-ok');
   assert.equal(await page.locator('.set.done').count(), 2, 'Sätze nach Neustart');
@@ -58,7 +67,7 @@ for (const schema of [1, 2]) await scenario(`Training offline, Neustart, Abgleic
   await page.click('.rack button:text-is("22")'); await page.click('.grid-n button:text-is("9")');
   assert.equal(await page.locator('.rack [aria-pressed=true]').innerText(), '22');
   await page.click('.values [data-act=done]');
-  for (let i = 0; i < 2; i++) await page.click('.dock-ok');
+  for (let i = 0; i < 2; i++) { await page.waitForTimeout(550); await page.click('.dock-ok'); }
   await page.waitForSelector('.dock-end');
   await page.click('.dock [data-act=finish]'); await page.fill('#note', 'Gut gelaufen'); await page.click('[data-act=save]');
   await page.waitForSelector('.v-heute .week');
@@ -135,7 +144,7 @@ await scenario('Eigene Animation wird vollständig hochgeladen', 2, async ({ pag
 });
 
 await scenario('Zweites Fenster übernimmt, ohne Daten zu überschreiben', 2, async ({ page, ctx }) => {
-  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok'); await page.click('.dock-ok'); await page.click('.dock-ok');
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok'); await page.click('.dock-ok'); await page.waitForTimeout(550); await page.click('.dock-ok');
   const p2 = await ctx.newPage(); await p2.goto(`http://localhost:${PORT}/`); await p2.click('text=Hier verwenden');
   await p2.waitForSelector('.dock-ok'); assert.equal(await p2.locator('.set.done').count(), 2);
   await page.waitForSelector('text=anderen Fenster offen');
@@ -157,6 +166,35 @@ await scenario('Werte im Dock: tippen, halten, Reserve, Vorschlag', 2, async ({ 
   await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
   const held = +(await v(1)); assert.ok(held > 13, `Halten zählt weiter (${held})`); await page.waitForTimeout(250); assert.equal(+(await v(1)), held, 'stoppt beim Loslassen');
   await page.click('.dock-ok'); await page.click('.dock-rir [data-v="2"]'); await page.waitForSelector('.set.done .set-prev:has-text("RIR 2")'); assert.equal(await page.locator('.dock-rir').count(), 0);
+});
+
+await scenario('Doppeltipp bucht nur einen Satz, Haltezeit übersteht Neustart', 2, async ({ page, go }) => {
+  await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
+  const twice = sel => page.evaluate(async s => { document.querySelector(s).click(); await new Promise(r => setTimeout(r, 120)); const b = document.querySelector(s); b?.click(); }, sel);
+  await twice('.dock-ok'); await page.waitForTimeout(300); assert.equal(await page.locator('.set.done').count(), 1);
+  await page.waitForTimeout(400); await page.locator('.dock-v').first().click(); await page.waitForSelector('.sheet .btn.primary'); await page.waitForTimeout(400);
+  const b = await page.locator('.sheet .btn.primary').boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(400); assert.equal(await page.locator('.set.done').count(), 2, 'auch nicht durch das schliessende Sheet');
+  await page.click('text=Übung hinzufügen'); await page.fill('.sheet input[type=search]', 'plank'); await page.locator('.sheet [data-act=pick]').first().click(); await page.click('.picker-foot [data-act=done]');
+  await page.waitForFunction(() => document.querySelectorAll('.ex').length === 4); await page.waitForTimeout(400);
+  await page.evaluate(async () => { const A = await import('./src/ui/active.js'), it = A.active.draft.items.at(-1); it.sets[0].secs = 5; A.startTimer('work', 2, { key: it.key, set: it.sets[0].id }); });
+  await page.waitForTimeout(300); await page.reload(); await page.waitForSelector('.dock-ok'); await page.waitForTimeout(2800);
+  assert.equal(await page.locator('.ex').last().locator('.set.done').count(), 1, 'Haltezeit nach Neustart gebucht');
+});
+
+await scenario('Auswahl findet eigene Übungen über deutsche Namen, Archiviertes lässt sich zurückholen', 2, async ({ page, fake, go, synced }) => {
+  await page.evaluate(async id => { const { store } = await import('./src/core/app-store.js'); store.saveSetting('archived', [id]); }, uuid(6));
+  await go('#/heute'); await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok'); await page.click('text=Übung hinzufügen');
+  await page.fill('.sheet input[type=search]', 'seitheben'); await page.waitForSelector('.sheet [data-act=pick]:has-text("DB Lateral Raise")');
+  await page.fill('.sheet input[type=search]', 'bizepscurl'); await page.click('.sheet [data-act=pick]:has-text("DB Bicep Curl")'); await page.click('.picker-foot [data-act=done]');
+  await page.waitForFunction(() => document.querySelectorAll('.ex').length === 4); await page.waitForTimeout(1500); await synced();
+  assert.equal(fake.T.exercises.size, 8, 'keine Doppelung'); assert.deepEqual(fake.T.user_settings.get('archived').value, []);
+});
+
+await scenario('Altes Schema, zweites Gerät: Bibliotheksübung behält Muskeln und Geräte', 1, async ({ page, fake, synced }) => {
+  fake.T.exercises.set(uuid(50), { ...fake.T.exercises.get(uuid(1)), id: uuid(50), name: 'Bankdrücken (Kabelzug)' });
+  await page.evaluate(async () => { const { store } = await import('./src/core/app-store.js'); await store.sync(); });
+  await until(page, async id => { const { store } = await import('./src/core/app-store.js'); return store.exMap().get(id)?.m.needs.includes('anchor'); }, uuid(50), { timeout: 8000 }); await synced();
 });
 
 await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline', 2, async ({ page, fake, ctx, go, synced }) => {

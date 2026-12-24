@@ -21,7 +21,7 @@ export function buildPreview() {
   edit('manifest.webmanifest', s => s.replace('"name": "fbl-app"', '"name": "fbl Vorschau"').replace('"short_name": "fbl"', '"short_name": "Vorschau"'));
   put('src/core/demo.js', fs.readFileSync(path.join(root, 'tools/preview-demo.js')));
   const list = [...files, 'src/core/demo.js'].sort(), h = crypto.createHash('sha256'); list.forEach(f => h.update(f).update(fs.readFileSync(path.join(out, f))));
-  put('sw.js', next.replace(/const VERSION = '[^']*'/, `const VERSION = 'vorschau-${h.digest('hex').slice(0, 10)}'`).replace(/const FILES = \[[^\]]*\]/, `const FILES = ${JSON.stringify(list)}`));
+  put('sw.js', next.replaceAll('`fbl-', '`vorschau-').replaceAll("'fbl-", "'vorschau-").replace(/const VERSION = '[^']*'/, `const VERSION = 'vorschau-${h.digest('hex').slice(0, 10)}'`).replace(/const FILES = \[[^\]]*\]/, `const FILES = ${JSON.stringify(list)}`));
   for (const f of list) { const s = fs.readFileSync(path.join(out, f), 'latin1'); if (/supabase\.co|sb_publishable/.test(s)) throw new Error(`Vorschau enthält noch einen Verweis auf Supabase: ${f}`); }
   return { out, files: list.length };
 }

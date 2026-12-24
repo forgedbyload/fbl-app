@@ -78,6 +78,7 @@ export const PARAMS = {
     extraPrimaryCredit: 0.6,  // jeder weitere Hauptmuskel zählt im Nutzen reduziert (Mehrzweckübungen reizen jeden Muskel schwächer)
     unfamiliarHardPenalty: 0.6, // technisch schwere Übung ohne Erfahrung
     overTarget: 2.5,          // Abzug pro Satz über dem oberen Wochenziel
+    easyVariantPenalty: 1.2, // einfache Körpergewichtsvariante, obwohl dieselbe Bewegung mit Gewicht möglich ist
     noveltyPenalty: 0.6,      // nie trainierte Übung ausserhalb des Plans (Bekanntes hat Vorrang)
     drillPenalty: 0.8,        // Technik- und Gelenkübungen ausserhalb des Plans
     monotony: 0.25,           // Abzug ab dem vierten Satz derselben Übung (quadratisch)

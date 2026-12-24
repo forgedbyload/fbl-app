@@ -7,7 +7,7 @@ import { week, setsOf, learn } from '../core/coach.js';
 import { prCheck } from '../engine/analytics.js';
 import { fmt } from '../engine/util.js';
 
-let d = null, tick = null, lock = null, audio = null, beeped = null, onEnd = null;
+let d = null, tick = null, lock = null, audio = null, beeped = null;
 const subs = new Set();
 const exOf = id => store.exMap().get(id);
 const ctx = () => ({ mode: d.mode, sets: store.get('set_log'), params: store.params(), exMap: store.exMap() });
@@ -115,11 +115,19 @@ export function moveItem(it, dir) {
 }
 
 // ── Timer ────────────────────────────────────────────
-export function startTimer(phase, seconds, done = null) {
-  d.timer = { phase, duration: seconds, endsAt: Date.now() + seconds * 1000 };
-  onEnd = done; beeped = null; active.save('timer');
+/** target {key, set}: Satz, zu dem eine Arbeitszeit gehört. Steht im Entwurf und übersteht deshalb einen Neustart. */
+export function startTimer(phase, seconds, target = null) {
+  d.timer = { phase, duration: seconds, endsAt: Date.now() + seconds * 1000, ...(target && { target }) };
+  beeped = null; active.save('timer');
 }
-export function stopTimer() { if (d?.timer) { d.timer = null; onEnd = null; active.save('timer'); } }
+export function stopTimer() { if (d?.timer) { d.timer = null; active.save('timer'); } }
+function workDone({ target, endsAt }, late) {
+  const it = target && d.items.find(i => i.key === target.key), s = it?.sets.find(x => x.id === target.set);
+  if (!s || s.done) return;
+  if (exOf(it.exercise_id).m.tracking !== 'time') { subs.forEach(f => f('values', { it, s })); return; }
+  s.at = new Date(endsAt).toISOString();
+  if (completeSet(it, s)) { if (late) stopTimer(); subs.forEach(f => f('scroll')); }
+}
 export function shiftTimer(sec) {
   if (!d?.timer) return;
   d.timer.endsAt += sec * 1000; d.timer.duration = Math.max(d.timer.duration + sec, 1); active.save('timer');
@@ -135,10 +143,10 @@ function run() {
       const r = Math.ceil(remaining());
       if (r <= 3 && r > 0 && beeped !== r) { beeped = r; beep(440, 90); }
       if (r <= 0) {
-        const late = Date.now() - d.timer.endsAt > 5000, phase = d.timer.phase, cb = onEnd;
-        d.timer = null; onEnd = null;
-        if (!late) { beep(880, 220); buzz([120, 60, 120]); notify(phase); }
-        active.save('timer'); cb?.();
+        const late = Date.now() - d.timer.endsAt > 5000, ended = d.timer;
+        d.timer = null;
+        if (!late) { beep(880, 220); buzz([120, 60, 120]); notify(ended.phase); }
+        active.save('timer'); if (ended.phase === 'work') workDone(ended, late);
       }
     }
     subs.forEach(f => f('tick'));

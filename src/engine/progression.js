@@ -47,14 +47,19 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
     const day = byDay(own.filter(s => s.duration_seconds > 0))[0];
     if (!day) return mk('start', 'start_bw', null, null);
     const last = Math.round(median(day[1].map(s => s.duration_seconds)));
+    const gone = daysBetween(day[0], localDate(now)), rested = gone >= P.layoffDays && !(muscleGap != null && muscleGap <= P.rotationDays);
+    if (rested) { const easy = Math.max(5, Math.floor(last * (1 - P.layoffPct * (gone >= 3 * P.layoffDays ? 2 : 1) / 100) / 5) * 5); return mk('reduce', 'layoff_time', null, null, { days: gone, last }, { seconds: easy }); }
     return mk('reps', 'time_up', null, null, { last, next: last + 5 }, { seconds: last + 5 });
   }
   if (ex.m.tracking === 'bodyweight') {
     const byD = byDay(own.filter(s => s.reps > 0)), days = byD.map(d => median(d[1].map(s => s.reps)));
     const extra = byD.length ? median(byD[0][1].map(s => s.weight_kg || 0)) || null : null; // Zusatzgewicht beibehalten
     if (!days.length) return mk('start', 'start_bw', null, lo);
-    if (days.length >= P.confirmSessions && days.slice(0, P.confirmSessions).every(r => r >= hi)) return mk('increase', 'bw_harder', extra, hi, { hi });
-    return mk('reps', 'bw_reps', extra, clamp(Math.floor(days[0]) + 1, lo, hi), { last: days[0] });
+    const last = Math.floor(days[0]), gone = daysBetween(byD[0][0], localDate(now));
+    if (gone >= P.layoffDays && !(muscleGap != null && muscleGap <= P.rotationDays)) return mk('reduce', 'layoff_reps', extra, Math.max(1, Math.floor(last * (1 - P.layoffPct * (gone >= 3 * P.layoffDays ? 2 : 1) / 100))), { days: gone, last });
+    // Ohne Zusatzgewicht gibt es nichts zu senken: nie weniger vorschlagen, als zuletzt gelungen ist
+    if (days.length >= P.confirmSessions && days.slice(0, P.confirmSessions).every(r => r >= hi)) return mk('increase', 'bw_harder', extra, Math.max(hi, last), { hi });
+    return mk('reps', 'bw_reps', extra, Math.min(P.maxReps, Math.max(lo, last + 1)), { last: days[0] });
   }
 
   // Nur Sätze mit demselben Lasttyp vergleichen (Kettlebell ≠ Kurzhantel)
@@ -119,7 +124,7 @@ export function recommend({ ex, sets, mode = 'hyper', params, rack, now, muscleG
       const done = cur.rows.filter(s => Math.abs(s.weight_kg - to) < EPS).map(s => s.reps);
       return mk('reduce', 'reduce_low', to, clamp(Math.max(lo, ...done), lo, hi), { from: w, lo }, X);
     }
-    return mk('hold', 'hold_low', w, lo, { lo }, X);
+    return mk('hold', !to && prev && prev.med < lo ? 'hold_lightest' : 'hold_low', w, lo, { lo }, X);
   }
 
   const goal = P.scheme === 'load' ? lo : hi;

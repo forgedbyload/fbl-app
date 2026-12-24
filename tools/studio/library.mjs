@@ -68,6 +68,8 @@ export function previewFile(lib) {
 /** Nur Medien mit geklärten Rechten, samt Quellenangaben. */
 export function exportDistributable(lib, to) {
   fs.mkdirSync(to, { recursive: true }); const list = lib.all().filter(distributable);
+  // Dateien eines früheren Exports entfernen: Rechte können inzwischen entzogen sein. Fremde Dateien bleiben unberührt.
+  const idx = path.join(to, 'quellen.json'); if (fs.existsSync(idx)) for (const { file } of JSON.parse(fs.readFileSync(idx, 'utf8'))) if (file === path.basename(file)) fs.rmSync(path.join(to, file), { force: true });
   const credits = list.map(a => { const f = path.basename(a.output.file); fs.copyFileSync(path.join(lib.dir, a.output.file), path.join(to, f)); return { file: f, exercise: a.exercise?.name, sha256: a.output.sha256, license: a.rights.status, holder: a.rights.holder, evidence: a.rights.evidence, note: a.rights.note }; });
   fs.writeFileSync(path.join(to, 'quellen.json'), JSON.stringify(credits, null, 1)); return { exported: list.length, excluded: lib.all().filter(a => a.status === 'freigegeben' && !distributable(a)).length };
 }

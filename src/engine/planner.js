@@ -109,6 +109,8 @@ function prepare(ctx) {
   mark(base ? [base] : todays ? [todays] : [], 1, () => ({ plan: true }));
 
   const usable = ex => !equipment || ex.m.needs.every(n => equipment.has(n));
+  const lane = m => `${m.primary[0]}|${m.pattern}`;
+  const loaded = new Set(exercises.filter(e => e.m.tracking === 'weight' && !excluded.has(e.id) && usable(e)).map(e => lane(e.m)));
   const familiarSince = addDays(date, -120);
   /** Kandidat mit festen Termen; block = harter Ausschlussgrund. */
   const candidate = ex => {
@@ -134,6 +136,7 @@ function prepare(ctx) {
       + W.quality * quality - W.fatigue * m.fatigue - W.recovery * (1 - readiness)
       - (inBase || !m.primary.length ? 0 : W.protect * Math.max(...m.primary.map(g => soon[g] ?? 0)))
       - (m.drill && !mem && !preferred.has(ex.id) ? P.drillPenalty : 0)
+      - (!familiar && !mem && !preferred.has(ex.id) && !isLocked && m.tracking === 'bodyweight' && m.difficulty <= 1 && loaded.has(lane(m)) ? P.easyVariantPenalty : 0)
       - (!familiar && !inBase && m.difficulty >= 3 ? P.unfamiliarHardPenalty : 0)
       - (!history.length && !mem && !preferred.has(ex.id) && !isLocked ? P.noveltyPenalty : 0);
     // Einzelübungen im Kraftmodus laufen im Hypertrophie-Bereich: 4–6 Wdh. passen dort nicht

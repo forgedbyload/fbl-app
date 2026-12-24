@@ -78,8 +78,10 @@ export function createStudio({ dir = path.join(ROOT, 'studio-data'), exercises =
   const approve = id => queue(async () => {
     const a = lib.get(id), miss = [...(a.file ? [] : ['Videodatei hinzufügen']), ...(a.exercise ? [] : ['Übung zuordnen']), ...rightsProblems(a.rights)];
     if (miss.length) throw Object.assign(new Error(`Noch offen: ${miss.join(', ')}.`), { status: 400 });
+    const snap = JSON.stringify([a.edit, a.rights, a.exercise]);
     const base = `ausgabe/${slug(a.exercise.name)}-${id.slice(0, 4)}`, f = `${base}.${F.FORMATS[a.edit.format].ext}`;
-    const r = await F.exportLoop(abs(a.file), a.info, a.edit, abs(f)), buf = fs.readFileSync(abs(f));
+    const r = await F.exportLoop(abs(a.file), a.info, structuredClone(a.edit), abs(f)), buf = fs.readFileSync(abs(f));
+    if (snap !== JSON.stringify([a.edit, a.rights, a.exercise])) throw Object.assign(new Error('Während der Freigabe geändert. Bitte noch einmal freigeben.'), { status: 409 });
     if (a.output && a.output.file !== f) fs.rmSync(abs(a.output.file), { force: true });
     fs.writeFileSync(abs(`${base}.webp`), Buffer.from(r.thumb.split(',')[1], 'base64'));
     return lib.update(id, { status: 'freigegeben', approved: new Date().toISOString(), output: { file: f, ...r, bytes: buf.length, duration: a.edit.end - a.edit.start, sha256: F.sha256(buf) } });
@@ -104,7 +106,7 @@ export function serveStudio(studio, port = 8840) {
       // Nur dieser Rechner und nur die eigene Oberfläche: schützt vor fremden Webseiten im selben Browser
       if (!hosts().includes(req.headers.host)) return send(403, { error: 'Nicht erlaubt' });
       const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname), post = req.method === 'POST';
-      if (post && (req.headers['x-studio'] !== '1' || (req.headers.origin && !hosts().includes(new URL(req.headers.origin).host)))) return send(403, { error: 'Nicht erlaubt' });
+      if (post && (req.headers['x-studio'] !== '1' || (req.headers.origin && !hosts().some(h => req.headers.origin === `http://${h}`)))) return send(403, { error: 'Nicht erlaubt' });
       if (!post) {
         if (p === '/') { res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'"); return file(req, res, path.join(UI, 'index.html')); }
         if (p === '/api/state') return send(200, { assets: lib.all().map(studio.view), exercises: studio.exercises, pose: poseReady(dir) });

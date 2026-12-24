@@ -19,6 +19,8 @@ try {
   const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => 'offen', () => 'gesperrt'));
   assert.equal(blocked, 'gesperrt', 'Content-Security-Policy sperrt fremde Server');
   assert.deepEqual(foreign.filter(u => !u.startsWith('https://example.com')), [], 'keine Anfragen nach aussen');
+  assert.ok((await page.evaluate(() => caches.keys())).every(k => k.startsWith('vorschau-')), 'eigener Cache-Name, auch wenn beide Fassungen auf derselben Adresse liegen');
+  const sw = (await import('node:fs')).readFileSync(`${out}/sw.js`, 'utf8'); assert.ok(!/['`]fbl-/.test(sw), 'Vorschau fasst Caches der echten App nicht an');
   assert.deepEqual(errors.filter(e => !/example\.com|Content Security|ERR_INTERNET/.test(e)), []);
   console.log('✔ Vorschau: getrennt, ohne Aussenverbindung, offline nutzbar');
 } finally { await b.close(); srv.close(); }

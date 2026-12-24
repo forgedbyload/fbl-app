@@ -5,7 +5,7 @@ import { startWorkout } from '../active.js';
 import { uid } from '../../core/workout.js';
 import { generate, substitutes, agenda, equipment, learn, sessionMinutes } from '../../core/coach.js';
 import { MODES, DAYS, modeTag, go, plural, thumb, showMedia, pickExercises, autoTitle, clock } from '../common.js';
-import { GROUPS, NEEDS } from '../../engine/taxonomy.js';
+import { GROUPS, NEEDS, NEEDS_MORE } from '../../engine/taxonomy.js';
 import { fmt } from '../../engine/util.js';
 
 let root, st, plan;
@@ -69,7 +69,7 @@ const H = {
   options: () => {
     const view = () => html`<h3 class="label">Trainingsart</h3><div class="chips">${[['', 'Automatisch'], ...Object.entries(MODES)].map(([k, l]) => html`<button class="chip" data-act="mode" data-k="${k}" aria-pressed="${String((st.mode || '') === k)}">${l}</button>`)}</div>
       <h3 class="label" style="margin-top:20px">Heute besonders wichtig</h3><div class="chips">${Object.entries(GROUPS).map(([k, l]) => html`<button class="chip" data-act="prio" data-k="${k}" aria-pressed="${String(st.prio[k] === 2)}">${l}</button>`)}</div>
-      <h3 class="label" style="margin-top:20px">Heute verfügbar</h3><div class="chips">${equipment().map(k => html`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${String(st.equipment.includes(k))}">${NEEDS[k]}</button>`)}</div>
+      <h3 class="label" style="margin-top:20px">Heute verfügbar</h3><div class="chips">${equipment().map(k => html`<button class="chip" data-act="eq" data-k="${k}" aria-pressed="${String(st.equipment.includes(k))}">${NEEDS[k] || NEEDS_MORE[k]}</button>`)}</div>
       ${st.excluded.size ? html`<h3 class="label" style="margin-top:20px">Heute weggelassen</h3><div class="chips">${[...st.excluded].map(i => html`<button class="chip" data-act="allow" data-k="${i}">${store.exMap().get(i)?.name} wieder erlauben</button>`)}</div>` : ''}
       <button class="btn primary big" style="margin-top:24px" data-act="__close">Übernehmen</button>`;
     const s = sheet({ title: 'Vorschlag anpassen', content: view(), handlers: {

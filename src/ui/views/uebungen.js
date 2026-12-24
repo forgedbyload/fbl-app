@@ -7,7 +7,7 @@ import { fmt } from '../../engine/util.js';
 import { MODES, go, thumb, fillMedia, plural } from '../common.js';
 import { editNote } from './training.js';
 import { active } from '../active.js';
-import { openLibrary, ready, offlineNote, owned, find, libRow, libSheet, instructionsFor, more, inList } from '../library.js';
+import { openLibrary, ready, offlineNote, owned, ownMatches, find, libRow, libSheet, instructionsFor, more, inList } from '../library.js';
 import { GROUPS, REGIONS, PATTERNS, MUSCLES, LOADS, NEEDS, NEEDS_MORE, TRACKING, resolveMeta } from '../../engine/taxonomy.js';
 
 let root, off, q = '', region = '', cur = null, tab = 'mine', onlyMine = false, limit = 40;
@@ -18,14 +18,16 @@ const CATS = [
 ];
 const libFailed = () => { if (tab === 'lib' && root.isConnected) render(root.querySelector('#rows'), offlineNote); };
 function libRows() {
-  if (!ready()) { openLibrary().then(() => { if (tab === 'lib' && !cur.length && root.isConnected) list(); }, libFailed); return html`<p class="note" style="padding-top:24px">Bibliothek wird geladen …</p>`; }
+  if (!ready()) { openLibrary().then(() => { if (tab === 'lib' && !cur.length && root.isConnected) render(root.querySelector('#rows'), rows()); }, libFailed); return html`<p class="note" style="padding-top:24px">Bibliothek wird geladen …</p>`; }
   const mine = owned(), { rows: hit, total } = find(q, { region, mine: onlyMine, limit });
   return html`<div class="row-head" style="margin-top:16px"><span class="note">${plural(total, 'Übung', 'Übungen')}</span><button class="link small" data-act="onlyMine" aria-pressed="${onlyMine}">${onlyMine ? 'Alle Geräte zeigen' : 'Nur mit meinen Geräten'}</button></div>
     ${hit.length ? html`<div class="list">${hit.map(e => libRow(e, { mark: mine.has(e.id) ? inList : '' }))}</div>${more(hit.length, total)}` : html`<p class="empty"><strong>Nichts gefunden</strong>Prüfe die Schreibweise oder lege die Übung mit dem Plus selbst an.</p>`}`;
 }
 function rows() {
   if (tab === 'lib') return libRows();
-  const all = store.exercises().filter(e => !archived().includes(e.id) && (!region || (e.body_regions || []).includes(region)) && q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
+  if (q.length > 1 && !ready()) openLibrary().then(() => { if (tab === 'mine' && q && !cur.length && root.isConnected) render(root.querySelector('#rows'), rows()); }, () => {});
+  const also = q.length > 1 && ready() ? ownMatches(q) : new Set();
+  const all = store.exercises().filter(e => !archived().includes(e.id) && (!region || (e.body_regions || []).includes(region)) && (also.has(e.id) || q.split(/\s+/).every(w => e.name.toLowerCase().includes(w))));
   if (!all.length) return html`<p class="empty"><strong>Keine eigene Übung gefunden</strong>Die Bibliothek enthält über tausend weitere.</p><button class="btn" data-act="tab" data-k="lib">In der Bibliothek suchen</button>`;
   const item = e => html`<a class="item" href="#/uebungen/${e.id}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span><span class="s" style="display:block">${e.m.mobility ? 'Mobilität' : e.m.primary.map(g => GROUPS[g]).join(', ') || 'Ohne Muskelzuordnung'}</span></span>${e.week_assignment?.length ? html`<span class="muted small">${[...e.week_assignment].sort().join(' + ')}</span>` : ''}</a>`;
   if (q || region) return html`<div class="list">${all.slice(0, limit).map(item)}</div>${more(limit, all.length)}`;

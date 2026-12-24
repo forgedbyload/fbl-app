@@ -105,3 +105,16 @@ test('leichteres Gewicht: bereits erreichte Wiederholungen werden nicht unterbot
   assert.equal(r.code, 'reduce_low');
   assert.deepEqual([r.weight, r.reps], [32, 6]);
 });
+
+test('Körpergewicht: nie weniger als zuletzt, nach langer Pause mit Begründung leichter', () => {
+  const ex = { id: 'pu', name: 'X', m: { ...exMap.get('bench').m, tracking: 'bodyweight', load: 'bodyweight' } };
+  const s = d => [17, 16, 16].map((reps, i) => ({ id: `${d}${i}`, exercise_id: 'pu', session_date: ago(d), reps, weight_kg: null, dup_mode: 'hyper', created_at: `${ago(d)}T10:0${i}:00Z` }));
+  const go = (sets, mode = 'hyper') => recommend({ ex, sets, mode, params, rack, now });
+  assert.equal(go(s(3)).reps, 17); assert.equal(go(s(3), 'kraft').reps, 17);
+  assert.ok(go([...s(3), ...s(7)]).reps >= 16);
+  const late = go(s(200)); assert.equal(late.code, 'layoff_reps'); assert.ok(late.reps < 16 && late.reps >= 10); assert.match(late.reason, /200 Tage/);
+});
+test('Haltezeit nach langer Pause sinkt', () => {
+  const ex = { id: 'pl', name: 'X', m: { ...exMap.get('bench').m, tracking: 'time' } }, sets = [{ id: '1', exercise_id: 'pl', session_date: ago(365), duration_seconds: 180, created_at: `${ago(365)}T10:00:00Z` }];
+  assert.ok(recommend({ ex, sets, params, rack, now }).seconds < 160);
+});

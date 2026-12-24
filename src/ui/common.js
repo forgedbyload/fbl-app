@@ -2,7 +2,7 @@
 import { html, raw, render, icon, sheet, toast, settled } from './dom.js';
 import { store } from '../core/app-store.js';
 import { figure } from './figure.js';
-import { openLibrary, ready, owned, find, libRow, adopt } from './library.js';
+import { openLibrary, ready, owned, ownMatches, find, libRow, adopt } from './library.js';
 import { rackFor } from '../core/coach.js';
 import { fmt, parseDate, WEEKDAYS } from '../engine/util.js';
 import { PARAMS } from '../engine/params.js';
@@ -48,13 +48,15 @@ export function showMedia(ex) {
 export function pickExercises({ title = 'Übungen hinzufügen', multi = true, exclude = [], suggested = [], mode = null } = {}) {
   return new Promise(res => {
     let q = '', region = '', result = []; const sel = new Set();
-    const all = store.exercises().filter(e => !exclude.includes(e.id) && !store.setting('archived', []).includes(e.id));
+    const archived = store.setting('archived', []), pool = store.exercises().filter(e => !exclude.includes(e.id)), all = pool.filter(e => !archived.includes(e.id));
     const rows = () => {
-      const hit = all.filter(e => (!region || (e.body_regions || []).includes(region)) && q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
+      const also = q.length > 1 && ready() ? ownMatches(q) : new Set();
+      const fits = e => (!region || (e.body_regions || []).includes(region)) && (also.has(e.id) || q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
+      const hit = all.filter(fits), old = q.length > 1 ? pool.filter(e => archived.includes(e.id) && fits(e)) : [];
       const sug = !q && !region ? suggested.map(s => ({ ...s, ex: store.exMap().get(s.exercise_id) })).filter(s => s.ex) : [];
       const row = (e, sub) => html`<button class="item" data-act="pick" data-id="${e.id}" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span>${sub ? html`<span class="s" style="display:block">${sub}</span>` : ''}</span>${sel.has(e.id) ? icon('check') : ''}</button>`;
       return html`${sug.length ? html`<h3 class="h2" style="margin-top:12px">Passende Alternativen</h3><div class="list">${sug.map(s => row(s.ex, s.text))}</div><h3 class="h2" style="margin-top:20px">Alle Übungen</h3>` : ''}
-        ${hit.length ? html`<div class="list">${hit.filter(e => !mode || (e.dup_modes || []).includes(mode)).map(e => row(e))}${mode ? hit.filter(e => !(e.dup_modes || []).includes(mode)).map(e => row(e, 'Nicht für diesen Modus markiert')) : ''}</div>` : q ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`}${library(hit.length)}`;
+        ${hit.length ? html`<div class="list">${hit.filter(e => !mode || (e.dup_modes || []).includes(mode)).map(e => row(e))}${mode ? hit.filter(e => !(e.dup_modes || []).includes(mode)).map(e => row(e, 'Nicht für diesen Modus markiert')) : ''}</div>` : q ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`}${old.length ? html`<h3 class="h2" style="margin-top:20px">Archiviert</h3><div class="list">${old.map(e => row(e, 'Wird wieder in deine Liste aufgenommen'))}</div>` : ''}${library(hit.length + old.length)}`;
     };
     // Bibliothek erst beim Suchen laden; offline ohne früheren Abruf bleibt es bei den eigenen Übungen
     let failed = false;
@@ -66,7 +68,14 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
       const mine = owned(), hit = find(q, { region, limit: 60 }).rows.filter(e => !mine.has(e.id)).slice(0, 15);
       return hit.length ? html`<h3 class="h2" style="margin-top:20px">Aus der Bibliothek</h3><div class="list">${hit.map(e => libRow(e, { act: 'pickLib', mark: sel.has(`lib:${e.id}`) ? icon('check') : '' }))}</div>` : own ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`;
     };
-    let s = null;
+    let s = null, busy = false;
+    const finish = async ids => {
+      if (busy) return;
+      busy = true; const out = [];
+      for (const id of ids) out.push(id.startsWith('lib:') ? await adopt(id.slice(4)) : id);
+      if (out.some(id => archived.includes(id))) store.saveSetting('archived', store.setting('archived', []).filter(x => !out.includes(x)));
+      result = out; s.close();
+    };
     const toggle = id => {
       if (!sel.delete(id)) sel.add(id);
       refresh();
@@ -82,11 +91,11 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
         region: el => { region = el.dataset.k; s.body.querySelectorAll('[data-act=region]').forEach(b => b.setAttribute('aria-pressed', b === el)); render(s.body.querySelector('.rows'), rows()); },
         pick: el => {
           const id = el.dataset.id;
-          if (!multi) { result = [id]; s.close(); return; }
+          if (!multi) { finish([id]); return; }
           toggle(id);
         },
-        pickLib: async el => { if (multi) { toggle(`lib:${el.dataset.id}`); return; } result = [await adopt(el.dataset.id)]; s.close(); },
-        done: async () => { result = []; for (const id of sel) result.push(id.startsWith('lib:') ? await adopt(id.slice(4)) : id); s.close(); },
+        pickLib: async el => { if (multi) { toggle(`lib:${el.dataset.id}`); return; } finish([`lib:${el.dataset.id}`]); },
+        done: () => finish([...sel]),
       },
     });
   });

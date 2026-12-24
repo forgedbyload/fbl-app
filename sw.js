@@ -1,8 +1,8 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = '43fe1a673c';
-const LIBRARY = '25032d93c5';
+const VERSION = '3e9945f2ed';
+const LIBRARY = '7105ca7e40';
 const FILES = [
   "assets/fonts/inter.woff2",
   "assets/icons/apple-touch-180.png",
@@ -62,7 +62,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', ...FILES].map(f => new Request(f, { cache: 'reload' })))));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fbl-') && k !== CACHE && k !== LIB).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fbl-') && k !== CACHE && !k.startsWith('fbl-lib-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('fetch', e => {
@@ -72,9 +72,18 @@ self.addEventListener('fetch', e => {
     e.respondWith((async () => {
       const c = await caches.open(LIB), hit = await c.match(e.request, { ignoreSearch: true });
       if (hit) return hit;
-      const res = await fetch(e.request, { cache: 'no-cache' });
-      if (res.ok) await c.put(e.request, res.clone());
-      return res;
+      try {
+        const res = await fetch(e.request, { cache: 'no-cache' });
+        if (res.ok) {
+          await c.put(e.request, res.clone());
+          if (u.pathname.endsWith('/index.json')) for (const k of await caches.keys()) if (k.startsWith('fbl-lib-') && k !== LIB) await caches.delete(k);
+        }
+        return res;
+      } catch (err) { // offline nach einem Datenupdate: der bisherige Stand ist besser als keiner
+        const old = await caches.match(e.request, { ignoreSearch: true });
+        if (old) return old;
+        throw err;
+      }
     })());
     return;
   }

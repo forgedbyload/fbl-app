@@ -39,7 +39,7 @@ Keine Versalien, keine Rahmen um Beschriftungen, keine Mittelpunkt-Ketten.
 - Raster 4 px. Seitenrand 20 px, unter 360 px Breite 16 px. Abschnitte trennen 32 px Weissraum statt Linien oder Karten.
 - Radius 10 px für Tasten und Felder, 20 px für Sheets, Kreis nur für den Satz-Haken.
 - Haarlinien nur zwischen Listenzeilen. Keine Schatten, keine Verläufe.
-- Tippziele mindestens 48 px, im Training 56 px. Häufige Aktionen liegen im unteren Drittel.
+- Tippziele mindestens 44 px, häufige Tasten 48 px, die Haupttaste im Training 56 px. Häufige Aktionen liegen im unteren Drittel.
 
 ## Bewegung
 120 bis 220 ms, `cubic-bezier(.2,.8,.2,1)`, nur Transform und Deckkraft. Eine Eingabe wirkt sofort, die Animation läuft hinterher und blockiert nie. `prefers-reduced-motion` schaltet alles ab. Haptik ist einstellbar: kurz beim Satz-Haken, Muster am Pausenende.

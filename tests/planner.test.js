@@ -155,3 +155,10 @@ test('Rechenzeit bei 78 Übungen und 5000 Sätzen', () => {
   console.log(`Median ${med.toFixed(1)} ms`);
   assert.ok(med < 50, `${med} ms`);
 });
+
+test('einfache Körpergewichtsvariante verdrängt keine belastbare Übung derselben Bewegung', () => {
+  const m = exMap.get('bench').m, wall = { ...exMap.get('bench'), id: 'wall', name: 'Liegestütz an der Wand', m: { ...m, tracking: 'bodyweight', load: 'bodyweight', needs: [], difficulty: 1, fatigue: 0.2 } };
+  const two = [exMap.get('bench'), wall], p = generatePlan(ctx({ exercises: two, sets: [], workouts: [], sessions: [], minutes: 45, dupMode: 'hyper' }));
+  assert.ok(ids(p).includes('bench')); assert.ok((p.items.find(i => i.exercise_id === 'wall')?.sets || 0) <= p.items.find(i => i.exercise_id === 'bench').sets);
+  assert.deepEqual(ids(generatePlan(ctx({ exercises: [wall], sets: [], workouts: [], sessions: [], minutes: 20, dupMode: 'hyper' }))), ['wall']);
+});
