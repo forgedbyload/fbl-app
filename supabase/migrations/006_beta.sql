@@ -36,15 +36,22 @@ create schema if not exists backup;
 create table if not exists backup.snapshots (
   day date not null, user_id uuid not null, data jsonb not null, taken_at timestamptz not null default now(), primary key (day, user_id)
 );
+alter table backup.snapshots enable row level security;
 revoke all on schema backup from public, anon, authenticated;
-create or replace function backup.account_data(uid uuid) returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-    'exercises', (select coalesce(jsonb_agg(to_jsonb(x) - 'gif_base64' - 'thumbnail_base64'), '[]') from public.exercises x where x.user_id = uid),
+create or replace function backup.account_data(uid uuid) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare cols text; ex jsonb;
+begin
+  -- Bildspalten gar nicht erst lesen: Sie sind viele Megabyte gross.
+  select string_agg(quote_ident(attname), ',') into cols from pg_attribute
+    where attrelid = 'public.exercises'::regclass and attnum > 0 and not attisdropped and attname not in ('gif_base64', 'thumbnail_base64');
+  execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from (select %s from public.exercises where user_id = $1) x', cols) into ex using uid;
+  return jsonb_build_object(
+    'exercises', ex,
     'sessions', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.sessions x where x.user_id = uid),
     'training_log', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.training_log x where x.user_id = uid),
     'set_log', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.set_log x where x.user_id = uid),
     'user_settings', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.user_settings x where x.user_id = uid));
-$$;
+end $$;
 /** Täglich: Stand jedes Kontos festhalten, nach 30 Tagen aufräumen. Der letzte Stand eines Kontos bleibt immer. */
 create or replace function backup.take() returns int language plpgsql security definer set search_path = '' as $$
 declare n int;
