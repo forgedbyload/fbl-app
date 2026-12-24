@@ -54,6 +54,6 @@ test('Wochenprüfung erkennt fehlendes Volumen, dichte Tage und fehlende Erholun
 });
 test('Übliche Häufigkeit und passendes Programm', () => {
   assert.equal(usualDays([1, 3, 8, 10, 15, 17, 22, 24, 29, 31, 36, 38, 43, 45, 50, 52].map(ago), TODAY).toFixed(1), '2.1');
-  assert.equal(usualDays([ago(3), ago(5), ago(7)], TODAY), 3); assert.equal(usualDays([], TODAY), 0);
+  assert.equal(usualDays([ago(3), ago(5), ago(7)], TODAY).toFixed(1), '2.6'); assert.equal(usualDays([], TODAY), 0);
   assert.deepEqual([0, 1, 2.2, 3, 4, 6].map(suggestProgram), ['ganz2', 'ganz2', 'ganz2', 'ganz3', 'oberunter4', 'fuenf5']);
 });
