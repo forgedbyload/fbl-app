@@ -79,6 +79,8 @@ Unterschiede unter etwa 50 ms liegen in der Streuung zwischen den Läufen. Der T
 
 Die neue Analyse wurde am 24.12.2026 auf einem ausgelasteten Rechner geprüft, deshalb zählt nur der Vergleich. Im selben Browser abwechselnd gemessen (je neun Läufe, CPU 4x) lagen Neustart und Öffnen der Analyse im Median bei 1293 und 511 ms, in der Fassung davor bei 1914 und 988 ms. Daraus folgt nur, dass nichts langsamer wurde. Die Tabelle oben stammt aus der Zeit davor.
 
+Am 25.12.2026 wurde die Zahlenformatierung beschleunigt: `fmt()` verwendet den Formatierer wieder, statt ihn bei jedem Aufruf neu aufzubauen (1.3 statt 66 µs pro Aufruf). Abwechselnd mit der Fassung davor gemessen (Median aus acht Läufen, CPU 4x) sank die Zeit bis zum gezeichneten Bild beim Plan von 178 auf 120 ms, bei den Muskeln von 459 auf 317 ms und bei Heute von 150 auf 112 ms.
+
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests

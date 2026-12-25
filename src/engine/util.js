@@ -40,9 +40,12 @@ export function groupBy(arr, fn) {
   }
   return m;
 }
+// Formatierer wiederverwenden: toLocaleString baut ihn bei jedem Aufruf neu auf und ist rund 50-mal langsamer
+const formats = new Map();
 /** Zahl mit höchstens `digits` Nachkommastellen, Dezimalkomma. */
 export function fmt(v, digits = 1) {
   if (v == null || Number.isNaN(v)) return '–';
-  return v.toLocaleString('de-CH', { maximumFractionDigits: digits }).replace(/’/g, '’');
+  if (!formats.has(digits)) formats.set(digits, new Intl.NumberFormat('de-CH', { maximumFractionDigits: digits }));
+  return formats.get(digits).format(v).replace(/’/g, '’');
 }
 export function round(v, step) { return Math.round(v / step) * step; }

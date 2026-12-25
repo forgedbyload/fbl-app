@@ -11,7 +11,7 @@ export function dateLabel(s, year = false) {
 }
 export const monthLabel = s => `${MONTHS_LONG[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`;
 
-const num = v => v.toLocaleString('de-CH', { maximumFractionDigits: 2 });
+const numFormat = new Intl.NumberFormat('de-CH', { maximumFractionDigits: 2 }), num = v => numFormat.format(v);
 const f = v => +v.toFixed(1);
 
 /** Runde Achsenwerte, die [min, max] umschliessen; whole = nur ganze Zahlen. */
