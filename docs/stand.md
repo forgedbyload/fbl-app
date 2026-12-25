@@ -85,10 +85,12 @@ Am 25.12.2026 wurde die Zahlenformatierung beschleunigt: `fmt()` verwendet den F
 
 Mit den 3D-Figuren wurde am 25.12.2026 abwechselnd mit der Fassung davor gemessen (je zwei Durchgänge, CPU 4x, ausgelasteter Rechner). Der Trainingsstart lag bei 963 und 865 ms, davor bei 991 und 1932 ms. Die übrigen Werte streuten stark und zeigten keine Verlangsamung. `npm run bench` verwendet seither die Grafikkarte, weil die Figuren sonst auf dem gebremsten Prozessor gezeichnet würden. Die Figuren brauchen beim ersten Laden komprimiert rund 0.8 MB und werden erst geholt, wenn eine Figur sichtbar wird oder ein Training läuft. Im Katalog dauert eine Sucheingabe bei CPU 4x etwa 45 bis 110 ms. Beim Scrollen liegt der Median bei rund 24 ms je Bild, einzelne Bilder brauchen beim ersten Zeichnen neuer Figuren deutlich länger.
 
+Seit dem 25.12.2026 lädt der Start alle nötigen Module auf einmal: `npm run build:sw` schreibt die Liste als `modulepreload` in `index.html`. Der 3D-Teil kommt erst mit der ersten sichtbaren Figur dazu. Abwechselnd mit der Fassung davor gemessen (je zwei Durchgänge mit fünf Neustarts, CPU 4x) sank der Median bis zur bedienbaren Ansicht von 1275 und 955 auf 875 und 849 ms.
+
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 26 Abläufe in Chromium gegen eine Supabase-Attrappe durch (mit `node tests/e2e/run.mjs --part 1/3` bis `3/3` gleichzeitig in Teilen), `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 26 Abläufe in Chromium gegen eine Supabase-Attrappe durch (mit `node tests/e2e/run.mjs --part 1/3` bis `3/3` gleichzeitig in Teilen), `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation.
 
 Stand 25.12.2026: 227 Tests, 26 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 

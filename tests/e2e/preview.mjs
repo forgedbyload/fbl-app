@@ -14,7 +14,8 @@ try {
   await page.waitForSelector('text=Vorschau'); await page.click('[data-act=start]'); await page.click('.dock-ok'); await page.waitForSelector('.set.done');
   await page.waitForTimeout(800);
   assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name)), ['fbl-preview'], 'eigene Datenbank');
-  await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForTimeout(500);
+  await page.evaluate(() => navigator.serviceWorker.ready); // erst offline gehen, wenn die Figurdaten gespeichert sind, sonst entscheidet die Auslastung des Rechners
+  await page.waitForFunction(async () => (await Promise.all(['library/index.json', 'figures/koerper.json', 'figures/koerper.bin', 'figures/moves.json'].map(f => caches.match(`assets/${f}`)))).every(Boolean));
   await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.set.done');
   await ctx.setOffline(false);
   const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => 'offen', () => 'gesperrt'));

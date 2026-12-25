@@ -1,11 +1,10 @@
 // Daten der 3D-Figuren: Körper und Bewegungen. Wird erst geladen, wenn eine Figur sichtbar wird, danach liegt alles im Offline-Speicher.
-import { unpack } from '../engine/pose.js';
 const base = new URL('../../assets/figures/', import.meta.url);
 const get = async (n, as) => { const r = await fetch(new URL(n, base)); if (!r.ok) throw new Error(`Figuren nicht erreichbar (${r.status})`); return r[as](); };
-let pending = null, data = null;
+let pending = null, data = null, unpack = null;
 const open = new Map();
-export const loadFigures = () => (pending ||= Promise.all([get('koerper.json', 'json'), get('koerper.bin', 'arrayBuffer'), get('moves.json', 'json')])
-  .then(([meta, bin, m]) => (data = { meta, bin, ...m })).catch(e => { pending = null; throw e; }));
+export const loadFigures = () => (pending ||= Promise.all([get('koerper.json', 'json'), get('koerper.bin', 'arrayBuffer'), get('moves.json', 'json'), import('../engine/pose.js')])
+  .then(([meta, bin, m, pose]) => (unpack = pose.unpack, data = { meta, bin, ...m })).catch(e => { pending = null; throw e; }));
 export const figuresReady = () => !!data;
 export const hasMove = id => !!data?.moves[id];
 /** Abspielbare Bewegung zu einer Bibliotheks-ID oder null. */

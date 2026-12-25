@@ -37,9 +37,6 @@ export const LOADS = {
   kettlebell_1x: '1 Kettlebell', kettlebell_2x: '2 Kettlebells', bodyweight: 'Körpergewicht',
   cable: 'Kabelzug', machine: 'Maschine', band: 'Band', plate: 'Hantelscheibe', medicine_ball: 'Medizinball',
 };
-export const LOADS_SHORT = {
-  barbell: 'LH', dumbbell_1x: '1 KH', dumbbell_2x: '2 KH', kettlebell_1x: '1 KB', kettlebell_2x: '2 KB', bodyweight: 'KG',
-};
 export const NEEDS = { dumbbell: 'Kurzhanteln', kettlebell: 'Kettlebell', bench: 'Bank', barbell: 'Langhantel', anchor: 'Zugturm/Band' };
 /** Weitere Geräte aus der Bibliothek; in den Einstellungen unter «Weitere Geräte». */
 export const NEEDS_MORE = {
@@ -93,4 +90,3 @@ export function resolveMeta(ex) {
 
 /** Anzahl gleichzeitig bewegter Gewichte (für Tonnage). */
 export const loadFactor = load => (/_2x$/.test(load || '') ? 2 : 1);
-export const isHold = m => m.tracking === 'time';

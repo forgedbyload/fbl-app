@@ -17,7 +17,6 @@ export const DAYS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donners
 export const modeTag = m => html`<span class="mode">${MODES[m] || m}</span>`;
 export const go = path => settled(() => { location.hash = `#/${path}`; });
 export const dateLong = s => parseDate(s).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' });
-export const dateShort = s => parseDate(s).toLocaleDateString('de-CH', { day: 'numeric', month: 'short', ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }) });
 export const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.round(Math.max(0, s)) % 60).padStart(2, '0')}`;
 export const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 

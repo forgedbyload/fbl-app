@@ -27,6 +27,7 @@ const put = (B, at, q, o) => { const x = Q.rot(q, [1, 0, 0]), y = Q.rot(q, [0, 1
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
 /** meta, bin: assets/figures/koerper.json und koerper.bin */
+export { loopSeconds };
 export function createStage(meta, bin) {
   const canvas = document.createElement('canvas'), rig = makeRig(meta.bones), gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('WebGL2 fehlt');

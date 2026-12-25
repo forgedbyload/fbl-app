@@ -2,18 +2,16 @@
 // Alle Figuren teilen sich einen Grafikkontext (stage3d.js). Ohne WebGL2 oder ohne passende Bewegung bleibt der bisherige Inhalt.
 import { store } from '../core/app-store.js';
 import { loadFigures, figuresReady, move, hasMove } from '../core/figures.js';
-import { createStage } from './stage3d.js';
-import { loopSeconds } from '../engine/pose.js';
 import { html, raw, render, icon } from './dom.js';
 import { figure } from './figure.js';
 import { openLibrary, ready, libraryId } from './library.js';
 
-let stage = null, broken = false;
+let stage = null, broken = false, loopSeconds = null; // der 3D-Teil lädt erst, wenn eine Figur sichtbar wird
 /** Lädt Daten und Grafik. Wirft, wenn beides nicht geht. */
 async function getStage() {
   if (broken) throw new Error('WebGL2 fehlt');
-  const d = await loadFigures();
-  if (!stage || stage.lost) { try { stage = createStage(d.meta, d.bin); } catch (e) { broken = true; throw e; } }
+  const [d, g] = await Promise.all([loadFigures(), import('./stage3d.js')]); loopSeconds = g.loopSeconds;
+  if (!stage || stage.lost) { try { stage = g.createStage(d.meta, d.bin); } catch (e) { broken = true; throw e; } }
   return stage;
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

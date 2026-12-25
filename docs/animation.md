@@ -39,4 +39,4 @@ Der Grundkörper stammt aus den Daten von [MakeHuman](https://github.com/makehum
 - Die Haut folgt den Knochen direkt. Bei sehr tiefer Beugung drücken sich Weichteile ineinander, Muskeln verformen sich nicht.
 - Schulterblätter bewegen sich nur über Heben und Vorschieben der Schulter.
 
-Der frühere Versuch mit gerechneten Videoclips liegt in `experiments/animation/` und wird nicht weiterverfolgt.
+Der frühere Versuch mit gerechneten Videoclips wurde verworfen und am 25.12.2026 entfernt. Er steht noch in der Git-Historie (Commit a9fbf43, `experiments/animation/`).
