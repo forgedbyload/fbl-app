@@ -175,6 +175,8 @@ await scenario('Werte im Dock: tippen, halten, Reserve, Vorschlag', 2, async ({ 
 await scenario('Doppeltipp bucht nur einen Satz, Haltezeit übersteht Neustart', 2, async ({ page, go }) => {
   await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
   const twice = sel => page.evaluate(async s => { document.querySelector(s).click(); await new Promise(r => setTimeout(r, 120)); const b = document.querySelector(s); b?.click(); }, sel);
+  // Erst tippen, wenn die Seite ruhig ist: Stockt sie beim Aufbau der Figur, liegen die Klicks real über der Sperre von 500 ms auseinander.
+  await page.evaluate(async () => { for (let calm = 0, end = performance.now() + 10000; calm < 10 && performance.now() < end;) { const t = performance.now(); await new Promise(r => setTimeout(r, 50)); calm = performance.now() - t < 90 ? calm + 1 : 0; } });
   await twice('.dock-ok'); await page.waitForTimeout(300); assert.equal(await page.locator('.set.done').count(), 1);
   await page.waitForTimeout(400); await page.locator('.dock-v').first().click(); await page.waitForSelector('.sheet .btn.primary'); await page.waitForTimeout(400);
   const b = await page.locator('.sheet .btn.primary').boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);

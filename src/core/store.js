@@ -72,9 +72,11 @@ export function createStore({ db, remote, autoSync = true }) {
   const status = { state: 'idle', at: null, error: null, pending: 0, conflicts: [], failed: [] };
 
   const emit = what => { status.pending = dirty.size; subs.forEach(f => f(what)); };
+  // Sofort abschicken statt auf frühere Schreibvorgänge zu warten: Wird die App gleich nach dem Antippen beendet, ist der Satz sonst weg.
+  // Die Reihenfolge sichert IndexedDB, weil sich überschneidende Transaktionen nacheinander laufen.
   const persist = ops => {
-    const p = writes.then(() => db.batch(ops)).catch(e => { status.error = `Lokales Speichern fehlgeschlagen: ${e?.message}`; status.state = 'storage'; emit('status'); throw e; });
-    writes = p.catch(() => {});
+    const p = db.batch(ops).catch(e => { status.error = `Lokales Speichern fehlgeschlagen: ${e?.message}`; status.state = 'storage'; emit('status'); throw e; });
+    writes = Promise.all([writes, p.catch(() => {})]);
     return p;
   };
   const cached = (key, tables, fn) => {

@@ -24,6 +24,7 @@ export function openDb(name = 'fbl') {
             const st = tx.objectStore(o.store);
             if (o.clear) st.clear(); else if ('del' in o) st.delete(o.del); else st.put(o.put);
           }
+          tx.commit?.(); // nicht auf die Rückmeldungen warten, damit ein Ende der Seite nichts verwirft
           tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error);
         }),
         close: () => db.close(),

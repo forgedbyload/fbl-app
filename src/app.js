@@ -229,6 +229,14 @@ if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) {
   }).catch(() => {});
   // Die erste Übernahme gehört zur Installation. Jede weitere ist ein Update: ohne Neuladen träfen alte Module auf neue.
   let had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); else keepEarly(); had = true; });
+}
+/** Beim allerersten Besuch lädt die App Figuren und Bibliothek, bevor der Service Worker übernimmt. Diese Dateien holt sie nochmals über ihn, sonst fehlten sie offline. */
+function keepEarly() {
+  const seen = new Set();
+  new PerformanceObserver(l => l.getEntries().forEach(e => {
+    if (e.workerStart || seen.has(e.name) || !/\/assets\/(library|figures)\/[^/]+\.(json|bin)$/.test(e.name)) return;
+    seen.add(e.name); fetch(e.name).catch(() => {});
+  })).observe({ type: 'resource', buffered: true });
 }
 boot();

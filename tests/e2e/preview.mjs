@@ -8,15 +8,18 @@ const { out } = buildPreview(), srv = await serve(8798, out), base = 'http://loc
 const b = await launch(), ctx = await b.newContext({ viewport: { width: 412, height: 915 } }), page = await ctx.newPage();
 const foreign = [], errors = [];
 ctx.on('request', r => { if (!r.url().startsWith(base) && !/^(blob|data):/.test(r.url())) foreign.push(r.url()); });
-page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`); });
 try {
   await page.goto(base); await page.click('text=Mit Beispieldaten starten');
   await page.waitForSelector('text=Vorschau'); await page.click('[data-act=start]'); await page.click('.dock-ok'); await page.waitForSelector('.set.done');
   await page.waitForTimeout(800);
   assert.deepEqual(await page.evaluate(async () => (await indexedDB.databases()).map(d => d.name)), ['fbl-preview'], 'eigene Datenbank');
   await page.evaluate(() => navigator.serviceWorker.ready); // erst offline gehen, wenn die Figurdaten gespeichert sind, sonst entscheidet die Auslastung des Rechners
-  await page.waitForFunction(async () => (await Promise.all(['library/index.json', 'figures/koerper.json', 'figures/koerper.bin', 'figures/moves.json'].map(f => caches.match(`assets/${f}`)))).every(Boolean));
+  // waitForFunction wartet nicht auf async-Funktionen, deshalb eine eigene Schleife
+  const cached = () => page.evaluate(async () => (await Promise.all(['library/index.json', 'figures/koerper.json', 'figures/koerper.bin', 'figures/moves.json'].map(f => caches.match(`assets/${f}`)))).every(Boolean));
+  for (const end = Date.now() + 15000; !(await cached());) { assert.ok(Date.now() < end, 'Figuren und Bibliothek liegen nach dem ersten Besuch im Offline-Speicher'); await page.waitForTimeout(60); }
   await ctx.setOffline(true); await page.reload(); await page.waitForSelector('.set.done');
+  await page.evaluate(async () => (await import('./src/core/figures.js')).loadFigures()); // Figuren funktionieren offline
   await ctx.setOffline(false);
   const blocked = await page.evaluate(() => fetch('https://example.com/').then(() => 'offen', () => 'gesperrt'));
   assert.equal(blocked, 'gesperrt', 'Content-Security-Policy sperrt fremde Server');

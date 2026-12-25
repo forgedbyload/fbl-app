@@ -49,6 +49,11 @@ Am 25.12.2026 kamen die 3D-Figuren für alle 1054 Bibliothekseinträge und der n
 - Android-Paket für den Play Store.
 - Passwort per E-Mail zurücksetzen.
 
+### Korrekturen vom 26.12.2026
+Wurde die App unmittelbar nach «Satz fertig» beendet, konnte der Satz verloren gehen (5 von 16 Versuchen bei gebremstem Prozessor). Speichervorgänge starten jetzt sofort, danach ging in 16 Versuchen kein Satz verloren.
+
+Eine zweite Korrektur betrifft den allerersten Besuch: Lud die App die Figuren, bevor der Service Worker übernommen hatte, fehlten sie danach offline (2 von 10 Versuchen). Sie werden jetzt nachträglich gespeichert, danach trat der Fehler in 10 Versuchen nicht mehr auf. Der Vorschau-Test wartet erst seit dieser Änderung wirklich auf den Offline-Speicher.
+
 ### Bekannte Grenzen
 - Nur mit einer Langhantel und ohne Bank fehlt im Startplan eine Trizepsübung, weil die Bibliothek dafür immer eine Bank verlangt.
 - Bis zur Migration 002 blieben Haltezeiten, Notizen, Satzarten, RPE, Ziele und angeheftete Übungen nur auf dem Gerät, auf dem sie entstanden sind. Die Einstellungen weisen darauf hin. Muskeln und Geräte von Bibliotheksübungen ergänzt ein zweites Gerät über den Namen, bei umbenannten Übungen gelingt das nicht.
