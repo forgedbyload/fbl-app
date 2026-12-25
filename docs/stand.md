@@ -128,7 +128,6 @@ Ein unbekannter Rechtestatus im Media Studio ergibt jetzt Fehler 400 statt 500. 
 
 ## Fahrplan
 1. App auf dem Telefon nutzen und Rückmeldungen einarbeiten, dabei Installation, Ton bei gesperrtem Bildschirm und TalkBack prüfen
-2. Im SQL-Editor `vacuum full exercises;` ausführen, damit Supabase den Platz der gelöschten GIFs freigibt
-3. Bewegungen der 3D-Figuren im Alltag gegenprüfen und korrigieren (`tools/figures/moves/`)
-4. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
-5. Bei Bedarf: Körpergewicht erfassen, Android-Paket
+2. Bewegungen der 3D-Figuren im Alltag gegenprüfen und korrigieren (`tools/figures/moves/`)
+3. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
+4. Bei Bedarf: Körpergewicht erfassen, Android-Paket
