@@ -1,6 +1,6 @@
 # Übungsmedien
 
-Seit dem 25.12.2026 zeigt die App für jede Bibliotheksübung und jede eigene Übung mit Entsprechung in der Bibliothek eine selbst erstellte 3D-Figur ([animation.md](animation.md)). Die GIFs aus der Datenbank erscheinen bei diesen Übungen nicht mehr, bleiben aber gespeichert. Eine in der App neu hochgeladene Datei hat Vorrang.
+Seit dem 25.12.2026 zeigt die App für jede Bibliotheksübung und jede eigene Übung mit Entsprechung in der Bibliothek eine selbst erstellte 3D-Figur ([animation.md](animation.md)). Die früheren GIFs wurden am selben Tag aus Datenbank und Dateispeicher gelöscht. Eine in der App neu hochgeladene Datei hat Vorrang.
 
 ## Bestand und Messung (24.12.2026)
 78 Übungen, davon 67 mit GIF und 11 ohne. Die Pipeline hat alle 67 GIFs lokal umgewandelt:
@@ -74,7 +74,7 @@ FFmpeg kommt über `ffmpeg-static` (GPL-3.0) und ist nur eine Entwicklungsabhän
 
 ## Lizenzen
 Die Herkunft der importierten GIFs ist nicht dokumentiert. Mehrere tragen Wasserzeichen kommerzieller Anbieter, etwa Gym Visual und Fitness Programer. Daraus folgt:
-- Die GIFs und ihre WebP-Fassungen bleiben in der privaten Datenbank. Sie gehören nicht ins öffentliche Repository und nicht auf GitHub Pages.
+- Die GIFs und ihre WebP-Fassungen wurden am 25.12.2026 gelöscht, die Angaben auf dieser Seite dazu sind Rückblick. Solche Dateien gehören nicht ins öffentliche Repository und nicht auf GitHub Pages.
 - **Vor einer Veröffentlichung im Play Store müssen sie ersetzt oder lizenziert werden.** Die Umwandlung ändert an den Rechten nichts.
 - `exercise_media` speichert `source` und `license` pro Datei. Für neue Importe sind beide Angaben Pflicht.
 

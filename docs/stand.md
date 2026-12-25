@@ -1,6 +1,6 @@
 # Stand
 
-24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 folgten am selben Tag, 67 Animationen liegen im Dateispeicher (8,6 statt 67 MB). Die Originale stehen zusätzlich noch in `gif_base64`.
+24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 folgten am selben Tag, 67 Animationen liegen im Dateispeicher (8,6 statt 67 MB). Am 25.12.2026 wurden alle GIFs und Vorschaubilder aus Datenbank und Dateispeicher gelöscht, die App zeigt seither nur noch die 3D-Figuren. Die übrigen Zeilen waren danach unverändert.
 
 Am 25.12.2026 kamen die 3D-Figuren für alle 1054 Bibliothekseinträge und der neue Übungskatalog mit Filtern dazu.
 
@@ -41,7 +41,7 @@ Am 25.12.2026 kamen die 3D-Figuren für alle 1054 Bibliothekseinträge und der n
 | Funktion | Stand |
 |---|---|
 | 3D-Figuren | Alle 1054 Bibliothekseinträge haben eine drehbare Figur, Dehnungen meist als feste Haltung. Der Bau prüft Griffe, Gelenkwinkel, Bodenkontakt und Durchdringungen, dazu wurden alle Standbilder auf Kontaktbögen angesehen. Die Bewegungen stammen überwiegend aus Fachwissen und den Bibliothekstexten, nur einzelne wurden im Internet nachgeschlagen. Eine Fachperson hat sie nicht abgenommen. Leistung und Bedienung auf einem echten Telefon sind ungeprüft. |
-| Bisherige GIFs | 67 GIFs mit ungeklärten Rechten liegen weiterhin im Dateispeicher und in der Datenbank. Die App zeigt sie nur noch, wenn eine Übung keiner Figur zugeordnet ist, WebGL2 fehlt oder jemand für eine Übung die eigene Datei wählt. |
+| Bisherige GIFs | Am 25.12.2026 endgültig gelöscht, auch die lokalen Sicherungen und Kopien. Alle 78 eigenen Übungen haben eine 3D-Figur. |
 | Körpergewichtsübungen | Wiederholungen und Zusatzgewicht werden erfasst, das Körpergewicht selbst fliesst nicht ein. |
 
 ### Nicht umgesetzt
@@ -128,7 +128,7 @@ Ein unbekannter Rechtestatus im Media Studio ergibt jetzt Fehler 400 statt 500. 
 
 ## Fahrplan
 1. App auf dem Telefon nutzen und Rückmeldungen einarbeiten, dabei Installation, Ton bei gesperrtem Bildschirm und TalkBack prüfen
-2. Original-GIFs aus der Datenbank entfernen (Migration 003), sobald eine Sicherung bestätigt ist. Das lässt sich nicht rückgängig machen.
-3. Bewegungen der 3D-Figuren im Alltag gegenprüfen und korrigieren (`tools/figures/moves/`), danach die 67 GIFs mit ungeklärten Rechten aus dem Speicher entfernen
+2. Im SQL-Editor `vacuum full exercises;` ausführen, damit Supabase den Platz der gelöschten GIFs freigibt
+3. Bewegungen der 3D-Figuren im Alltag gegenprüfen und korrigieren (`tools/figures/moves/`)
 4. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
 5. Bei Bedarf: Körpergewicht erfassen, Android-Paket

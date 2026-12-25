@@ -16,7 +16,7 @@ Supabase (PostgreSQL, Frankfurt). Das Schema liegt in `supabase/migrations/`.
 | `006_rollback.sql` | macht 006 rückgängig | gesammelte Sicherungen bleiben |
 | `007_storage.sql` | Animationen im Dateispeicher | additiv, mehrfach ausführbar |
 
-Stand der produktiven Datenbank: 001, 002 und 004 bis 007, ausgeführt am 24.12.2026. Alle Zeilen stimmten danach mit der Sicherung überein.
+Stand der produktiven Datenbank: 001, 002 und 004 bis 007, ausgeführt am 24.12.2026. Alle Zeilen stimmten danach mit der Sicherung überein. Am 25.12.2026 wurden `gif_base64`, `thumbnail_base64` und die Dateien im Bucket `media` geleert, `003_media_cleanup.sql` ist damit überflüssig.
 
 ## Konten
 - **Höchstzahl:** das Hauptkonto und drei weitere. Die Zahl steht in `max_accounts()` (006) und gilt für die App und das Dashboard.
