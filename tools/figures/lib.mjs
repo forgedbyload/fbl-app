@@ -3,18 +3,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ARM, BALL, HEEL, LEG, Q, SIZE, V, frameOf, loopSeconds, makeRig, perp, sample, solve, toFrame } from '../../src/engine/pose.js';
+import { ARM, BALL, HEEL, LEG, Q, SIZE, V, frameOf, loopSeconds, makeRig, perp, poseAt, sample, skin, solve, toFrame } from '../../src/engine/pose.js';
 import { present, shifted } from '../../src/engine/props.js';
 import { GROUPS, MUSCLES } from '../../src/engine/taxonomy.js';
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../assets/figures');
 export const body = JSON.parse(fs.readFileSync(path.join(DIR, 'koerper.json'), 'utf8')), rig = makeRig(body.bones);
 const bin = fs.readFileSync(path.join(DIR, 'koerper.bin')), SKIN = [];
-for (let i = 0; i < body.dots; i += 9) { const o = i * 24, w = []; for (let k = 0; k < 6; k++) if (bin[o + 18 + k]) w.push([bin[o + 12 + k], bin[o + 18 + k] / 255]); SKIN.push({ p: [0, 2, 4].map(k => bin.readInt16LE(o + k) / 16000), w, bone: body.bones[bin[o + 12]].n }); }
+for (let i = 0; i < body.dots; i += 9) { const o = i * 32, w = []; for (let k = 0; k < 6; k++) if (bin[o + 18 + k]) w.push([bin[o + 12 + k], bin[o + 18 + k] / 255]); SKIN.push({ p: [0, 2, 4].map(k => bin.readInt16LE(o + k) / 16000), c: [24, 26, 28].map(k => bin.readInt16LE(o + k) / 16000), w, bone: body.bones[bin[o + 12]].n }); }
 const PART = { trunk: /^(root|spine|clavicle|shoulder|pelvis|upperleg01)/, back: /^(spine|clavicle|shoulder01)/, glutes: /^(root|pelvis|upperleg01)/, head: /^(head|neck0[23])/, feet: /^(foot|toes)/, footL: /^(foot|toes)\.L/, footR: /^(foot|toes)\.R/, knees: /^(upperleg02|lowerleg01)/, kneeL: /^(upperleg02|lowerleg01)\.L/, kneeR: /^(upperleg02|lowerleg01)\.R/, shins: /^lowerleg/, thighs: /^upperleg/, legs: /^(upperleg|lowerleg|foot|toes)/, forearms: /^(lowerarm|upperarm02)/, forearmL: /^(lowerarm|upperarm02).*L/, forearmR: /^(lowerarm|upperarm02).*R/, upperarms: /^upperarm/, hands: /^(wrist|finger)/, any: /./ };
+const PROBE = solve(rig, Float64Array.from({ length: SIZE }, (_, i) => Math.sin(i * 7) * .8), { L: { arm: 'fk', space: 'c', hand: 'r', grip: 1 }, R: { arm: 'fk', space: 'c', hand: 'r', grip: 1 }, legs: { L: { leg: 'fk', space: 'p' }, R: { leg: 'fk', space: 'p' } } }); // Zufallshaltung für den Abgleich mit skin()
 const SETS = Object.fromEntries(Object.entries(PART).map(([k, r]) => [k, SKIN.filter(s => r.test(s.bone))]));
-const mats = sol => (sol.M ??= body.bones.map((b, i) => { const x = Q.rot(sol.R[i], [1, 0, 0]), y = Q.rot(sol.R[i], [0, 1, 0]), z = Q.rot(sol.R[i], [0, 0, 1]), t = V.sub(sol.T[i], Q.rot(sol.R[i], b.h)); return [x[0], y[0], z[0], t[0], x[1], y[1], z[1], t[1], x[2], y[2], z[2], t[2]]; }));
-const place = (sol, s) => { const M = mats(sol), [a, b, c] = s.p; let x = 0, y = 0, z = 0; for (const [k, w] of s.w) { const m = M[k]; x += w * (m[0] * a + m[1] * b + m[2] * c + m[3]); y += w * (m[4] * a + m[5] * b + m[6] * c + m[7]); z += w * (m[8] * a + m[9] * b + m[10] * c + m[11]); } return [x, y, z]; };
+// Wie skin() in pose.js, aber ausgeschrieben: Die Prüfung rechnet damit Millionen Punkte
+const place = (sol, s) => {
+  const O = (sol.O ??= sol.R.map((r, i) => V.sub(sol.T[i], Q.rot(r, body.bones[i].h)))), [cx, cy, cz] = s.c; let q0 = 0, q1 = 0, q2 = 0, q3 = 0, x = 0, y = 0, z = 0;
+  for (const [i, w] of s.w) { const r = sol.R[i], o = O[i], g = w, tx = 2 * (r[1] * cz - r[2] * cy), ty = 2 * (r[2] * cx - r[0] * cz), tz = 2 * (r[0] * cy - r[1] * cx); q0 += r[0] * g; q1 += r[1] * g; q2 += r[2] * g; q3 += r[3] * g; x += w * (cx + r[3] * tx + r[1] * tz - r[2] * ty + o[0]); y += w * (cy + r[3] * ty + r[2] * tx - r[0] * tz + o[1]); z += w * (cz + r[3] * tz + r[0] * ty - r[1] * tx + o[2]); }
+  const l = 1 / Math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3), dx = s.p[0] - cx, dy = s.p[1] - cy, dz = s.p[2] - cz; q0 *= l; q1 *= l; q2 *= l; q3 *= l; const tx = 2 * (q1 * dz - q2 * dy), ty = 2 * (q2 * dx - q0 * dz), tz = 2 * (q0 * dy - q1 * dx);
+  return [x + dx + q3 * tx + q1 * tz - q2 * ty, y + dy + q3 * ty + q2 * tx - q0 * tz, z + dz + q3 * tz + q0 * ty - q1 * tx];
+};
+if (V.len(V.sub(place(PROBE, SKIN[7]), skin(rig, PROBE, SKIN[7].p, SKIN[7].c, SKIN[7].w))) > 1e-9) throw new Error('place() weicht von skin() ab');
 export const lowest = (sol, part) => { let m = 9; for (const s of SETS[part]) { const y = place(sol, s)[1]; if (y < m) m = y; } return m; };
 
 // ── Haltung in Worten → Zahlenreihe ──
@@ -108,9 +115,9 @@ export const trapBar = () => [cyl([-.95, 0, 0], [-.33, 0, 0], .014, { f: 'mid' }
 /** Multipresse: Stange in den Händen oder am Knochen, dazu zwei senkrechte Schienen bei z */
 export const smith = (z = 0, o = {}) => [...barbell({ half: .72, plate: .17, ...o }), ...[-1, 1].map(s => cyl([s * .6, 0, z], [s * .6, 2.1, z], .02, { q: .7, o: 1 })), box([0, 2.12, z], [.64, .02, .02], { o: 1 })];
 /** Kettlebell. hold 'hang' (hängt am Griff), 'rack' (vor der Schulter auf dem Unterarm), 'up' (Boden nach oben) */
-export const kettlebell = (hand = 'L', hold = 'hang') => { const f = hold === 'hang' ? hand + 'g' : hold === 'kipp' ? hand + 'k' : hand, d = { hang: [0, -1, 0], kipp: [0, -1, 0], rack: [0, -.42, hand === 'L' ? 1 : -1], up: [0, 1, 0] }[hold], n = V.norm(d), c = V.mul(n, .125); return [ball(c, .085, { f }), ring(V.mul(n, .035), perp([0, 0, 1], n, [0, 1, 0]), .05, .012, { f })]; };
+export const kettlebell = (hand = 'L', hold = 'hang') => { const f = hold === 'hang' ? hand + 'p' : hold === 'kipp' ? hand + 'k' : hand, d = { hang: [0, -1, 0], kipp: [0, -1, 0], rack: [0, -.42, hand === 'L' ? 1 : -1], up: [0, 1, 0] }[hold], n = V.norm(d), c = V.mul(n, .125); return [ball(c, .085, { f }), ring(V.mul(n, .035), perp([0, 0, 1], n, [0, 1, 0]), .05, .012, { f })]; };
 /** Kettlebell mit beiden Händen: 'goblet' (Griff an den Hörnern, Kugel unten), 'hang' */
-export const kettlebellTwo = (hold = 'hang') => [ball([0, hold === 'goblet' ? -.09 : -.125, 0], .088, { f: 'mid' }), ring([0, hold === 'goblet' ? 0 : -.035, 0], [0, 0, 1], .055, .013, { f: 'mid' })];
+export const kettlebellTwo = (hold = 'hang') => [ball([0, hold === 'goblet' ? -.09 : -.125, 0], .088, { f: hold === 'goblet' ? 'mid' : 'mp' }), ring([0, hold === 'goblet' ? 0 : -.035, 0], [0, 0, 1], .055, .013, { f: hold === 'goblet' ? 'mid' : 'mp' })];
 export const plate = (f = 'mid', n = [0, 0, 1], r = .19, at = [0, 0, 0]) => [cyl(V.add(at, V.mul(V.norm(n), -.02)), V.add(at, V.mul(V.norm(n), .02)), r, { f })];
 export const medball = (f = 'mid', r = .13, at = [0, 0, 0]) => [ball(at, r, { f })];
 /** Flachbank, Liegefläche bei h. z von head bis foot (Kopf liegt bei −z) */
@@ -170,11 +177,13 @@ const inside = (s, p) => {
 };
 const TRUNK = [['spine05', .150, .105], ['spine03', .150, .105], ['spine02', .165, .115], ['spine01', .160, .105]];
 /** Fehler und Hinweise zu einer übersetzten Bewegung. air: Sprung oder Hang ohne Kontakt erlaubt; ok: Liste geduldeter Hinweise (Wortanfang) */
+/** Flugphasen einer Bewegung als [Beginn, Ende] in Sekunden. Dort ist das Bein ganz gestreckt und die Füsse folgen dem Körper, ein verfehltes Fussziel ist richtig. */
+const flights = m => { const T = [0]; for (const [h, d] of m.time || []) T.push(T.at(-1) + h + d); return (m.fly || []).map(([a, b]) => [T[a], T[b]]); };
 export function check(m, spec) {
-  const err = new Set(), warn = new Map(), note = (k, v, txt) => { if (!warn.has(k) || warn.get(k)[0] < v) warn.set(k, [v, txt]); }, total = loopSeconds(m), N = m.keys.length < 2 ? 1 : Math.max(8, m.keys.length * 3), copy = m.props.map(s => ({ ...s })), worldAll = copy.filter(s => s.f === 'w' && !s.path), heldAll = copy.filter(s => /^(L|R|Lg|Rg|Lk|Rk|mid|bar)$/.test(s.f));
+  const err = new Set(), warn = new Map(), note = (k, v, txt) => { if (!warn.has(k) || warn.get(k)[0] < v) warn.set(k, [v, txt]); }, total = loopSeconds(m), N = m.keys.length < 2 ? 1 : Math.max(8, m.keys.length * 3), copy = m.props.map(s => ({ ...s })), worldAll = copy.filter(s => s.f === 'w' && !s.path), heldAll = copy.filter(s => /^(L|R|Lg|Rg|Lk|Rk|Lp|Rp|mp|bp|mid|bar)$/.test(s.f));
   for (let i = 0; i < N; i++) {
-    const t = total * i / N, world = worldAll.filter(s => present(s, t, total)), held = heldAll.filter(s => present(s, t, total)), sol = solve(rig, sample(m, t), m.mode), J = sol.J, at = ` (t ${(t).toFixed(1)} s)`, pts = SKIN.map(s => ({ s, q: place(sol, s) }));
-    for (const [k, v] of Object.entries(sol.miss)) if (v > .015) note(`reach-${k}`, v, `${k} erreicht das Ziel nicht, es fehlen ${(v * 100).toFixed(1)} cm${at}`);
+    const t = total * i / N, world = worldAll.filter(s => present(s, t, total)), held = heldAll.filter(s => present(s, t, total)), sol = poseAt(rig, m, t), J = sol.J, at = ` (t ${(t).toFixed(1)} s)`, pts = SKIN.map(s => ({ s, q: place(sol, s) }));
+    for (const [k, v] of Object.entries(sol.miss)) if (v > .015 && !(k.startsWith('leg') && flights(m).some(([a, b]) => t >= a && t <= b))) note(`reach-${k}`, v, `${k} erreicht das Ziel nicht, es fehlen ${(v * 100).toFixed(1)} cm${at}`);
     let low = 9, lowB; for (const { s, q } of pts) if (q[1] < low) { low = q[1]; lowB = s.bone; } if (low < -.02) note('boden', -low, `${lowB} steckt ${(-low * 100).toFixed(1)} cm im Boden${at}`);
     let gap = low; for (const w of world) for (const { s, q } of pts) { const d = inside(w, q); if (-d < gap) gap = -d; if (d > .035 && !/finger|wrist/.test(s.bone)) note(`geraet-${s.bone.split('.')[0]}`, d, `${s.bone} steckt ${(d * 100).toFixed(1)} cm im Gerät (${w.k})${at}`); }
     for (const l of m.props.filter(s => s.k === 'line')) if (!l.a[0].includes('w') || !l.b[0].includes('w')) gap = Math.min(gap, spec.anchored ? 0 : gap); if (gap > .03 && !spec.air) note('schwebt', gap, `Körper schwebt ${(gap * 100).toFixed(1)} cm über jeder Auflage${at}`);
@@ -188,6 +197,11 @@ export function check(m, spec) {
     const feet = Math.max(J.L.heel[1], J.L.toe[1], J.R.heel[1], J.R.toe[1]) < .05 && lowest(sol, 'hands') > .06 && !world.some(w => pts.some(({ s, q }) => !/^foot|^toes|lowerleg02/.test(s.bone) && inside(w, q) > -.02));
     if (feet && !spec.anchored && !spec.air) { const c = com(sol), X = ['L', 'R'].flatMap(s => [J[s].heel, J[s].toe]), z = X.map(p => p[2]), d = Math.max(Math.min(...z) - .02 - c[2], c[2] - Math.max(...z) - .05, 0); if (d > .02) note('balance', d, `Schwerpunkt ${(d * 100).toFixed(1)} cm ausserhalb der Füsse${at}`); }
   }
+  // Dicht abgetastet, weil schnelle Fehler zwischen den groben Zeitpunkten durchrutschen: Hände am Griff, Stange am Kopf
+  const bars = m.props.filter(s => s.k === 'cyl' && s.r <= .03 && !s.on && /^(w|bar|mid)$/.test(s.f)), airborne = flights(m), HD = rig.I.head;
+  if (total) for (let i = 0, n = Math.ceil(total * 25); i < n; i++) { const t = total * i / n, sol = poseAt(rig, m, t), at = ` (t ${t.toFixed(2)} s)`, hc = V.add(sol.T[HD], Q.rot(sol.R[HD], [0, .09, .01]));
+    for (const [k, v] of Object.entries(sol.miss)) if (v > .02 && !(k.startsWith('leg') && airborne.some(([a, b]) => t >= a && t <= b))) note(`reach-${k}`, v, `${k} erreicht das Ziel nicht, es fehlen ${(v * 100).toFixed(1)} cm${at}`);
+    for (const s of bars) { const f = frameOf(rig, sol, s.f), a = toFrame(f, s.a), d = V.sub(toFrame(f, s.b), a), u = Math.max(0, Math.min(1, V.dot(V.sub(hc, a), d) / (V.dot(d, d) || 1))), e = V.len(V.sub(hc, V.add(a, V.mul(d, u)))); if (e < .09) note('kopf', .2 - e, `Stange geht ${(e * 100).toFixed(1)} cm an der Kopfmitte vorbei${at}`); } }
   for (let i = 0; i < m.keys.length && m.keys.length > 1; i++) { const a = m.keys[i], b = m.keys[(i + 1) % m.keys.length]; for (const [sd, o] of [...Object.entries(ARM), ...Object.entries(LEG)]) for (const [off, ik] of [[0, 1], [3, 0]]) { const arm = o < 46, md = arm ? m.mode[sd].arm : m.mode.legs[sd].leg; if (ik && md === 'ik') continue; const d = ang(V.add([0, 0, 0], a.slice(o + off, o + off + 3)), [0, 0, 0], [...b.slice(o + off, o + off + 3)]); if (d > 135) note(`dreh-${o + off}`, d, `${arm ? 'Arm' : 'Bein'} ${sd}: Richtung ändert sich zwischen Haltung ${i} und ${(i + 1) % m.keys.length} um ${d.toFixed(0)}°, Zwischenhaltung nötig`); } }
   const ok = spec.ok || []; return { err: [...err], warn: [...warn.values()].map(x => x[1]).filter((x, i) => !ok.some(o => [...warn.keys()][i].startsWith(o))), keys: [...warn.keys()] };
 }
@@ -200,15 +214,15 @@ export function make(spec, entry, where = entry.id) {
   spec.keys.forEach((k, i) => { const p = settle(i ? pose(list[0], { want: undefined, free: undefined }, k) : k, `Haltung ${i}`); if (p._rest) problems.push(p._rest); delete p._rest; list.push(p); last = p; }); void last;
   const c = list.map(compile), m = c[0].m; c.forEach((x, i) => { if (x.m.join() !== m.join()) problems.push(`Haltung ${i} wechselt die Art der Gliedersteuerung (${x.m} statt ${m})`); });
   const keys = c.map(x => x.a), time = keys.length < 2 ? [[0, 0]] : spec.time || rep(); if (time.length !== keys.length) problems.push(`time braucht ${keys.length} Paare`);
-  const start = i => time.slice(0, i).reduce((s, [h, d]) => s + h + d, 0), props = (spec.props || []).flat(Infinity).map(s => ({ ...s, ...(s.on ? { on: s.on.map(start) } : {}), ...(s.path ? { path: s.path.map(([k, ...p]) => [start(Math.floor(k)) + (k % 1) * (time[Math.floor(k)] || [0, 0]).reduce((a, b) => a + b, 0), ...p]) } : {}) })), move = { keys, time, via: spec.via, still: spec.still ?? Math.min(1, keys.length - 1), mode: modeOf(m), props, muscles: spec.muscles || musclesOf(entry), cam: null };
+  const start = i => time.slice(0, i).reduce((s, [h, d]) => s + h + d, 0), props = (spec.props || []).flat(Infinity).map(s => ({ ...s, ...(s.on ? { on: s.on.map(start) } : {}), ...(s.path ? { path: s.path.map(([k, ...p]) => [start(Math.floor(k)) + (k % 1) * (time[Math.floor(k)] || [0, 0]).reduce((a, b) => a + b, 0), ...p]) } : {}) })), move = { keys, time, via: spec.via, fly: spec.fly, still: spec.still ?? Math.min(1, keys.length - 1), mode: modeOf(m), props, muscles: spec.muscles || musclesOf(entry), cam: null };
   if (move.muscles.transversus_abdominis) { const { transversus_abdominis: v, ...rest } = move.muscles; move.muscles = { ...rest, rectus_abdominis: Math.max(rest.rectus_abdominis || 0, Math.min(v, .45)) }; } // liegt tief und zeichnete sonst ein loses Band
   move.muscles = sided(move, spec, entry);
   // Bildausschnitt: Kugel um alle Gelenke, gehaltene Gewichte und Geräte
-  const P = [], N = keys.length < 2 ? 1 : 12; for (const at of [...Array(N).keys()].map(i => loopSeconds(move) * i / N).concat(keys.map((_, i) => start(i) + time[i][0] / 2))) { const sol = solve(rig, sample(move, at), move.mode); for (const s of ['L', 'R']) for (const j of ['shoulder', 'elbow', 'grip', 'hip', 'knee', 'toe', 'heel']) P.push(sol.J[s][j]); for (const s of ['L', 'R']) P.push(V.add(sol.J[s].wrist, V.mul(sol.J[s].hand.d, move.mode[s].hand === 'flat' ? .19 : .1))); P.push(V.add(sol.T[rig.I.head], Q.rot(sol.R[rig.I.head], [0, .17, 0])));
+  const P = [], N = keys.length < 2 ? 1 : 12; for (const at of [...Array(N).keys()].map(i => loopSeconds(move) * i / N).concat(keys.map((_, i) => start(i) + time[i][0] / 2))) { const sol = poseAt(rig, move, at); for (const s of ['L', 'R']) for (const j of ['shoulder', 'elbow', 'grip', 'hip', 'knee', 'toe', 'heel']) P.push(sol.J[s][j]); for (const s of ['L', 'R']) P.push(V.add(sol.J[s].wrist, V.mul(sol.J[s].hand.d, move.mode[s].hand === 'flat' ? .19 : .1))); P.push(V.add(sol.T[rig.I.head], Q.rot(sol.R[rig.I.head], [0, .17, 0])));
     for (const s of props) { if (s.o || s.k === 'line') continue; const f = shifted(frameOf(rig, sol, s.f), s, at, loopSeconds(move)), pt = s.k === 'cyl' ? [s.a, s.b] : s.k === 'box' ? [[-1, -1, -1], [1, 1, 1], [-1, 1, 1], [1, -1, 1], [1, 1, -1]].map(e => V.add(s.c, Q.rot(s.r ? Q.euler(...s.r) : Q.id, e.map((x, k) => x * s.h[k])))) : [s.c]; for (const q of pt) { const w = toFrame(f, q); if (s.f !== 'w' && s.k === 'cyl' && s.r < .03) P.push(V.mix(w, f.o, .25)); else P.push(w); } } }
   const lo = [0, 1, 2].map(k => Math.min(...P.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...P.map(p => p[k]))), ctr = lo.map((x, k) => (x + hi[k]) / 2), rad = Math.max(...P.map(p => V.len(V.sub(p, ctr)))) + .07; move.cam = [...(spec.cam || [35, 14]), ...ctr, rad].map(r3);
   const chk = check(move, spec); problems.push(...chk.err, ...chk.warn);
-  const k = keys.map(a => Array.from(a, r3)), pack = { m, k: [k[0], ...k.slice(1).map(a => a.flatMap((x, i) => (x === k[0][i] ? [] : [i, x])))], ...(keys.length > 1 ? { t: time } : {}), ...(spec.via ? { v: spec.via.map(x => (x ? 1 : 0)) } : {}), ...(spec.still !== undefined ? { s: spec.still } : {}), c: move.cam, p: round(props), u: move.muscles };
+  const k = keys.map(a => Array.from(a, r3)), pack = { m, k: [k[0], ...k.slice(1).map(a => a.flatMap((x, i) => (x === k[0][i] ? [] : [i, x])))], ...(keys.length > 1 ? { t: time } : {}), ...(spec.fly ? { f: spec.fly } : {}), ...(spec.via ? { v: spec.via.map(x => (x ? 1 : 0)) } : {}), ...(spec.still !== undefined ? { s: spec.still } : {}), c: move.cam, p: round(props), u: move.muscles };
   return { move, pack, problems };
 }
 export { BALL, HEEL, Q, V };

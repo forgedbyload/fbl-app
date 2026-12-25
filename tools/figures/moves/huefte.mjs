@@ -1,5 +1,5 @@
 // Hüftbeuge und Hüftstreckung: Kreuzheben, Swings, Hip Thrust, Hüftbrücke, Rückenstrecken, Beinbeuger, Get-up und Kondition.
-import { solve } from '../../../src/engine/pose.js';
+import { V, solve } from '../../../src/engine/pose.js';
 import { ball, band, barbell, bench, box, cable, com, compile, cyl, dumbbells, kettlebell, kettlebellTwo, landmine, modeOf, oneDumbbell, pose, rep, rig, ring, rope, settle, smith, stand, step, straightHandle, trapBar } from '../lib.mjs';
 const weg = l => l.flat(9).map(s => ({ ...s, o: 1 })), phase = (l, a, b) => l.flat(9).map(s => ({ ...s, on: [a, b] }));
 const V0 = [0, 0, 1], VOR = { ax: V0 };           // Daumen nach vorne: neutraler Griff neben dem Körper
@@ -24,20 +24,21 @@ const ohne = ({ want, free, ...p }) => p; // ohne Bedingungen, damit sie nicht i
 const zw = (a, b, t, o = {}) => fest(pose(misch(fest(a), fest(b), t), o));
 
 // ── Kreuzheben ── Start am Boden, über Kniehöhe in den Stand und auf demselben Weg zurück
-const heben = (eq, { breit = .13, out = 10, knie = 90, x, h = 0, start, last, mitte = 142, cam = [58, 8], dazu = [], stopp = 0, fein = 0, flex = 0 } = {}) => {
-  const l = { ...LAST[eq](), ...last }, gx = x ?? l.x, y0 = start ?? l.tief, arm = (y, z) => ({ arms: { at: [gx, y, z], el: [.5, 0, -1], hand: l.hand } }), frei = ['y', 'z', 'lean'];
-  const beine = { legs: { at: [breit, h, 0], out } };
-  const unten = pose({ pos: [0, .56 + h, -.2], lean: 48, nod: -26, flex }, beine, arm(y0, l.z), { want: { elbow: 172, com: 1, knee: knie }, free: frei });
-  const mitt = pose({ pos: [0, .74 + h, -.2], lean: 48, nod: -20, flex: 0 }, arm(Math.max(.47 + h, y0 + .06), l.z + (l.oben > .1 ? .025 : 0)), { want: { elbow: 172, com: 1, knee: mitte }, free: frei });
-  const oben = pose({ pos: [0, .925 + h, 0], lean: 0, nod: 0, flex: 0 }, arm(.78 + h, l.oben), { want: { elbow: 171, knee: 172 }, free: ['y', 'arms.at.1'] });
-  const hoch = pose({ pos: [0, .86 + h, -.1], lean: 25, nod: -10, flex: 0 }, arm(Math.max(.66 + h, y0 + .1), l.z * .3 + l.oben * .7 + (l.oben > .1 && eq !== 'sm' ? .012 : 0)), { want: { elbow: 171, com: 1, knee: (mitte + 172) / 2 }, free: frei });
-  if (stopp) return { keys: [unten, pose(mitt, arm(.4 + h, l.z + .02), { want: { elbow: 172, com: 1, knee: 132 } }), hoch, oben, hoch, mitt], time: [[.3, .55], [stopp, .35], [0, .35], [.4, .35], [0, .35], [0, .6]], via: [0, 0, 1, 0, 1, 1], still: 1, cam, props: [l.p, dazu] };
-  if (fein) { const v = zw(pose(unten), pose(unten, mitt), .5, { want: { elbow: 171, com: 1, knee: (knie + mitte) / 2 }, free: frei }); return { keys: [unten, v, mitt, hoch, oben, hoch, mitt, v], time: [[.35, .35], [0, .25], [0, .25], [0, .3], [.35, .35], [0, .3], [0, .3], [0, .35]], via: [0, 1, 1, 1, 0, 1, 1, 1], still: 0, cam, props: [l.p, dazu] }; }
-  return { keys: [unten, mitt, hoch, oben, hoch, mitt], time: [[.35, .55], [0, .25], [0, .3], [.35, .35], [0, .3], [0, .6]], via: [0, 1, 1, 0, 1, 1], still: 0, cam, props: [l.p, dazu] };
+// Die Haltungen dazwischen sind einzeln eingepasst, damit die Arme gestreckt bleiben und die Stange am Bein entlang läuft. pro: Die Schulterblätter geben unter der Last nach.
+const heben = (eq, { breit = .13, out = 10, knie = 94, x, h = 0, start, last, mitte = 142, com: vor = -2, cam = [58, 8], dazu = [], stopp = 0, flex = 0 } = {}) => {
+  const l = { ...LAST[eq](), ...last }, gx = x ?? l.x, y0 = start ?? l.tief, arm = (y, z, pro = 0) => ({ arms: { at: [gx, y, z], el: [.5, 0, -1], hand: l.hand, pro } }), frei = ['y', 'z', 'lean'];
+  const want = (knee, elbow = 171) => ({ want: { elbow, com: vor, knee }, free: frei }), vorn = l.oben > .1 ? 1 : 0;
+  const unten = fest(pose({ pos: [0, .56 + h, -.2], lean: 48, nod: -26, flex, legs: { at: [breit, h, 0], out } }, arm(y0, l.z, 10), want(knie)));
+  const mitt = fest(pose(unten, { pos: [0, .74 + h, -.2], lean: 48, nod: -20, flex: 0 }, arm(Math.max(.47 + h, y0 + .06), l.z + vorn * .025, 8), want(mitte)));
+  const hoch = fest(pose(unten, { pos: [0, .86 + h, -.1], lean: 25, nod: -10, flex: 0 }, arm(Math.max(.66 + h, y0 + .1), l.z * .3 + l.oben * .7 + (vorn && eq !== 'sm' ? .012 : 0), 4), want((mitte + 172) / 2)));
+  const oben = fest(pose(unten, { pos: [0, .925 + h, 0], lean: 0, nod: 0, flex: 0 }, arm(.78 + h, l.oben), { want: { elbow: 171, knee: 172 }, free: ['y', 'arms.at.1'] }));
+  const v = zw(unten, mitt, .5, want((knie + mitte) / 2)), m = zw(mitt, hoch, .5, want((mitte * 3 + 172) / 4)), o = zw(hoch, oben, .5, { want: { elbow: 171, knee: (mitte + 516) / 4 }, free: ['y', 'arms.at.1'] });
+  if (stopp) { const halt = fest(pose(unten, { pos: [0, .68 + h, -.2], lean: 48, nod: -22, flex: 0 }, arm(.38 + h, l.z + .02, 9), want(130))), auf = zw(unten, halt, .5, want((knie + 130) / 2)); return { keys: [unten, auf, halt, m, hoch, o, oben, o, hoch, m, mitt, v], time: [[.25, .28], [0, .3], [stopp, .32], [0, .14], [0, .14], [0, .18], [.35, .2], [0, .17], [0, .16], [0, .16], [0, .26], [0, .3]], via: [0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1], still: 2, cam, props: [l.p, dazu] }; }
+  return { keys: [unten, v, mitt, m, hoch, o, oben, o, hoch, m, mitt, v], time: [[.36, .34], [0, .22], [0, .14], [0, .13], [0, .13], [0, .2], [.35, .22], [0, .17], [0, .16], [0, .16], [0, .26], [0, .32]], via: [0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1], still: 0, cam, props: [l.p, dazu] };
 };
 const koffer = eq => { // Last nur links, rechter Arm hängt frei
   const s = heben(eq === 'd1' ? 'db' : 'k2', { last: { p: eq === 'd1' ? dumbbells('L') : kettlebell('L') }, cam: [35, 8] });
-  return s;
+  s.keys.forEach(k => { k.armR = { grip: 'loose' }; }); return s;
 };
 const landmineHeben = () => {
   const s = heben('kb', { breit: .2, out: 18, x: .035, last: { z: .13, oben: .17, tief: .2 }, cam: [62, 10] });
@@ -49,15 +50,16 @@ const RDL = {
   bb: {}, sm: { p: () => smith(.13), z: [.13, .13, .13] }, db: { x: .19, hand: 'over', z: [.18, .19, .16], p: dumbbells }, kb: { x: .045, y: [.76, .36], z: [.16, .15, .12] }, k2: { x: .16, hand: 'over', z: [.2, .19, .15] },
   tb: { z: [.03, .035, .04], y: [.78, .34] }, d1: { x: .035, hand: { ax: [0, .2, 1] }, y: [.78, .44], z: [.16, .15, .12] }, ca: { x: .2, p: () => [cable([0, .25, 1.15], 'bar'), straightHandle()], z: [.15, .2, .18] }, ba: { x: .17, hand: 'over', p: () => fussband(.13), z: [.14, .14, .12] },
 };
-const rdl = (eq, { knie = 153, y, halt = .15, legs = {}, breit = .12, out = 8, cam = [62, 8], tempo = 1, flex = 0 } = {}) => {
+const rdl = (eq, { knie = 153, y, halt = .15, legs = {}, breit = .12, out = 8, cam = [62, 8], tempo = 1, flex = 0, vorn } = {}) => {
   const g = RDL[eq], l = LAST[eq]?.() || { hand: 'over' }, x = g.x ?? l.x, Y = [g.y?.[0] ?? .78, y ?? g.y?.[1] ?? .35], Z = g.z || [.135, .145, .105], hand = g.hand || l.hand, frei = ['y', 'z', 'lean'];
-  const arm = (h, z) => ({ arms: { at: [x, h, z], el: [.5, 0, -1], hand } }), k = [168, 153 + (knie - 153) * .7, knie];
-  const oben = pose({ pos: [0, .925, 0], legs: { at: [breit, 0, 0], out } }, legs, arm(Y[0], Z[0]), { want: { elbow: 171, 'knee': k[0] }, free: ['y', 'arms.at.1'] });
-  const mitte = pose({ pos: [0, .87, -.12], lean: 32, nod: -8 }, arm(Y[1] + (Y[0] - Y[1]) * .68, Z[1]), { want: { elbow: 171, com: 0, knee: (k[0] + k[2]) / 2 }, free: frei });
-  const unten = pose({ pos: [0, .8, -.24], lean: 74, nod: -10, flex }, arm(Y[1], Z[2]), { want: { elbow: 171, com: 0, knee: knie }, free: frei });
-  return { keys: [oben, mitte, unten, mitte], time: [[.3, .5 * tempo], [0, .8 * tempo], [halt, .6], [0, .4]], via: [0, 1, 0, 1], still: 2, cam, props: [(g.p || (() => l.p))()] };
+  const arm = (h, z) => ({ arms: { at: [x, h, z], el: [.5, 0, -1], hand } }), kn = vorn ? 'kneeL' : 'knee', k = vorn ? [168, 158, 150] : [168, (168 + knie) / 2, knie], want = (knee, c = 0) => ({ want: { elbow: 171, com: vorn ? 7 : c, [kn]: knee }, free: frei });
+  const oben = pose({ pos: [0, .925, 0], legs: { at: [breit, 0, 0], out } }, legs, arm(Y[0], Z[0]), { want: { elbow: 171, [kn]: k[0] }, free: ['y', 'arms.at.1'] });
+  const mitte = pose({ pos: [0, .87, -.12], lean: 32, nod: -8 }, arm(Y[1] + (Y[0] - Y[1]) * .68, Z[1]), want(k[1]));
+  const unten = pose({ pos: [0, .8, -.24], lean: 74, nod: -10, flex }, arm(Y[1], Z[2]), want(k[2]));
+  const u = pose(ohne(oben), unten), m = pose(ohne(oben), mitte), a = zw(oben, m, .5, { want: { elbow: 171, [kn]: (k[0] + k[1]) / 2 }, free: ['y', 'lean'] }), b = zw(m, u, .5, want((k[1] + k[2]) / 2)); // Zwischenhaltungen halten Arme gestreckt und Last am Bein
+  return { keys: [oben, a, mitte, b, unten, b, mitte, a], time: [[.3, .3 * tempo], [0, .26 * tempo], [0, .32 * tempo], [0, .42 * tempo], [halt, .36], [0, .24], [0, .18], [0, .24]], via: [0, 1, 1, 1, 0, 1, 1, 1], still: 4, cam, props: [(g.p || (() => l.p))()] };
 };
-const bstand = eq => { const s = rdl(eq, { legs: { legL: { at: [.09, 0, .03], out: 4 }, legR: { at: [-.11, 0, -.23], out: 4, heel: 50 } }, cam: [66, 8] }); s.keys.forEach(k => { delete k.want.knee; if ('com' in k.want) k.want.com = 7; k.want.kneeL = k === s.keys[0] ? 168 : k === s.keys[2] ? 150 : 158; }); return s; };
+const bstand = eq => rdl(eq, { vorn: 1, legs: { legL: { at: [.09, 0, .03], out: 4 }, legR: { at: [-.11, 0, -.23], out: 4, heel: 50 } }, cam: [66, 8] });
 
 // ── Good Morning ── Last auf dem oberen Rücken
 const AUFLAGE = { f: 'spine01', at: [0, 1.47, -.075] }, gurt = { arms: { in: 'c', at: [.36, 1.47, -.07], el: [.2, -1, -.35], hand: 'over' } };
@@ -101,37 +103,36 @@ const rdl1 = (eq, stuetze) => {
 };
 const standwaage = () => ({ keys: [einbein({ pos: [.03, .88, -.05], lean: 84, nod: -14, legL: { at: [.05, 0, 0], out: 3 }, legR: { thigh: [-.02, -1, 0], bend: 4, toes: 30 }, arms: { up: [.12, 1, .12], in: 'c', bend: 6, hand: 0, grip: 'flat' }, want: { kneeL: 172 }, free: ['y'] })], cam: [72, 8] });
 
-// ── Swings ── Pendel um die Schulter, Antrieb aus der Hüfte; Umkehrpunkte hinten und oben
-const amArm = (f = 'bar', x = 0) => [ball([x, .125, 0], .088, { f }), ring([x, .035, 0], [0, 0, 1], .052, .013, { f })];
+// ── Swings ── Die Hüfte treibt, die Arme sind ein Seil: Beim Aufschwung streckt sich die Hüfte früh und der Arm steigt aus dem Schwung weiter,
+// beim Abschwung fällt erst der Arm, die Hüfte weicht spät zurück. Unter Zug liegt die Kugel in Verlängerung der Arme; das Handgelenk lässt sie beim Antreiben nachlaufen, oben steigen und hinten durchschwingen.
+const amArm = (f = 'bar', x = 0, d = f.endsWith('p') ? -1 : 1) => [ball([x, .125 * d, 0], .088, { f }), ring([x, .035 * d, 0], [0, 0, 1], .052, .013, { f })];
 const ZU = -.27, r2 = (x, y, z) => { const k = Math.sqrt(1 - x * x) / Math.hypot(y, z); return [x, y * k, z * k]; };
-/** a: Haltung der Arme je Phase [hinten, mitte, oben] als Richtung y, z */
-const schwungHaltung = (breit, out) => [
-  pose(stand(breit, out), { pos: [0, .76, -.27], lean: 64, nod: -22, want: { knee: 138, com: 0 }, free: ['y', 'z'] }),
-  pose(stand(breit, out), { pos: [0, .84, -.14], lean: 34, nod: -12, want: { knee: 150, com: 0 }, free: ['y', 'z'] }),
-  pose(stand(breit, out), { lean: -3, nod: 0, want: { knee: 172, com: 0 }, free: ['y', 'z'] })];
-const BAHN = [[-.66, -.75], [-1, .12], [-.03, 1]];
-const swing = ({ breit = .2, out = 18, x = ZU, hand = 'over', bahn = BAHN, p = amArm(), arm = 'arms', dazu = {}, cam = [62, 8], zeit = [.32, .4, .42, .36] } = {}) => {
-  const h = schwungHaltung(breit, out), a = i => ({ [arm]: { up: r2(x, ...bahn[i]), in: 'w', bend: 3, el: [arm === 'armL' ? .4 : .4, i === 2 ? -1 : 0, i === 2 ? 0 : -1], hand } }), k = [0, 1, 2].map(i => pose(h[i], a(i), dazu[i]));
-  return { keys: [k[0], k[1], k[2], k[1]], time: [[0, zeit[0]], [0, zeit[1]], [.05, zeit[2]], [0, zeit[3]]], via: [1, 1, 0, 1], still: 2, cam, props: [p] };
+/** Phasen: Armwinkel (0 senkrecht, 90 waagrecht vorne), Neigung, Kniewinkel, Blick, Dauer bis zur nächsten Phase, Nachlauf der Kugel (+ nach vorne oben) */
+const PHASEN = [[-50, 62, 142, -26, .15, -16], [-24, 52, 143, -22, .12, -18], [6, 31, 152, -14, .11, -16], [34, 9, 166, -5, .13, -10], [66, -4, 172, 0, .24, 0], [91, -4, 172, 0, .24, 8], [68, -3, 172, 0, .15, 14], [38, 2, 170, -2, .12, 12], [12, 13, 163, -8, .12, 6], [-14, 35, 152, -16, .14, -4]], OBEN = 5;
+const richtung = (x, w) => r2(x, -Math.cos(w * Math.PI / 180), Math.sin(w * Math.PI / 180));
+/** Haltung des Arms sd (oder 's' für beide) beim Armwinkel w */
+const seilArm = (sd, x, w, hand, el = .4) => ({ ['arm' + sd]: { up: richtung(x, w), in: 'w', bend: w > 70 ? 9 : 4, el: [el, -Math.max(0, Math.sin(w * Math.PI / 180)), -(w > 100 ? Math.cos(w * Math.PI / 180) : Math.max(.05, Math.cos(w * Math.PI / 180)))], hand } });
+/** hoch, tief: Armwinkel an den Umkehrpunkten; tempo streckt die Zeiten; arme(w, i): Haltung der Arme je Phase */
+const swing = ({ breit = .2, out = 18, x = ZU, hand = 'over', hoch = 91, tief = -50, neige = 1, tempo = 1, nachlauf = 1, p = amArm(), arme = w => seilArm('s', x, w, hand), cam = [62, 8] } = {}) => {
+  const keys = PHASEN.map(([w0, l, knee, nod, , wrist], i) => { const w = w0 > 0 ? w0 * hoch / 91 : w0 * tief / -50, lean = l > 0 ? l * neige : l; return pose(stand(breit, out), { pos: [0, .93 - Math.max(0, lean) * .0026, -Math.max(0, lean) * .0042], lean, nod, flex: lean < 0 ? -3 : 0, want: { knee, com: 0 }, free: ['y', 'z'] }, nachlauf ? { arms: { wrist } } : {}, arme(w, i)); });
+  return { keys, time: PHASEN.map(q => [0, q[4] * tempo]), via: PHASEN.map(() => 1), still: OBEN, cam, props: [p] };
 };
-const PRON = { ax: [-1, 0, 0] }, frei = i => ({ armR: { up: [[-.35, -1, -.5], [-.3, -1, -.1], [-.3, -1, .25]][i], in: 'w', bend: 15, el: [-.3, 0, -1], hand: 0, grip: 'loose' } });
-const einarm = () => swing({ x: -.29, arm: 'armL', hand: PRON, p: amArm('L', .02), dazu: [0, 1, 2].map(frei) });
-const wechsel = () => {
-  const h = schwungHaltung(.2, 18), s = sd => (sd === 'L' ? 1 : -1), halt = (sd, i) => ({ ['arm' + sd]: { up: (([a, b, c]) => [a * s(sd), b, c])(r2(-.25, ...BAHN[i])), in: 'w', bend: 3, el: [.4 * s(sd), i === 2 ? -1 : 0, i === 2 ? 0 : -1], hand: { ax: [-s(sd), 0, 0] } } }), los = (sd, i) => ({ ['arm' + sd]: { up: [.35 * s(sd), -1, i ? .1 : -.55], in: 'w', bend: 14, el: [.3 * s(sd), 0, -1], hand: { ax: [-s(sd), 0, 0] } } });
-  const k = (sd, i) => pose(h[i], halt(sd, i), los(sd === 'L' ? 'R' : 'L', i)), oben = pose(h[2], halt('L', 2), halt('R', 2)), z = [[0, .32], [0, .4], [.05, .42], [0, .36]];
-  return { keys: [k('L', 0), k('L', 1), oben, k('R', 1), k('R', 0), k('R', 1), oben, k('L', 1)], time: [...z, ...z], via: [1, 1, 0, 1, 1, 1, 0, 1], still: 2, cam: [50, 8], props: [phase(amArm('L', .04), 6, 2), phase(amArm('R', .04), 2, 6)] };
+const PRON = { ax: [-1, 0, 0] }, PRONR = { ax: [1, 0, 0] };
+/** Der freie Arm schwingt gegen die Last aus */
+const freiArm = (sd, w) => { const s = sd === 'L' ? 1 : -1, z = -.12 + .42 * Math.sin(w * Math.PI / 180); return { ['arm' + sd]: { up: [.36 * s, -1, z], in: 'w', bend: 22 - 12 * Math.cos(w * Math.PI / 180), el: [.3 * s, 0, -1], hand: 0, wrist: 0, grip: 'loose' } }; };
+const einarm = () => swing({ p: amArm('L', .02), arme: w => ({ ...seilArm('L', -.29, w, PRON), ...freiArm('R', w) }) });
+const wechsel = () => { // oben schwebt die Kugel einen Moment, dort übernimmt die andere Hand
+  const s = swing(), seite = (sd, i) => { const g = sd === 'L' ? 'R' : 'L', w = PHASEN[i][0], v = sd === 'L' ? 1 : -1, zu = Math.max(0, (w - 40) / 51); return { ...seilArm(sd, -.25 * v, w, sd === 'L' ? PRON : PRONR, .4 * v), ...pose(freiArm(g, w), { ['arm' + g]: { up: V.mix(freiArm(g, w)['arm' + g].up, richtung(.18 * v, w), zu), bend: 14, hand: g === 'L' ? PRON : PRONR, grip: 'grip' } }) }; };
+  const ohne = k => { const { arms, ...r } = k; return r; }, k = (sd, i) => pose(ohne(s.keys[i]), seite(sd, i)), oben = pose(ohne(s.keys[OBEN]), seilArm('L', -.25, 91, PRON), seilArm('R', .25, 91, PRONR, -.4));
+  const l = [[0, 'L'], [1, 'L'], [2, 'L'], [3, 'L'], [4, 'L'], [5], [6, 'R'], [7, 'R'], [8, 'R'], [9, 'R'], [0, 'R'], [1, 'R'], [2, 'R'], [3, 'R'], [4, 'R'], [5], [6, 'L'], [7, 'L'], [8, 'L'], [9, 'L']];
+  return { keys: l.map(([i, sd]) => (sd ? k(sd, i) : oben)), time: l.map(([i]) => s.time[i]), via: l.map(() => 1), still: 5, cam: [50, 8], props: [phase(amArm('L', .04), 15, 5), phase(amArm('R', .04), 5, 15)] };
 };
-const ueberKopf = () => {
-  const s = swing({ bahn: [BAHN[0], BAHN[1], [-.03, 1]] }), hoch = pose(s.keys[2], { lean: 0, arms: { up: r2(-.27, 1, .06), el: [.6, 0, 1] } }), quer = pose(s.keys[2], { arms: { el: [.6, -1, 0] } });
-  return { ...s, keys: [s.keys[0], s.keys[1], quer, hoch, quer, s.keys[1]], time: [[0, .3], [0, .3], [0, .4], [.12, .4], [0, .32], [0, .34]], via: [1, 1, 1, 0, 1, 1], still: 3 };
+const ueberKopf = () => swing({ hoch: 174, tempo: 1.14 });
+const deadStop = () => { // Kugel steht vor den Füssen: nach hinten ziehen, ein Swing, wieder absetzen
+  const s = swing(), boden = pose(stand(.2, 18), { pos: [0, .66, -.27], lean: 66, nod: -26, arms: { up: r2(ZU, -1, .3), in: 'w', bend: 3, el: [.4, 0, -1], hand: 'over' }, want: { com: 1, 'y:grip': 20.5 }, free: ['y', 'z'] });
+  return { ...s, keys: [boden, ...s.keys, s.keys[0]], time: [[.55, .4], ...s.time, [0, .42]], via: [0, ...s.via, 1], still: OBEN + 1 };
 };
-const deadStop = () => {
-  const s = swing(), boden = pose(stand(.2, 18), { pos: [0, .66, -.27], lean: 66, nod: -26, arms: { up: r2(ZU, -1, .3), in: 'w', bend: 3, el: [.4, 0, -1], hand: 'over' }, want: { com: 1, 'y:grip': 20.5 }, free: ['y', 'z'] }), [a, b, c] = s.keys;
-  return { ...s, keys: [boden, a, b, c, b, a], time: [[.45, .38], [0, .32], [0, .4], [.05, .42], [0, .36], [0, .42]], via: [0, 1, 1, 0, 1, 1], still: 0 };
-};
-const seitlich = () => {
-  const s = swing({ breit: .11, out: 6, x: .16, arm: 'armL', hand: 0, bahn: [[-.8, -.6], [-1, .08], [-.12, 1]], p: amArm('L'), dazu: [0, 1, 2].map(frei), cam: [38, 8] }); s.keys.forEach(k => { k.lean = k.lean > 50 ? 48 : k.lean; }); return s;
-};
+const seitlich = () => swing({ breit: .11, out: 6, tief: -42, neige: .78, nachlauf: 0, p: amArm('Lp'), cam: [38, 8], arme: w => ({ ...seilArm('L', .22, w, 0), ...freiArm('R', w) }) });
 const bandSwing = () => { const s = swing({ p: [] }), at = [0, .25, -1.45], schritt = ['root', 0, .66, .0]; return { ...s, anchored: true, props: [weg([box([0, .25, -1.5], [.03, .25, .03])]), band(['w', ...at], schritt), band(schritt, ['L', 0, 0, 0]), band(schritt, ['R', 0, 0, 0])] }; };
 const hantelAmArm = [cyl([0, .08, 0], [0, .23, 0], .015, { f: 'bar' }), cyl([0, -.01, 0], [0, .08, 0], .055, { f: 'bar' }), cyl([0, .22, 0], [0, .31, 0], .055, { f: 'bar' })];
 
@@ -154,9 +155,9 @@ const froschFuss = (y, z, x = 6.5) => ({ want: { 'x:ankleL': x, 'y:ankleL': y, '
 const FREIBEIN = { legR: { in: 'w', thigh: [-.05, .8, .6], bend: 68, knee: [0, 1, .4], toes: 15 } };
 const thrust = (eq, { beine, halt = .5, art } = {}) => {
   const [arm, p] = aufHuefte(eq), b = beine || { legs: { at: [.16, 0, .37], out: 12 } }, frosch = art === 'frosch';
-  const unten = lehnt(-40, pose(arm, frosch ? SPREIZ : b, { nod: 8 })), oben = lehnt(-90, { nod: 34 });
+  const unten = lehnt(-40, pose(arm, frosch ? SPREIZ : b, { nod: 8 })), oben = lehnt(-90, { nod: 40 }), mitte = lehnt(-64, { nod: 21 }); // mitte hält die Schulterblätter auf der Kante, der Weg der Hüfte ist ein Bogen
   if (frosch) { Object.assign(unten, froschFuss(6, 26)); Object.assign(oben, froschFuss(6, 26)); return { keys: [unten, zw(unten, pose(unten, oben), .5, froschFuss(6, 26)), oben, zw(unten, pose(unten, oben), .5, froschFuss(6, 26))], time: [[.2, .4], [0, .4], [halt, .5], [0, .5]], via: [0, 1, 0, 1], still: 2, cam: [62, 16], props: [quer(), p] }; }
-  return { keys: [unten, oben], time: [[.2, .8], [halt, 1.1]], cam: [eq === 'ma' ? 50 : 62, 12], props: [eq === 'ma' ? [box([0, .32, -.5], [.24, .1, .15]), box([0, .11, -.5], [.05, .11, .1])] : quer(), p] };
+  return { keys: [unten, mitte, oben, mitte], time: [[.2, .42], [0, .38], [halt, .5], [0, .6]], via: [0, 1, 0, 1], still: 2, cam: [eq === 'ma' ? 50 : 62, 12], props: [eq === 'ma' ? [box([0, .32, -.5], [.24, .1, .15]), box([0, .11, -.5], [.05, .11, .1])] : quer(), p] };
 };
 const EINBEIN = pose({ legL: { at: [.1, 0, .37], out: 4 } }, FREIBEIN), BSTAND = { legL: { at: [.12, 0, .35], out: 8 }, legR: { at: [-.13, 0, .56], out: 8, heel: -28 } };
 
@@ -170,7 +171,7 @@ const bruecke = (eq, { beine, fuss = .4, h = 0, hoch = -119, halt = .4, art, nur
   return { keys: [unten, oben], anchored, time: zeit || [[.2, .7], [halt, .9]], cam: [66, 12], props: [p] };
 };
 const marsch = () => {
-  const { keys: [k] } = bruecke('bw', { nur: 1, beine: { legs: { at: [.12, 0, .4], out: 6, knee: [0, 1, .25] } } }), auf = sd => pose(k, { ['leg' + sd]: { at: [sd === 'L' ? .12 : -.12, .5, .3], out: 6 } }), fest_ = pose(k, { legL: { at: [.12, 0, .4] }, legR: { at: [-.12, 0, .4] } });
+  const { keys: [k] } = bruecke('bw', { nur: 1, beine: { legs: { at: [.12, 0, .4], out: 6, knee: [0, 1, .25] } } }), auf = sd => pose(k, { ['leg' + sd]: { at: [sd === 'L' ? .12 : -.12, .56, .36], out: 6 } }), fest_ = pose(k, { legL: { at: [.12, 0, .4] }, legR: { at: [-.12, 0, .4] } });
   return { keys: [fest_, pose(fest_, auf('R')), fest_, pose(fest_, auf('L'))], time: [[.1, .55], [.2, .55], [.1, .55], [.2, .55]], cam: [60, 12] };
 };
 
@@ -178,7 +179,7 @@ const marsch = () => {
 const VIER = { flat: [0, 0, 1], palm: [0, -1, 0] }, knieend = sd => ({ ['leg' + sd]: { in: 'w', thigh: [0, -1, 0], bend: 92, knee: [0, 0, 1], toes: 64 } });
 const vierKick = eq => {
   const a = pose({ pos: [0, .47, 0], lean: 84, nod: -14, arms: { at: [.19, 0, .47], el: [.5, 0, -1], hand: VIER } }, knieend('L'), knieend('R'), { want: { 'low:kneeL': -.4 }, free: ['y'] });
-  const p = eq === 'ba' ? [band(['foot.R', -.198, 0, .06], ['w', -.19, .02, .42]), band(['foot.R', -.198, 0, .06], ['w', .19, .02, .42])] : [];
+  const p = eq === 'ba' ? [band(['foot.R', -.198, 0, .06], ['w', -.25, .02, .42]), band(['foot.R', -.198, 0, .06], ['w', -.18, .02, .42])] : [];
   return { keys: [pose(a, { legR: { thigh: [0, -.92, .4], bend: 116 } }), { legR: { thigh: [0, .16, -1], bend: 88, knee: [0, -1, 0], toes: 15 } }], time: rep(.8, .3, 1, .2), cam: [-62, 12], props: [p] };
 };
 const halteGriff = { arms: { at: [.18, 1.12, .44], el: [.5, -1, 0], hand: 'over' } }, stange = [cyl([-.3, 1.12, .44], [.3, 1.12, .44], .016)];
@@ -263,7 +264,7 @@ const brueckenCurl = art => {
 /** Knien mit fixierten Füssen: Körper bleibt von Knie bis Kopf gerade */
 const ausKnie = (lean, y = .055, z = 0) => { const a = lean * Math.PI / 180, l = .415; return { lean, pos: [0, y + l * Math.cos(a), z + l * Math.sin(a)], legs: { in: 'w', thigh: [.0, -Math.cos(a), -Math.sin(a)], bend: 88 - lean, knee: [0, -Math.sin(a), Math.cos(a)], toes: 55 } }; };
 const nordic = (hilfe = false) => {
-  const M = .05, v = l => ausKnie(l, M + .055), hand = (y, z, x = .2) => ({ arms: { at: [x, y, z], el: [.7, -.6, -.5], hand: { flat: [0, .75, .65], palm: [0, -.65, .75] } } }), k0 = pose(v(2), hand(1.0, .35), { nod: -2 }), k1 = pose(v(36), hand(.68, .74), { nod: -8 }), k2 = pose(v(60), hand(.32, .82), { nod: -14 }), k3 = pose(v(76), { nod: -18, arms: { at: [.24, 0, .78], el: [.8, .3, -.6], hand: { flat: [0, 0, 1], palm: [0, -1, 0] } } });
+  const M = .05, v = l => ausKnie(l, M + .055), hand = (y, z, x = .2) => ({ arms: { at: [x, y, z], el: [.7, -.6, -.5], hand: { flat: [0, .75, .65], palm: [0, -.65, .75] } } }), k0 = pose(v(2), hand(1.0, .35), { nod: -2 }), k1 = pose(v(36), hand(.68, .74), { nod: -8 }), k2 = pose(v(60), hand(.32, .84), { nod: -14, arms: { hand: { flat: [0, .3, .95], palm: [0, -.95, .3] } } }), k3 = pose(v(76), { nod: -18, arms: { at: [.24, 0, .78], el: [.8, .3, -.6], hand: { flat: [0, 0, 1], palm: [0, -1, 0] } } });
   const p = [box([0, M / 2, .02], [.22, M / 2, .14]), cyl([-.24, .17, -.4], [.24, .17, -.4], .045), [-1, 1].map(s => cyl([s * .26, 0, -.4], [s * .26, .2, -.4], .02))];
   if (hilfe) return { keys: [k0, k1, k2, k3, k2, k1], time: [[.3, .8], [0, .8], [0, .4], [.2, .4], [0, .7], [0, .7]], via: [0, 1, 1, 0, 1, 1], still: 1, cam: [66, 8], anchored: true, props: [p, weg([cyl([-.4, 2.2, -1.1], [.4, 2.2, -1.1], .02)]), [-1, 1].map(s => band(['w', s * .1, 2.2, -1.1], ['spine02', s * .17, 1.2, .0])), cyl([-.17, 1.2, .125], [.17, 1.2, .125], .016, { f: 'spine02' })] };
   return { keys: [k0, k1, k2, k3, k2, k1], time: [[.3, 1.0], [0, 1.0], [0, .4], [.2, .35], [0, .6], [0, .6]], via: [0, 1, 1, 0, 1, 1], still: 1, cam: [66, 8], anchored: true, props: [p] };
@@ -277,23 +278,24 @@ const ghr = () => {
 const HOCH = { armL: { up: [0, 1, 0], in: 'w', bend: 2, el: [1, 0, -.2], hand: { ax: [-1, 0, 0] } } };
 const stuetz = (at, el = [-.4, -.2, -1], f = [-.75, 0, -.65]) => ({ armR: { at, el, hand: { flat: f, palm: [0, -1, 0] } } });
 const getup = (eq, halb = false) => {
-  const LF = { legL: { at: [.17, 0, .45], out: 8, knee: [.15, 1, .4] } }, lang = { legR: { at: [-.4, 0, .72], out: 14, heel: -72, knee: [-.2, 1, 0] } }, bw = eq === 'bw' ? { armL: { grip: 'fist' } } : {};
+  const HAND = [-.57, 0, -.3], LF = { legL: { at: [.17, 0, .45], out: 8, knee: [.15, 1, .4] } }, lang = { legR: { at: [-.4, 0, .72], out: 14, heel: -72, knee: [-.2, 1, 0] } }, bw = eq === 'bw' ? { armL: { grip: 'fist' } } : {};
   const k = [
     pose({ pos: [0, .1, 0], lean: -90, nod: 4 }, HOCH, bw, LF, lang, stuetz([-.62, 0, -.18], [-.3, -.2, -1], [-.6, 0, .8]), { want: { 'low:trunk': -.6 }, free: ['y'] }),
     pose({ pos: [-.02, .12, .0], lean: -52, side: 14, twist: -30, nod: -4, turn: 34 }, HOCH, LF, lang, stuetz([-.5, 0, -.08], [-.2, -.6, -1], [-.25, 0, 1]), { want: { 'low:glutes': -.6, 'low:forearmR': -.4 }, free: ['y', 'armR.at.0'] }),
-    pose({ pos: [-.02, .12, .0], lean: -17, side: 12, twist: -20, nod: -14, turn: 34 }, HOCH, LF, lang, stuetz([-.56, 0, -.44]), { want: { 'low:glutes': -.6 }, free: ['y'] }),
-    pose({ pos: [-.03, .38, .04], lean: -30, roll: 14, side: 10, twist: -16, nod: -16, turn: 36 }, HOCH, LF, lang, stuetz([-.55, 0, -.38]), { want: { 'elbowR': 170 }, free: ['y'] }),
-    pose({ pos: [-.05, .4, .05], lean: -12, roll: 34, side: 8, twist: -8, nod: -12, turn: 42 }, HOCH, LF, { legR: { at: [-.32, .15, .14], out: 4, heel: 15, knee: [-.3, .7, .7] } }, stuetz([-.53, 0, -.26]), { want: { 'elbowR': 169 }, free: ['roll'] }),
-    pose({ pos: [-.06, .43, .05], lean: 4, roll: 42, side: 12, twist: 0, nod: -10, turn: 50 }, HOCH, LF, { legR: { at: [-.2, .012, -.46], out: -4, heel: 66, knee: [0, -.4, 1] } }, stuetz([-.6, 0, -.16], [-.2, -.1, -1]), { want: { 'elbowR': 166, 'low:kneeR': -.6 }, free: ['y', 'roll'] }),
+    pose({ pos: [-.02, .12, .0], lean: -17, side: 12, twist: -20, nod: -14, turn: 34 }, HOCH, LF, lang, stuetz(HAND), { want: { 'low:glutes': -.6 }, free: ['y'] }),
+    pose({ pos: [-.03, .38, .04], lean: -30, roll: 14, side: 10, twist: -16, nod: -16, turn: 36 }, HOCH, LF, lang, stuetz(HAND), { want: { 'elbowR': 170 }, free: ['y'] }),
+    pose({ pos: [-.05, .4, .05], lean: -12, roll: 34, side: 8, twist: -8, nod: -12, turn: 42 }, HOCH, LF, { legR: { at: [-.32, .15, .14], out: 4, heel: 15, knee: [-.3, .7, .7] } }, stuetz(HAND), { want: { 'elbowR': 169 }, free: ['roll'] }),
+    pose({ pos: [-.06, .43, .05], lean: 4, roll: 42, side: 12, twist: 0, nod: -10, turn: 50 }, HOCH, LF, { legR: { at: [-.2, .012, -.46], out: -4, heel: 66, knee: [0, -.4, 1] } }, stuetz(HAND, [-.2, -.1, -1]), { want: { 'elbowR': 166, 'low:kneeR': -.6 }, free: ['y', 'roll'] }),
     pose({ pos: [0, .47, .06], lean: 0, roll: 0, side: 0, twist: 0, nod: 0, turn: 0 }, HOCH, LF, { legR: { at: [-.13, .012, -.49], out: 0, heel: 66, knee: [0, -.4, 1] } }, { armR: { at: [-.43, .38, .04], el: [-.5, 0, -1], hand: { flat: [-.05, -1, .1], palm: [1, 0, 0] } } }, { want: { 'low:kneeR': -.6 }, free: ['y'] }),
     pose({ pos: [0, .78, .2], lean: 10, nod: -4 }, HOCH, LF, { legR: { at: [-.13, 0, -.3], out: 0, heel: 50, knee: [0, .1, 1] } }, { armR: { at: [-.36, .78, .16], el: [-.5, 0, -1], hand: { flat: [-.05, -1, .1], palm: [1, 0, 0] } } }),
     pose({ pos: [.06, .9, .43], lean: 3, nod: 0 }, HOCH, LF, { legR: { at: [-.13, .1, .28], out: 2, heel: 20, knee: [0, .1, 1] } }, { armR: { at: [-.33, .81, .49], el: [-.5, 0, -1], hand: { flat: [-.05, -1, .1], palm: [1, 0, 0] } } }),
     pose({ pos: [.02, .93, .45], lean: 0, nod: 0 }, HOCH, LF, { legR: { at: [-.13, 0, .45], out: 8, heel: 0, knee: [0, .1, 1] } }, { armR: { at: [-.32, .83, .48], el: [-.5, 0, -1], hand: { flat: [-.05, -1, .1], palm: [1, 0, 0] } } }, { want: { kneeL: 171 }, free: ['y'] })];
   k.forEach((x, i) => { if (i > 6) x.legL.knee = [.15, .1, 1]; });
+  const ab = zw(k[5], k[6], .38, { armR: { at: [-.52, .1, -.2] }, want: { elbowR: 168, 'low:kneeR': -.6 }, free: ['armR.at.1', 'y'] }); // die Hand löst sich erst, wenn der Rumpf schon steigt
   const p = eq === 'kb' ? kettlebell('L', 'kipp') : eq === 'd1' ? dumbbells('L') : [];
   if (halb) return { keys: [k[0], k[1], k[2], k[1]], time: [[.3, .9], [.25, .8], [.6, .8], [.2, 1]], still: 2, cam: [42, 14], anchored: true, props: [p] };
-  const T = [.8, .7, .6, .45, .45, .8, .6, .45, .45], H = [.3, .2, .25, .15, 0, .2, .25, 0, 0, .5];
-  return { keys: [...k, ...k.slice(1, -1).reverse()], time: [...H.map((h, i) => [h, T[Math.min(i, 8)]]), ...[8, 7, 6, 5, 4, 3, 2, 1].map(i => [H[i], T[i - 1]])], via: [0, 0, 0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0], still: 5, cam: [42, 12], anchored: true, props: [p] };
+  k.splice(6, 0, ab); const T = [.8, .7, .6, .45, .45, .32, .5, .6, .45, .45], H = [.3, .2, .25, .15, 0, .2, 0, .25, 0, 0, .5];
+  return { keys: [...k, ...k.slice(1, -1).reverse()], time: [...H.map((h, i) => [h, T[Math.min(i, 9)]]), ...[9, 8, 7, 6, 5, 4, 3, 2, 1].map(i => [H[i], T[i - 1]])], via: [0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 0, 0, 0], still: 5, cam: [42, 12], anchored: true, props: [p] };
 };
 const armBar = () => { // Rolle um die Längsachse nach rechts: lean −90 (Rückenlage) bis −10 (Seitenlage)
   const g = (lean, bein, turn, o) => pose({ pos: [0, .12, 0], yaw: -90, roll: 90, lean, nod: 0, turn, armR: { up: [-.12, 1, .06], in: 'c', bend: 6, el: [-1, 0, -.2], hand: 0, grip: 'loose' }, legR: { thigh: [-.05, -1, .02], bend: 5, toes: 20 }, legL: bein, want: { 'low:any': -.8 }, free: ['y'] }, HOCH, o);
@@ -317,30 +319,40 @@ const B = {
 };
 const folge = (l, cam = [62, 10], o = {}) => ({ keys: l.map(x => x[0]), time: l.map(x => [x[1], x[2]]), via: l.map(x => (x[1] ? 0 : 1)), cam, air: true, ...o });
 const RUNTER = [[B.stand, .15, .25], [B.halb, 0, .22], [B.hocke, .04, .16], [B.sprung, 0, .18], [B.stuetz, .06, .34]], RAUF = [[B.sprung, 0, .18], [B.hocke, .04, .3]];
-const burpee = () => folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF.with(1, [B.hocke, .04, .17]), [B.auf, 0, .16], [B.luft, .03, .28], [B.landung, 0, .3]], undefined, { still: 4 });
+/** Absprung auf den Fussspitzen und Haltungen im Flug: Höhe aus der Flugzeit D, die Füsse steigen mit dem Becken */
+const ab_ = pose({ pos: [0, 1.0, .03], lean: 2, flex: -4, nod: -6 }, { arms: { at: [.24, 1.72, .46], el: [.9, -.4, .1], hand: { flat: [0, .8, .6], palm: [-.7, -.4, .4] } } }, fuesse(0, .014, 56), { want: { knee: 167 }, free: ['y'] });
+const auf_ = pose({ pos: [0, .96, .0], lean: 7, flex: 0, nod: -8 }, { arms: { at: [.33, 1.42, .44], el: [.9, -.5, -.3], hand: { flat: [0, .4, 1], palm: [-.6, -.8, .1] } } }, fuesse(0, 0, 38), { want: { knee: 158 }, free: ['y'] });
+const hoch_ = zw(B.auf, ab_, .5, { legs: { at: [.13, 0, 0] }, want: { knee: 124 }, free: ['y'] });
+const flug = (a, b, D, f, o) => { const t = D * f, y = a.pos[1] + ((b.pos[1] - a.pos[1]) / D + 9.81 * D / 2) * t - 9.81 / 2 * t * t; return pose(a, { pos: [0, y, a.pos[2] + (b.pos[2] - a.pos[2]) * f] }, o(y - a.pos[1])); };
+const burpee = () => {
+  const D = .4, a = fest(ab_), b = fest(auf_), bein = (h, heel, y = 0) => ({ legs: { at: [.13, h + y, 0], heel } }), arm = (y, z) => ({ arms: { at: [.22, y, z], el: [.8, 0, .6], hand: { flat: [0, 1, 0], palm: [-.3, 0, 1] } } });
+  const f = [flug(a, b, D, .18, h => pose(bein(h, 66, .012), arm(1.98, .34), { lean: 0 })), flug(a, b, D, .5, h => pose(bein(h, 66, .015), arm(2.24, .12), { lean: 0, flex: -5 })), flug(a, b, D, .82, h => pose(bein(h, 52, .02), arm(1.94, .36), { lean: 3 }))];
+  return folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF.with(1, [B.hocke, .04, .17]), [B.auf, 0, .09], [hoch_, 0, .07], [a, 0, D * .18], [f[0], 0, D * .32], [f[1], 0, D * .32], [f[2], 0, D * .18], [b, 0, .14], [B.landung, 0, .34]], undefined, { still: 4, fly: [[11, 15]] });
+};
 const kniebeugStuetz = () => folge([[B.stand, .2, .28], [B.halb, 0, .25], [B.hocke, .06, .17], [B.sprung, 0, .2], [B.stuetz, .3, .18], [B.sprung, 0, .2], [B.hocke, .06, .25], [B.halb, 0, .28]], undefined, { still: 4 });
 const schrittBurpee = () => {
   const F = -.1, bein = (z, y, heel, knee = [.12, .15, 1]) => ({ at: [.13, y, z], out: 6, heel, knee }), sd = (l, r) => ({ legL: l, legR: { ...r, at: [-r.at[0], r.at[1], r.at[2]], knee: [-r.knee[0], r.knee[1], r.knee[2]] } });
   const vorn = bein(F, 0, 40), hinten = bein(PZ, .014, 60, [0, -1, .25]), heb = bein(PZ * .52, .07, 55, [.06, -.6, 1]), r = p => pose(p, { pos: [0, p.pos[1], p.pos[2] + F] }), S = ohne(fest(B.stuetz)), z0 = o => ({ arms: { at: [B[o].arms.at[0], B[o].arms.at[1], B[o].arms.at[2] + (o === 'hocke' ? 0 : F)] } });
   const steh = pose(r(B.stand), z0('stand'), sd(bein(F, 0, 0), bein(F, 0, 0))), halb = pose(r(B.halb), { lean: 36, flex: 30, arms: { at: [.26, .34, .22] }, want: { elbow: 146 } }, sd(bein(F, 0, 10), bein(F, 0, 10))), hock = pose(B.hocke, { pos: [0, .47, -.22], lean: 36, flex: 58 }, sd(vorn, vorn)), st = pose(B.stuetz, sd(hinten, hinten));
   const tiefer = zw(halb, hock, .55, { want: { elbow: 150 }, free: ['arms.at.1'] });
-  const eins = (l, rr, frei) => pose(S, { pos: [0, .56, -.22], lean: 52, flex: 42, nod: -16 }, sd(l, rr), frei ? { want: { elbow: 170 }, free: ['y'] } : { want: { elbow: 170, [rr === hinten ? 'kneeR' : 'kneeL']: 172 }, free: ['y', 'z'] }), stz = (l, rr) => pose(S, { pos: [0, S.pos[1] + .03, S.pos[2]], lean: S.lean + 4 }, sd(l, rr), { want: { elbow: 170 }, free: ['lean'] });
+  const eins = (l, rr, frei) => pose(S, { pos: [0, .56, -.22], lean: 50, flex: 45, nod: -16 }, sd(l, rr), frei ? { want: { elbow: 170 }, free: ['y'] } : { want: { elbow: 170, [rr === hinten ? 'kneeR' : 'kneeL']: 172 }, free: ['y', 'z'] }), stz = (l, rr) => pose(S, { pos: [0, S.pos[1] + .03, S.pos[2]], lean: S.lean + 4 }, sd(l, rr), { want: { elbow: 170 }, free: ['lean'] });
   return folge([[steh, .2, .3], [halb, 0, .15], [tiefer, 0, .15], [hock, .08, .24], [eins(vorn, heb, 1), 0, .24], [eins(vorn, hinten), .05, .24], [stz(heb, hinten), 0, .24], [st, .3, .24], [stz(hinten, heb), 0, .24], [eins(hinten, vorn), .05, .24], [eins(heb, vorn, 1), 0, .24], [hock, .08, .15], [tiefer, 0, .15], [halb, 0, .3]], undefined, { still: 5 });
 };
 const burpeeKlimmzug = () => {
   const y = 2.24, an = { arms: { at: [.26, y, .06], el: [.8, -.5, .2], hand: { flat: [0, .9, .35], palm: [0, -.35, .9] } } }, frei = { legs: { at: [.1, .3, -.12], out: 4, heel: 60, knee: [.05, .1, 1] } };
   const hang = pose({ pos: [0, 1.22, .03], lean: 0, flex: 0, nod: -6 }, an, frei, { want: { elbow: 168, knee: 140 }, free: ['y', 'legs.at.1'] }), oben = pose({ pos: [0, 1.52, .0], lean: -8, flex: -6, nod: 0 }, an, frei, { want: { elbow: 40, knee: 130 }, free: ['y', 'legs.at.1'] });
-  const ab_ = pose(B.landung, { arms: { at: [.3, 1.02, .4], el: [.4, -1, -.3], hand: { flat: [0, .3, 1], palm: [0, -1, .3] } } });
-  return folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF.with(1, [B.hocke, .04, .18]), [B.auf, 0, .22], [hang, .08, .6], [oben, .15, .6], [hang, .08, .32], [ab_, .03, .35]], [58, 6], { still: 11, props: [cyl([-.7, y, .06], [.7, y, .06], .016), [-1, 1].map(s => cyl([s * .7, 0, .06], [s * .7, y, .06], .025, { q: .6 }))] });
+  const unten = pose(B.landung, { arms: { at: [.3, 1.02, .4], el: [.4, -1, -.3], hand: { flat: [0, .3, 1], palm: [0, -1, .3] } } });
+  return folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF.with(1, [B.hocke, .04, .18]), [B.auf, 0, .1], [hoch_, 0, .07], [pose(ab_, { arms: { at: [.26, 2.0, .2] } }), 0, .14], [hang, .08, .6], [oben, .15, .6], [hang, .08, .32], [unten, .03, .35]], [58, 6], { still: 13, props: [cyl([-.7, y, .06], [.7, y, .06], .016), [-1, 1].map(s => cyl([s * .7, 0, .06], [s * .7, y, .06], .025, { q: .6 }))] });
 };
 const burpeeKiste = () => {
   const h = .45, z = .98, drauf = o => ({ legs: { at: [.14, h, z], out: 6, heel: 0, knee: [.12, .15, 1] } });
-  const vorn = { arms: { at: [.22, h + .75, z + .38], el: [.5, -1, -.4], hand: { flat: [0, .1, 1], palm: [-1, 0, 0] } } }, flug = pose({ pos: [0, 1.2, .52], lean: 34, flex: 8, nod: -16 }, { arms: { at: [.24, 1.28, 1.0], el: [.5, -1, -.4], hand: { flat: [0, .1, 1], palm: [-1, 0, 0] } } }, { legs: { at: [.14, .74, .5], out: 6, heel: 20, knee: [.12, .8, 1] } });
-  const land = pose({ pos: [0, h + .56, z - .2], lean: 42, flex: 6, nod: -20 }, vorn, drauf(), { want: { knee: 90, com: 0 }, free: ['y', 'z'] }), steh = pose(B.stand, { pos: [0, h + .93, z], arms: { at: [.29, h + .79, z + .05] } }, drauf());
+  const vorn = { arms: { at: [.22, h + .75, z + .38], el: [.5, -1, -.4], hand: { flat: [0, .1, 1], palm: [-1, 0, 0] } } }, D = .44, arm = (y, zz) => ({ arms: { at: [.24, y, zz], el: [.6, -1, -.4], hand: { flat: [0, .1, 1], palm: [-1, 0, 0] } } }), a = fest(pose(ab_, { pos: [0, 1, .08], lean: 14, flex: 0, nod: -12, want: { knee: 158 }, free: ['y'] }, { arms: { at: [.26, 1.56, .66] } }));
+  const land = pose({ pos: [0, h + .56, z - .2], lean: 42, flex: 6, nod: -20 }, vorn, drauf(), { want: { knee: 90, com: 0 }, free: ['y', 'z'] }), steh = pose(B.stand, { pos: [0, h + .93, z], arms: { at: [.29, h + .79, z + .05] } }, drauf()), an = fest(pose(land, { pos: [0, h + .68, z - .14], lean: 34 }, { legs: { heel: 14 } }, arm(h + .86, z + .4), { want: { knee: 112 }, free: ['y'] }));
+  const F = [flug(a, an, D, .22, y => pose(arm(1.62, .86), { legs: { at: [.13, y + .03, .1], heel: 62, knee: [.12, .3, 1] }, lean: 20 })), flug(a, an, D, .6, () => pose(arm(1.42, 1.12), { legs: { at: [.14, .62, .6], heel: 30, knee: [.12, .8, 1] }, lean: 36, flex: 10 }))];
   const eins = (p, l, r, o) => pose({ pos: p, lean: 6, flex: 0, nod: 10 }, { arms: { at: [.31, p[1] - .13, p[2] + .06], el: [.4, 0, -1], hand: { flat: [0, -1, .1], palm: [-1, 0, 0] } } }, { legs: { out: 6, knee: [.12, .15, 1] }, legL: { at: [.14, ...l], heel: l[2] || 0 }, legR: { at: [-.14, ...r], heel: r[2] || 0 } }, o);
   const f = (y, zz, hh = 0) => [y, zz, hh], fx = a => { for (const sd of ['legL', 'legR']) { a[sd].heel = a[sd].at[3] || 0; a[sd].at = a[sd].at.slice(0, 3); } return a; };
   const ab0 = fx(eins([.05, 1.3, .86], f(h, z), f(h + .08, .6, 25), { lean: 10 })), ab1 = fx(eins([.02, 1.14, .8], f(h, z), f(.28, .5, 25), { lean: 14 })), ab2 = fx(eins([-.03, .9, .5], f(h + .07, .62, 30), f(0, .46), { lean: 12 })), ab3 = fx(eins([-.03, .91, .4], f(.16, .42, 30), f(0, .46))), ab4 = fx(eins([0, .9, .24], f(0, .02, 20), f(0, .46, 25))), ab5 = fx(eins([.04, .92, .06], f(0, 0), f(.08, .2, 30)));
-  return folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF, [flug, 0, .24], [land, .06, .4], [steh, .2, .28], [ab0, 0, .2], [ab1, 0, .26], [ab2, .02, .24], [ab3, 0, .22], [ab4, 0, .22], [ab5, 0, .24]], [66, 10], { still: 10, props: [box([0, h / 2, z + .04], [.32, h / 2, .27])] });
+  return folge([...RUNTER, [B.tief, .06, .34], [B.stuetz, .04, .18], ...RAUF.with(1, [B.hocke, .04, .2]), [B.auf, 0, .1], [zw(B.auf, a, .5, { legs: { at: [.13, 0, 0] }, want: { knee: 122 }, free: ['y'] }), 0, .07], [a, 0, D * .22], [F[0], 0, D * .38], [F[1], 0, D * .4], [an, 0, .16], [land, .06, .4], [steh, .2, .28], [ab0, 0, .2], [ab1, 0, .26], [ab2, .02, .24], [ab3, 0, .22], [ab4, 0, .22], [ab5, 0, .24]], [66, 10], { still: 15, fly: [[11, 14]], props: [box([0, h / 2, z + .04], [.32, h / 2, .27])] });
 };
 const hampelmann = () => {
   const arm = (x, y, bend = 8) => ({ arms: { up: [x, y, .06], bend, el: [0, -.2, -1], hand: 0, grip: 'flat' } }), f = (x, y, heel, pos, knee) => pose({ pos: [0, pos, 0], legs: { at: [x, y, 0], out: 10, heel } }, knee ? { want: { knee }, free: ['y'] } : {});
@@ -350,17 +362,17 @@ const kniehebe = () => {
   const s = sd => (sd === 'L' ? 1 : -1), k = (sd, hoch) => { const o = sd === 'L' ? 'R' : 'L'; return pose({ pos: [0, .95, 0], lean: 4, twist: -8 * s(sd) }, { ['leg' + sd]: { at: [.1 * s(sd), hoch ? .4 : .2, hoch ? .22 : -.06], heel: hoch ? 15 : 45, out: 0, knee: [0, .4, 1] }, ['leg' + o]: { at: [-.1 * s(sd), hoch ? 0 : .03, hoch ? -.02 : .02], heel: hoch ? 26 : 35, out: 0, knee: [0, .15, 1] }, ['arm' + sd]: { up: [.14 * s(sd), -1, hoch ? -.75 : -.1], bend: 88, el: [0, 0, -1], hand: 0, grip: 'loose' }, ['arm' + o]: { up: [-.14 * s(sd), -1, hoch ? .62 : .1], bend: 100, el: [0, -.3, -1], hand: 0, grip: 'loose' } }, hoch ? { want: { ['knee' + o]: 168 }, free: ['y'] } : { pos: [0, .985, 0] }); };
   return { keys: [k('L', 1), k('R', 0), k('R', 1), k('L', 0)], time: [[.02, .17], [0, .17], [.02, .17], [0, .17]], via: [0, 1, 0, 1], still: 0, cam: [55, 8], air: true };
 };
-const ballWurf = () => {
-  const r = .13, a = (y, z, x = r + .005) => ({ arms: { at: [x, y, z], el: [.8, -.4, -.3], hand: { flat: [-.15, .1, 1], palm: [-1, 0, 0] } } }), f = (heel = 0) => ({ legs: { at: [.2, 0, 0], out: 14, heel } });
-  const hoch = pose({ pos: [0, .96, 0], lean: -4, flex: -10, nod: -6 }, f(22), { arms: { at: [r + .005, 1.95, .04], el: [.8, -.2, .6], hand: { flat: [-.1, 1, .2], palm: [-1, 0, 0] } } }, { want: { elbow: 158, knee: 170 }, free: ['y', 'arms.at.1'] });
-  const mitte = pose({ pos: [0, .84, -.1], lean: 24, flex: 18, nod: 0 }, f(6), a(1.3, .56), { want: { knee: 148 }, free: ['y'] }), los = pose({ pos: [0, .7, -.2], lean: 50, flex: 26, nod: -8 }, f(), a(.62, .44), { want: { knee: 118, com: 0 }, free: ['y', 'z'] }), nach = pose({ pos: [0, .66, -.22], lean: 54, flex: 26, nod: -6 }, f(), a(.46, .36, .2), { want: { knee: 110, com: 0 }, free: ['y', 'z'] });
-  const griff = pose({ pos: [0, .5, -.2], lean: 60, flex: 10, nod: -24 }, f(), a(r + .03, .36), { want: { knee: 78, com: 0 }, free: ['y', 'z'] }), heben_ = pose({ pos: [0, .86, -.06], lean: 14, flex: 0, nod: 0 }, f(), a(1.05, .34), { want: { knee: 158, com: 0 }, free: ['y', 'z'] });
-  return { keys: [hoch, mitte, los, nach, griff, heben_, pose(heben_, { pos: [0, .92, -.02], lean: 0, nod: -4 }, a(1.62, .38), { want: { knee: 168, com: 0 } })], time: [[.12, .16], [0, .12], [0, .1], [.12, .45], [.12, .45], [0, .3], [0, .3]], via: [0, 1, 1, 0, 0, 1, 1], still: 0, cam: [55, 8], props: [phase([ball([0, 0, .03], r, { f: 'mid' })], 4, 2), phase([ball([0, .3, .42], r)], 2, 3), phase([ball([0, r, .39], r)], 3, 4)] };
+const ballWurf = () => { // ganz strecken bis auf die Zehen, dann Rumpf und Hüfte beugen, die Arme folgen; der Ball verlässt die Hände auf Kniehöhe
+  const R = .13, a = (y, z, x = R + .005) => ({ arms: { at: [x, y, z], el: [.8, -.4, -.3], hand: { flat: [-.15, .1, 1], palm: [-1, 0, 0] } } }), f = (heel = 0) => ({ legs: { at: [.2, 0, 0], out: 14, heel } }), k = (lean, flex, nod, knee, ...o) => pose({ pos: [0, .93 - lean * .004, -lean * .004], lean, flex, nod }, f(), { want: { knee, com: 0 }, free: ['y', 'z'] }, ...o);
+  const hoch = pose({ pos: [0, .99, .02], lean: -3, flex: -13, nod: -4 }, f(36), { arms: { at: [R + .005, 1.95, -.02], el: [.8, -.2, .6], hand: { flat: [-.1, 1, .1], palm: [-1, 0, 0] } } }, { want: { elbow: 158, knee: 172 }, free: ['y', 'arms.at.1'] });
+  const griff = k(60, 10, -24, 78, a(R + .03, .36)), heb = k(34, 4, -12, 118, a(.62, .36)), nach = k(56, 32, -8, 112, a(.46, .34, .19));
+  const keys = [hoch, k(9, 14, 4, 160, f(14), a(1.8, .4)), k(32, 26, 2, 142, a(1.27, .68)), k(50, 32, -4, 122, a(.7, .56)), nach, griff, zw(griff, heb, .4, { want: { elbow: 166, knee: 94, com: -1 }, free: ['y', 'z', 'arms.at.1'] }), heb, k(8, 0, -2, 160, a(1.12, .33)), k(-1, -4, -6, 170, f(10), a(1.6, .39))];
+  return { keys, time: [[.1, .13], [0, .1], [0, .09], [0, .13], [.12, .45], [.1, .16], [0, .16], [0, .24], [0, .24], [0, .3]], via: [0, 1, 1, 1, 0, 0, 1, 1, 1, 1], still: 0, cam: [55, 8], props: [phase([ball([0, 0, .03], R, { f: 'mid' })], 5, 3), phase([ball([0, 0, 0], R, { path: [[3, 0, .7, .59], [3.35, 0, .46, .56], [3.7, 0, R, .52], [4.05, 0, R + .05, .47], [4.3, 0, R, .43], [4.8, 0, R, .39]] })], 3, 5)] };
 };
 const wellen = () => {
-  const k = v => pose(stand(.2, 14), { pos: [0, .78, -.14], lean: 28, nod: -14, want: { knee: 128, com: 0 }, free: ['y', 'z'] }, { armL: { at: [.22, .9 + v, .36], el: [.5, -1, -.6], hand: { ax: [0, 1, .25] } }, armR: { at: [-.22, .9 - v, .36], el: [-.5, -1, -.6], hand: { ax: [0, 1, .25] } } });
+  const k = (v, knee) => pose(stand(.2, 14), { pos: [0, .78, -.14], lean: 28, nod: -14, twist: -v * 35, want: { knee, com: 0 }, free: ['y', 'z'] }, { armL: { at: [.22, .9 + v, .36], el: [.5, -1, -.6], hand: { ax: [0, 1, .25] } }, armR: { at: [-.22, .9 - v, .36], el: [-.5, -1, -.6], hand: { ax: [0, 1, .25] } } });
   const seil = (a, b, x) => { const P = [[a, 0, 0, 0], [b, .65, -.24, -(x + x)], [a, 1.3, -.46, 0], [b, 1.95, -.66, -(x + x)]], z = ['w', x * .35, .03, 3.1]; return [...P.slice(1).map((q, i) => band(P[i], q)), band(P[3], z, .0)]; };
-  return { keys: [k(.15), k(-.15)], time: [[0, .28], [0, .28]], via: [1, 1], still: 0, cam: [58, 12], props: [seil('Lg', 'Rg', .22), seil('Rg', 'Lg', -.22), weg([cyl([0, 0, 3.1], [0, .16, 3.1], .05)])] };
+  return { keys: [k(.18, 130), k(0, 123), k(-.18, 130), k(0, 123)], time: [[0, .13], [0, .13], [0, .13], [0, .13]], via: [1, 1, 1, 1], still: 0, cam: [58, 12], props: [seil('Lg', 'Rg', .22), seil('Rg', 'Lg', -.22), weg([cyl([0, 0, 3.1], [0, .16, 3.1], .05)])] };
 };
 /** Laufzyklus am Ort: je Seite Beinhaltung [z, y, Ferse] in vier Phasen, zweite Seite um zwei Phasen versetzt */
 const lauf = (P, basis, beinKnie) => [0, 1, 2, 3].map(i => { const f = (sd, [z, y, heel]) => ({ ['leg' + sd]: { at: [sd === 'L' ? .1 : -.1, y, z], heel, out: 0, knee: beinKnie } }); return pose(basis(i), f('L', P[i]), f('R', P[(i + 2) % 4])); });
@@ -389,15 +401,15 @@ export default {
   'quadruped-glute-kickback': vierKick, 'standing-glute-kickback': stehKick, 'prone-hip-extension': bauchHeben, 'reverse-hyperextension': umgekehrt,
   'single-leg-romanian-deadlift': eq => rdl1(eq), 'supported-single-leg-romanian-deadlift': eq => rdl1(eq, true), 'warrior-iii-hold': standwaage,
   'kettlebell-swing': () => swing(), 'single-arm-kettlebell-swing': einarm, 'alternating-kettlebell-swing': wechsel, 'american-kettlebell-swing': ueberKopf,
-  'double-kettlebell-swing': () => swing({ breit: .27, out: 22, x: -.13, hand: PRON, p: [amArm('L'), amArm('R')], cam: [50, 8] }), 'kettlebell-side-swing': seitlich, 'dead-stop-kettlebell-swing': deadStop, 'dumbbell-swing': () => swing({ p: hantelAmArm }), 'banded-hip-swing': bandSwing,
+  'double-kettlebell-swing': () => swing({ breit: .29, out: 22, x: -.2, hand: PRON, p: [amArm('L'), amArm('R')], cam: [50, 8] }), 'kettlebell-side-swing': seitlich, 'dead-stop-kettlebell-swing': deadStop, 'dumbbell-swing': () => swing({ p: hantelAmArm }), 'banded-hip-swing': bandSwing,
   'romanian-deadlift': eq => rdl(eq), 'paused-romanian-deadlift': eq => rdl(eq, { halt: 1.6 }), 'stiff-leg-deadlift': eq => rdl(eq, { knie: 168, y: .22 }), 'b-stance-romanian-deadlift': bstand,
   'good-morning': goodMorning, 'seated-good-morning': sitzendGM, 'cable-pull-through': pullThrough, 'jefferson-curl': jefferson,
-  deadlift: eq => heben(eq, eq === 'tb' ? { knie: 86, fein: 1 } : eq === 'kb' ? { breit: .17, out: 14, knie: 94, fein: 1 } : eq === 'db' ? { knie: 92 } : {}),
-  'sumo-deadlift': eq => heben(eq, { breit: .36, out: 38, knie: 88, fein: 1, x: { bb: .15, kb: .045, d1: .03, k2: .11 }[eq], cam: [38, 8], last: { hand: { k2: VOR, d1: VOR }[eq] || 'over', z: .06, oben: eq === 'k2' ? .16 : .13 } }),
+  deadlift: eq => heben(eq, eq === 'tb' ? { knie: 84 } : eq === 'kb' ? { breit: .17, out: 14, knie: 94 } : {}),
+  'sumo-deadlift': eq => heben(eq, { breit: .36, out: 38, knie: 86, com: -3.2, x: { bb: .15, kb: .045, d1: .03, k2: .11 }[eq], cam: [38, 8], last: { hand: { k2: VOR, d1: VOR }[eq] || 'over', z: .06, oben: eq === 'k2' ? .16 : .13 } }),
   'paused-deadlift': eq => heben(eq, { stopp: 1.3 }),
   'deficit-deadlift': eq => heben(eq, { h: .08, knie: 95, flex: 8, dazu: step(.08, .04, .2, .3) }),
   'rack-pull': eq => heben(eq, { start: .5, knie: 140, mitte: 152, dazu: [-1, 1].flatMap(s => [box([s * .5, .465, .08], [.03, .02, .3]), box([s * .5, .6, .36], [.03, .6, .03], { q: .6 }), box([s * .5, .6, -.2], [.03, .6, .03], { q: .6 })]) }),
-  'snatch-grip-deadlift': eq => heben(eq, { x: .46, knie: 92, fein: 1, flex: 8, cam: [42, 8] }),
+  'snatch-grip-deadlift': eq => heben(eq, { x: .46, knie: 92, com: -3.5, flex: 8, cam: [42, 8] }),
   'suitcase-deadlift': koffer,
   'landmine-deadlift': landmineHeben,
   'banded-deadlift': eq => heben(eq, {}),

@@ -51,17 +51,46 @@ for (let c = 0, n = Math.round(sum / 2 / DIST ** 2 * 9); c < n; c++) {
   for (let x = -1; x < 2 && ok; x++) for (let y = -1; y < 2 && ok; y++) for (let z = -1; z < 2 && ok; z++) for (const o of grid.get(cell(q[0] + x, q[1] + y, q[2] + z)) || []) if ((o[0] - p[0]) ** 2 + (o[1] - p[1]) ** 2 + (o[2] - p[2]) ** 2 < DIST ** 2) { ok = false; break; }
   if (!ok) continue; const k = cell(...q); (grid.get(k) || grid.set(k, []).get(k)).push(p); const m = new Map(); tri.forEach((t, j) => { for (const [b, x] of wts[t]) m.set(b, (m.get(b) || 0) + x * w[j]); }); dots.push({ p, n: mix(N), w: m });
 }
+{ // Achsel und seitliche Brust dehnen sich bei gehobenem Arm: dort liegen zusätzliche Punkte in den Lücken, die erst dann erscheinen
+  const D = DIST * .56, zone = p => p[1] > 1.14 && p[1] < 1.4 && Math.abs(p[0]) > .1 && Math.abs(p[0]) < .27, all = dots.map(d => d.p).filter(zone); let hit = 0;
+  for (let i = 0; i < tris.length; i += 3) { const t = tris.slice(i, i + 3), w3 = t.map(k => wts[k]), arm = w3.reduce((s, w) => s + [...w].reduce((a, [b, x]) => a + (/upperarm|shoulder|clavicle/.test(names[b]) ? x : 0), 0), 0) / 3; if (!t.every(k => zone(pts[k])) || arm < .04 || arm > .96) continue; const A = Math.hypot(...cross(sub(pts[t[1]], pts[t[0]]), sub(pts[t[2]], pts[t[0]]))) / 2;
+    for (let k = Math.ceil(A / D ** 2 * 6); k > 0; k--) { let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = [1 - u - v, u, v], mix = M => [0, 1, 2].map(c => t.reduce((s, q, j) => s + M[q][c] * w[j], 0)), p = mix(pts); if (all.some(o => (o[0] - p[0]) ** 2 + (o[1] - p[1]) ** 2 + (o[2] - p[2]) ** 2 < D * D)) continue; all.push(p); hit++; const m = new Map(); t.forEach((q, j) => { for (const [b, x] of wts[q]) m.set(b, (m.get(b) || 0) + x * w[j]); }); dots.push({ p, n: mix(N), w: m, extra: 1 }); } }
+  console.log(hit, 'Zusatzpunkte');
+}
 // Der siebte Einfluss wird von allen abgezogen: So fällt er stetig weg und die Haut reisst nicht an Gewichtsgrenzen.
-// ── Ausgabe ── je Punkt 24 Byte: Lage int16×3 (Einheit 1/16000 m), Muskel uint8, Hose uint8, Normale int8×3, frei, Knochen uint8×6, Gewichte uint8×6
-const cn = vf.size, coarse = F.flatMap(f => { const q = f.q.map(v => id.get(v)); return [q[0], q[1], q[2], q[0], q[2], q[3] ?? q[2]]; }), rec = Buffer.alloc((dots.length + cn) * 24 + coarse.length * 2), muscle = muscleOf(bones), count = {};
+// ── Ausgabe ── je Punkt 32 Byte: Lage int16×3 (Einheit 1/16000 m), Muskel uint8, Hose uint8, Normale int8×3, Wölbung uint8, Knochen uint8×6, Gewichte uint8×6, Drehzentrum int16×3, Deckung des Muskels uint8, frei
+const REC = 32;
+const cn = vf.size, coarse = F.flatMap(f => { const q = f.q.map(v => id.get(v)); return [q[0], q[1], q[2], q[0], q[2], q[3] ?? q[2]]; }), rec = Buffer.alloc((dots.length + cn) * REC + coarse.length * 2), muscle = muscleOf(bones), count = {};
 const shorts = p => p[1] < .985 + p[2] * .06 && p[1] > .70 - Math.abs(p[0]) * .12 && Math.abs(p[0]) < .32;
-[...dots, ...Array.from({ length: cn }, (_, i) => ({ p: pts[i], n: N[i], w: wts[i] }))].forEach((d, i) => {
-  const o = i * 24, all = [...d.w].sort((a, b) => b[1] - a[1]), cut = all[6]?.[1] || 0, l = all.slice(0, 6).map(([b, x]) => [b, x - cut + 1e-6]), s = l.reduce((a, x) => a + x[1], 0) || 1, nl = Math.hypot(...d.n) || 1; let rest = 255;
+const six = w => { const all = [...w].sort((a, b) => b[1] - a[1]), cut = all[6]?.[1] || 0, l = all.slice(0, 6).map(([b, x]) => [b, x - cut + 1e-6]), s = l.reduce((a, x) => a + x[1], 0) || 1; return l.map(([b, x]) => [b, x / s]); };
+const list = [...dots, ...Array.from({ length: cn }, (_, i) => ({ p: pts[i], n: N[i], w: wts[i] }))]; list.forEach(d => { d.l = six(d.w); });
+// Drehzentren (Le und Hodgins 2016, «Optimized Centers of Rotation»): Jeder Punkt dreht um die Mitte aller Hautstücke mit ähnlicher Gewichtung,
+// also ungefähr um die Achse des Glieds. So behält ein gebeugtes oder verdrehtes Gelenk sein Volumen.
+{
+  const by = new Map(), SIG = .1, pk = (a, b) => (a < b ? a * 256 + b : b * 256 + a);
+  for (let i = 0; i < coarse.length; i += 3) { const t = coarse.slice(i, i + 3), A = Math.hypot(...cross(sub(pts[t[1]], pts[t[0]]), sub(pts[t[2]], pts[t[0]]))) / 2; if (!A) continue; const c = avg(t.map(k => pts[k])), l = six(mixW(t.map(k => wts[k]))).filter(x => x[1] > .01); for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { const k = pk(l[a][0], l[b][0]), [u, v] = l[a][0] < l[b][0] ? [l[a][1], l[b][1]] : [l[b][1], l[a][1]]; (by.get(k) || by.set(k, []).get(k)).push([u, v, A, ...c]); } }
+  for (const d of list) { let sw = 0; const c = [0, 0, 0], l = d.l.filter(x => x[1] > .01); for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { const [u, v] = l[a][0] < l[b][0] ? [l[a][1], l[b][1]] : [l[b][1], l[a][1]]; for (const [x, y, A, p, q, r] of by.get(pk(l[a][0], l[b][0])) || []) { const e = (u * y - v * x) / SIG, s = A * u * v * x * y * Math.exp(-e * e); sw += s; c[0] += s * p; c[1] += s * q; c[2] += s * r; } } d.c = sw > 1e-12 ? c.map(x => x / sw) : d.p; }
+}
+// Muskelfelder: Ränder über die Nachbarn glätten, dann je Punkt die Deckung im Umkreis (weicher Rand) und die Nähe zum Muskelbauch (Wölbung)
+{
+  const G = .02, cells = new Map(), kc = (x, y, z) => ((x + 200) * 512 + y + 200) * 512 + z + 200, at = p => p.map(x => Math.floor(x / G)), D = dots.length;
+  dots.forEach((d, i) => { d.m = muscle(d.p, d.n.map(x => x / (Math.hypot(...d.n) || 1)), d.l.map(([b, x]) => [names[b], x])); const k = kc(...at(d.p)); (cells.get(k) || cells.set(k, []).get(k)).push(i); });
+  const around = (p, r, f) => { const c = at(p), n = Math.ceil(r / G); for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) for (const j of cells.get(kc(c[0] + x, c[1] + y, c[2] + z)) || []) { const q = dots[j], e = Math.hypot(q.p[0] - p[0], q.p[1] - p[1], q.p[2] - p[2]); if (e < r) f(q, e); } };
+  for (let it = 0; it < 3; it++) { const next = dots.map(d => { const v = new Map(); around(d.p, .015, (q, e) => { if (q.n[0] * d.n[0] + q.n[1] * d.n[1] + q.n[2] * d.n[2] > 0) v.set(q.m, (v.get(q.m) || 0) + 1 - e / .02); }); let b = d.m, s = (v.get(d.m) || 0) * 1.05; for (const [m, x] of v) if (x > s) { s = x; b = m; } return b; }); next.forEach((m, i) => { dots[i].m = m; }); }
+  const share = (d, r) => { let a = 0, b = 0; around(d.p, r, (q, e) => { const w = 1 - e / r; b += w; if (q.m === d.m) a += w; }); return b ? a / b : 0; };
+  for (const d of dots) { d.edge = d.m ? Math.min(1, Math.max(0, (share(d, .02) - .45) / .45)) : 0; d.belly = d.m ? Math.min(1, Math.max(0, (share(d, .05) - .35) / .5)) : 0; }
+  for (let i = D; i < list.length; i++) { const d = list[i]; let e0 = 9; d.m = 0; d.belly = 0; d.edge = 0; around(d.p, .02, (q, e) => { if (e < e0) { e0 = e; d.m = q.m; d.belly = q.belly; } }); }
+  // Die Wölbung selbst glätten, damit an Muskelgrenzen keine Stufe entsteht
+  for (let it = 0; it < 2; it++) { const b = dots.map(d => { let s = 0, w = 0; around(d.p, .018, (q, e) => { const k = 1 - e / .018; w += k; if (q.m === d.m) s += k * q.belly; }); return w ? s / w : 0; }); b.forEach((x, i) => { dots[i].belly = x; }); }
+}
+list.forEach((d, i) => {
+  const o = i * REC, l = d.l, s = 1, nl = Math.hypot(...d.n) || 1; let rest = 255;
   d.p.forEach((x, k) => rec.writeInt16LE(Math.round(x * 16000), o + k * 2)); d.n.forEach((x, k) => rec.writeInt8(Math.round(x / nl * 127), o + 8 + k));
-  if (i < dots.length) { const m = muscle(d.p, d.n.map(x => x / nl), l.map(([b, x]) => [names[b], x / s])); rec[o + 6] = m; count[ORDER[m - 1] || '–'] = (count[ORDER[m - 1] || '–'] || 0) + 1; rec[o + 7] = shorts(d.p) ? 1 : 0; }
+  rec[o + 6] = d.m; rec[o + 11] = Math.round(d.belly * 255); rec[o + 30] = Math.round(d.edge * 255); rec[o + 31] = d.extra ? 255 : 0; d.c.forEach((x, k) => rec.writeInt16LE(Math.round(x * 16000), o + 24 + k * 2));
+  if (i < dots.length) { const m = d.m; count[ORDER[m - 1] || '–'] = (count[ORDER[m - 1] || '–'] || 0) + 1; rec[o + 7] = shorts(d.p) ? 1 : 0; }
   l.forEach(([b, x], k) => { const q = Math.round(x / s * 255); rec[o + 12 + k] = b; rec[o + 18 + k] = q; rest -= q; }); rec[o + 18] += rest;
 });
-coarse.forEach((x, i) => rec.writeUInt16LE(x, (dots.length + cn) * 24 + i * 2));
+coarse.forEach((x, i) => rec.writeUInt16LE(x, (dots.length + cn) * REC + i * 2));
 fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'koerper.bin'), rec);
 fs.writeFileSync(path.join(OUT, 'koerper.json'), JSON.stringify({ dots: dots.length, mesh: cn, idx: coarse.length, muscles: ORDER, bones }));
 console.log(dots.length, 'Punkte,', cn, 'Ecken,', (rec.length / 1024).toFixed(0), 'KB'); console.log(Object.entries(count).map(([k, v]) => `${k} ${v}`).join(', '));

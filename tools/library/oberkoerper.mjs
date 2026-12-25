@@ -280,7 +280,7 @@ Cuban Press|Cuban Press|db! bb|d2 -uni s:side_delts||Hebe die Ellbogen, drehe di
 Wall Slide|Wall Slide|bw*|-uni p:back s:front_delts an:trapezius_lower,serratus_anterior|wandgleiten;scapular wall slide|Unterarme und Rücken bleiben an der Wand, während die Arme nach oben gleiten.`],
 // ── Arme ──
 [{ id: 'curl', de: 'Bizepscurl', r: 'arms', pat: 'vertical_pull', p: 'biceps', s: '', sub: 'curl', an: 'biceps forearms', d: 1, f: .35, iso: 1,
-  i: ['Halte die Oberarme ruhig neben dem Körper, die Handflächen zeigen nach vorne.', 'Beuge die Ellbogen, bis die Unterarme fast senkrecht stehen, und senke langsam bis zur Streckung.', 'Die Ellbogen bleiben an ihrem Platz, der Oberkörper schwingt nicht mit.'] }, `
+  i: ['Halte die Oberarme ruhig neben dem Körper. An Stange und Kabel zeigen die Handflächen nach vorne, Kurzhanteln darfst du beim Heben aus der neutralen Haltung eindrehen.', 'Beuge die Ellbogen, bis die Unterarme fast senkrecht stehen, und senke langsam bis zur Streckung.', 'Die Ellbogen bleiben an ihrem Platz, der Oberkörper schwingt nicht mit.'] }, `
 Bizepscurl|Biceps Curl|bb* db* ez* ca* kb k2 ba ma||db bicep curl;kettlebell bicep curl;bicep curl;curls;bizeps curls
 Alternierender Bizepscurl|Alternating Biceps Curl|db*|uni|
 Bizepscurl sitzend|Seated Biceps Curl|db|+bench|

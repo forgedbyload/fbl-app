@@ -70,8 +70,8 @@ export function solve(rig, p, mode) {
     const o = ARM[sd], g = rig.side[sd], m = mode[sd], s = g.s, c = I[`clavicle.${sd}`], Rc = R[rig.chest], pole = V.norm(toWorld(m.space, [p[o + 3], p[o + 4], p[o + 5]], 1)), aim = [p[o], p[o + 1], p[o + 2]], tgt = m.arm === 'ik' ? toWorld(m.space, aim) : null;
     const grip = GRIP[m.grip], base = V.add(T[rig.chest], Q.rot(Rc, V.sub(bones[c].h, bones[rig.chest].h))), extra = Q.mul(Q.axis([0, 0, 1], p[o + 9] * s), Q.axis([0, 1, 0], -p[o + 10] * s)), sb = I[`shoulder01.${sd}`];
     let u = tgt ? V.norm(V.sub(tgt, V.add(base, Q.rot(Rc, V.sub(g.sh, bones[c].h))))) : V.norm(toWorld(m.space, aim, 1)), v = u, Rcl, Rsh, sh, hd, wr = tgt, lost = 0;
-    let prev = 9; const n = tgt ? 28 : 1; // Handgelenk und Griff beeinflussen sich, darum schrittweise
-    for (let k = 0; k < n; k++) {
+    let prev = 9, best = 9, keep = null; const n = tgt ? 40 : 1; // Handgelenk und Griff beeinflussen sich, darum schrittweise; am Ende gilt die beste Näherung, nicht die letzte
+    for (let k = 0; k < n; k++) { if (tgt && k === n - 1 && keep) wr = keep;
       const full = Q.arc(Q.rot(Rc, g.u0), u), up = Q.slerp(Q.id, full, .26); Rcl = Q.mul(Q.slerp(Q.id, full, .09), Q.mul(Rc, extra)); Rsh = Q.mul(up, Q.mul(Rc, extra));
       const p1 = V.add(base, Q.rot(Rcl, V.sub(bones[sb].h, bones[c].h))); sh = V.add(p1, Q.rot(Rsh, V.sub(g.sh, bones[sb].h)));
       if (tgt) { const r = twoBone(sh, wr, g.l1, g.l2, pole); u = r.u; v = r.v; lost = r.miss; }
@@ -83,7 +83,7 @@ export function solve(rig, p, mode) {
         const vv = perp(v, a, w), pn = V.mul(V.cross(vv, a), g.sg), e = p[o + 8] * RAD; d = V.add(V.mul(vv, Math.cos(e)), V.mul(pn, -Math.sin(e))); if (m.hand === 'r') a = perp(a, d);
       }
       hd = Q.frames(g.d0, g.a0, d, a); plan[sd] = { u, v, fd, hg, hd };
-      if (tgt) { const next = V.sub(tgt, Q.rot(hd, V.add(V.mul(g.d0, grip[0]), V.mul(g.pn, grip[1])))), e = V.len(V.sub(next, wr)); if (e < 2e-5 || k === n - 1) { if (e > .002) lost = Math.max(lost, e); break; } wr = k > 5 || e > prev * .8 ? V.mix(wr, next, k > 12 ? .25 : .45) : next; prev = e; }
+      if (tgt) { const next = V.sub(tgt, Q.rot(hd, V.add(V.mul(g.d0, grip[0]), V.mul(g.pn, grip[1])))), e = V.len(V.sub(next, wr)); if (e < best) { best = e; keep = wr; } if (e < 2e-5 || k === n - 1) { if (e > .002) lost = Math.max(lost, e); break; } wr = k > 5 || e > prev * .8 ? V.mix(wr, next, k > 24 ? .12 : k > 12 ? .25 : .45) : next; prev = e; }
     }
     miss[`arm${sd}`] = lost;
     const { fd, hg } = plan[sd], par = Rsh, full = Q.frames(g.u0, g.bu, u, fd), fore = Q.frames(g.v0, V.cross(g.h0, g.v0), v, V.cross(hg, v)), swing = Q.mul(Q.arc(Q.rot(par, g.u0), u), par), half = Q.slerp(swing, full, .5), tw = Q.slerp(fore, hd, .55);
@@ -114,13 +114,32 @@ export function solve(rig, p, mode) {
     if (f === 1) { const b = bones[i], [x, y, z] = THUMB[k][j - 1]; R[i] = Q.mul(plan[sd].wrist, Q.arc(V.norm(V.sub(b.t, b.h)), V.norm(V.add(V.add(V.mul(g.d0, x), V.mul(g.a0, y)), V.mul(g.pn, z))))); }
     else R[i] = Q.mul(par, Q.axis(V.cross(g.d0, g.pn), FINGERS[k][j - 1] + (f === 5 && k ? 6 : 0)));
   }
-  return { R, T, J, miss };
+  // Gleiche Halbkugel wie der Elternknochen: Sonst mischen Nachbarpunkte gegenläufige Quaternionen und die Haut reisst
+  for (let i = 0; i < bones.length; i++) { const a = R[bones[i].p], b = R[i]; if (a && a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0) R[i] = [-b[0], -b[1], -b[2], -b[3]]; }
+  return { R, T, J, miss, neck: I.neck01 };
 }
-/** Bezugssysteme für Geräte: Ursprung und Drehung. w, bar, mid, L, R (Hand), Lg, Rg (Hand, aber y zeigt nach oben) oder ein Knochen (Punkte in Ruhelage). */
+// ── Haut ── Mischung um Drehzentren: Die Drehungen aller beteiligten Knochen werden als Quaternion gemischt, die Lage über das Drehzentrum c.
+/** Punkt p mit Zentrum c und Gewichten [[Knochen, Anteil]] in der Haltung sol; dieselbe Rechnung wie im Shader von stage3d.js */
+export function skin(rig, sol, p, c, w) {
+  const q = [0, 0, 0, 0]; let o = [0, 0, 0];
+  for (const [i, x] of w) { const r = sol.R[i]; for (let k = 0; k < 4; k++) q[k] += r[k] * x; o = V.add(o, V.mul(V.add(sol.T[i], Q.rot(r, V.sub(c, rig.bones[i].h))), x)); }
+  const l = Math.hypot(...q); return V.add(o, Q.rot(q.map(x => x / l), V.sub(p, c)));
+}
+/** Wölbung der Muskeln in Metern je Seite: Ein Muskel wird dicker, wenn er sich verkürzt, und flacher, wenn er gedehnt ist. */
+export function bulges(sol) {
+  const f = (a, b, c) => 1 - Math.acos(clamp(V.dot(V.norm(V.sub(a, b)), V.norm(V.sub(c, b))), -1, 1)) / Math.PI, out = {}, neck = sol.T[sol.neck];
+  for (const s of ['L', 'R']) {
+    const j = sol.J[s], el = f(j.shoulder, j.elbow, j.wrist), kn = f(j.hip, j.knee, j.ankle), hp = f(neck, j.hip, j.knee), an = f(j.knee, j.ankle, j.toe) - .5, up = 1 - f(j.hip, j.shoulder, j.elbow); // 0 gestreckt … 1 ganz gebeugt; up: Arm unten 0, über Kopf 1
+    out[s] = { biceps: .013 * el - .001, triceps: .006 * (1 - el) - .003 * el, forearms: .004 * el, quadriceps: .005 * (1 - kn), hamstrings: .009 * kn, calves: .004 * kn + .012 * clamp(an + .1, -.2, .5), gluteus_maximus: .007 * (1 - 2.2 * hp), gluteus_medius: .003, deltoid_lateral: .009 * up, deltoid_anterior: .007 * up, deltoid_posterior: .005 * up, trapezius_upper: .006 * up, latissimus_dorsi: .005 * (1 - up), pectoralis_major: .004 * (1 - up) };
+  }
+  return out;
+}
+/** Bezugssysteme für Geräte: Ursprung und Drehung. w, bar, mid, L, R (Hand), Lg, Rg (Hand, aber y zeigt nach oben), Lp, Rp, mp (hängende Last, die schwingt) oder ein Knochen (Punkte in Ruhelage). */
 export function frameOf(rig, sol, f) {
   const { J, R, T } = sol; if (f === 'w') return { q: Q.id, o: [0, 0, 0] };
   const basis = (x, y) => Q.frames([1, 0, 0], [0, 1, 0], x, perp(y, x, [0, 0, 1]));
   if (f === 'bar' || f === 'mid') { const a = J.L.grip, b = J.R.grip, d = V.sub(a, b), x = V.len(d) > .03 ? V.norm(d) : V.mul(J.L.hand.a, -1); return { q: basis(x, f === 'bar' ? V.add(J.L.hand.d, J.R.hand.d) : [0, 1, 0]), o: V.mix(a, b, .5) }; }
+  if (f.length === 2 && f[1] === 'p') { const g = hinge(sol, f); return { q: basis(g.x, V.mul(hang(rig, sol, f, g.x), -1)), o: g.o }; }
   if (f === 'L' || f === 'R') return { q: basis(J[f].hand.a, J[f].hand.d), o: J[f].grip };
   if (f === 'Lg' || f === 'Rg') return { q: basis(perp(J[f[0]].hand.a, [0, 1, 0]), [0, 1, 0]), o: J[f[0]].grip };
   // Kettlebell beim Umsetzen und Reissen: hängt in Verlängerung des Unterarms und kippt auf den Handrücken, sobald er nach oben zeigt
@@ -133,26 +152,75 @@ export const toFrame = (fr, v) => V.add(fr.o, Q.rot(fr.q, v));
 // ── Zeitverlauf ──
 // Eine Bewegung ist eine geschlossene Folge von Haltungen: hold Sekunden halten, dann move Sekunden zur nächsten. via: ohne Halt durchlaufen.
 export const loopSeconds = m => (m.keys.length < 2 ? 0 : m.time.reduce((s, [h, d]) => s + h + d, 0));
-const easeIn = t => t * t * t * (t * (6 * t - 15) + 10);
+const WIDE = [.7, 1.1], SHORT = .32, G = 9.81; // kürzere Halte sind Umkehrpunkte: Dort wechselt die Richtung ohne Stillstand
+/** Stützstellen: Zeit, Haltung und ob die Figur dort ruht. Kurze Halte schrumpfen auf ihre Mitte, lange behalten Anfang und Ende. */
+const plans = new WeakMap();
+function planOf(m) {
+  let p = plans.get(m); if (p) return p;
+  const kn = []; let t = 0; m.time.forEach(([h, d], i) => { if (m.via?.[i] || h <= SHORT) kn.push({ t: t + h / 2, k: i, stop: !m.via?.[i] }); else kn.push({ t, k: i, stop: 1, rest: 1 }, { t: t + h, k: i, stop: 1, rest: 1 }); t += h + d; });
+  plans.set(m, p = { kn, T: t, v: kn.map(() => new Float64Array(SIZE)), a: kn.map(() => new Float64Array(SIZE)) });
+  const n = kn.length, K = m.keys, gap = i => (kn[(i + 1) % n].t - kn[i].t + (i === n - 1 ? t : 0)) || 1e-6;
+  // Geschwindigkeit und Beschleunigung an den Stützstellen. An einer Umkehr bleibt die Beschleunigung stehen, dadurch federt die Bewegung durch, statt einzufrieren.
+  for (let i = 0; i < n; i++) { if (kn[i].rest) continue; const h = (i + n - 1) % n, j = (i + 1) % n, d1 = gap(h), d2 = gap(i); for (let c = 0; c < SIZE; c++) { const s1 = (K[kn[i].k][c] - K[kn[h].k][c]) / d1, s2 = (K[kn[j].k][c] - K[kn[i].k][c]) / d2; if (!s1 || !s2) continue; if (s1 * s2 < 0) p.a[i][c] = Math.sign(s2) * Math.min(6 * Math.abs(s1) / d1, 6 * Math.abs(s2) / d2); else if (!kn[i].stop) { p.v[i][c] = Math.sign(s1) * Math.min(Math.abs(s1 * d2 + s2 * d1) / (d1 + d2), 2.6 * Math.abs(s1), 2.6 * Math.abs(s2)); p.a[i][c] = 2 * (s2 - s1) / (d1 + d2); } } }
+  // Richtungen: Weite Schwenks laufen auf dem Kreisbogen statt auf der Sehne, sonst schnellt der Arm durch die Schulter
+  p.arcs = [...DIRS, ...['L', 'R'].flatMap(s => [...(m.mode[s].arm === 'fk' ? [ARM[s]] : []), ...(m.mode.legs[s].leg === 'fk' ? [LEG[s]] : [])])].map(o => arcOf(K, kn, gap, o)).filter(Boolean);
+  // Flug: Zwischen Absprung und Landung wirkt nur die Schwerkraft auf die Höhe des Beckens
+  for (const [from, to] of m.fly || []) { const a = kn.findIndex(x => x.k === from), b = kn.findIndex(x => x.k === to), D = (kn[b].t - kn[a].t + t) % t, y0 = K[from][1], y1 = K[to][1], v0 = (y1 - y0) / D + G * D / 2; p.fly = [...(p.fly || []), { t: kn[a].t, D, y0, v0 }]; p.v[a][1] = v0; p.v[b][1] = v0 - G * D; p.a[a][1] = p.a[b][1] = 0; }
+  return p;
+}
+/** Weg einer Richtung (drei Zahlen ab o) über alle Stützstellen: Winkel je Abschnitt, Winkelgeschwindigkeit und -beschleunigung an den Enden. null, wenn kein Abschnitt weit schwenkt. */
+function arcOf(K, kn, gap, o) {
+  if (kn.some(x => Math.hypot(K[x.k][o], K[x.k][o + 1], K[x.k][o + 2]) < .01)) return null; // unbenutzte Richtung
+  const n = kn.length, D = kn.map(x => V.norm([K[x.k][o], K[x.k][o + 1], K[x.k][o + 2]])), th = D.map((a, i) => Math.acos(clamp(V.dot(a, D[(i + 1) % n]), -1, 1))); if (Math.max(...th) < WIDE[0]) return null;
+  const tan = (a, b) => perp(b, a, [0, 0, 1]), v = new Float64Array(n), a0 = new Float64Array(n), a1 = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const h = (i + n - 1) % n, j = (i + 1) % n, d1 = gap(h), d2 = gap(i), s1 = th[h] / d1, s2 = th[i] / d2; if (kn[i].rest || s1 < 1e-6 || s2 < 1e-6) continue; const c = V.dot(V.mul(tan(D[i], D[h]), -1), tan(D[i], D[j])); if (c > 0 && !kn[i].stop) v[i] = Math.min((s1 * d2 + s2 * d1) / (d1 + d2), 2.6 * s1, 2.6 * s2) * c; else if (c < 0) { a0[i] = Math.min(6 * s1 / d1, 6 * s2 / d2) * -c; a1[i] = -a0[i]; } }
+  return { o, D, th, v, a0, a1 };
+}
+/** Köpfe, Wirbelsäule und Handgelenke folgen dem Antrieb etwas später (Sekunden), wie bei echten Bewegungen die Kette von innen nach aussen läuft. */
+const LAG = new Float64Array(SIZE); [6, 7, 8].forEach(i => { LAG[i] = .025; }); [9, 10, 11].forEach(i => { LAG[i] = .07; }); [ARM.L + 8, ARM.R + 8].forEach(i => { LAG[i] = .04; });
 /** Haltung zur Zeit t (Sekunden, läuft endlos) */
 export function sample(m, t) {
-  const K = m.keys, n = K.length; if (n < 2) return K[0]; let x = ((t % loopSeconds(m)) + loopSeconds(m)) % loopSeconds(m), i = 0;
-  for (; i < n; i++) { const [h, d] = m.time[i]; if (x < h) return K[i]; x -= h; if (x < d) break; x -= d; }
-  if (i === n) return K[0];
-  const j = (i + 1) % n, d = m.time[i][1], u = x / d, va = m.via?.[i], vb = m.via?.[j], out = new Float64Array(SIZE);
-  if (!va && !vb) { const e = easeIn(u); for (let k = 0; k < SIZE; k++) out[k] = K[i][k] + (K[j][k] - K[i][k]) * e; }
-  else { // kubisch mit stetiger Geschwindigkeit in den Durchgangspunkten
-    const a = K[(i + n - 1) % n], b = K[(j + 1) % n], da = m.time[(i + n - 1) % n][1], db = m.time[j][1], u2 = u * u, u3 = u2 * u;
-    const slope = (l, c, r, d1, d2) => { const s1 = (c - l) / d1, s2 = (r - c) / d2; return s1 * s2 <= 0 ? 0 : 2 * s1 * s2 / (s1 + s2); };
-    for (let k = 0; k < SIZE; k++) { const p = K[i][k], q = K[j][k], m0 = va ? slope(a[k], p, q, da, d) * d : 0, m1 = vb ? slope(p, q, b[k], d, db) * d : 0; out[k] = (2 * u3 - 3 * u2 + 1) * p + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * q + (u3 - u2) * m1; }
+  const K = m.keys; if (K.length < 2) return K[0];
+  const p = planOf(m), { kn, T, v, a } = p, n = kn.length, out = new Float64Array(SIZE), wrap = x => ((x % T) + T) % T, soft = Math.min(1, T / 2.2);
+  let lag = -1, i, j, d, B;
+  const seek = l => { lag = l; let x = wrap(t - l); i = n - 1; for (let k = 0; k < n; k++) if (kn[k].t <= x) i = k; if (x < kn[0].t) x += T; j = (i + 1) % n; d = (kn[j].t - kn[i].t + (i === n - 1 ? T : 0)) || 1e-6; const u = (x - kn[i].t) / d, u2 = u * u, u3 = u2 * u, u4 = u3 * u, u5 = u4 * u, e = 10 * u3 - 15 * u4 + 6 * u5; B = [e, (u - 6 * u3 + 8 * u4 - 3 * u5) * d, (-4 * u3 + 7 * u4 - 3 * u5) * d, (.5 * u2 - 1.5 * u3 + 1.5 * u4 - .5 * u5) * d * d, (.5 * u3 - u4 + .5 * u5) * d * d]; };
+  const fest = ['L', 'R'].some(s => m.mode[s].arm === 'ik' && m.mode[s].space === 'w'); // Hände an Stange oder Boden: Der Rumpf darf ihnen nicht nachlaufen
+  for (let c = 0; c < SIZE; c++) { const l = fest && c < 9 ? 0 : LAG[c] * soft; if (l !== lag) seek(l); const q0 = K[kn[i].k][c], q1 = K[kn[j].k][c]; out[c] = q0 === q1 ? q0 : q0 + (q1 - q0) * B[0] + v[i][c] * B[1] + v[j][c] * B[2] + a[i][c] * B[3] + a[j][c] * B[4]; }
+  for (const g of p.arcs) { // lag gilt je Zahl, für Richtungen ist er 0
+    if (lag !== 0) seek(0); const th = g.th[i], w = clamp((th - WIDE[0]) / (WIDE[1] - WIDE[0]), 0, 1); if (!w) continue;
+    const e = B[0] + (g.v[i] * B[1] + g.v[j] * B[2] + g.a0[i] * B[3] + g.a1[j] * B[4]) / th, A = g.D[i], T_ = perp(g.D[j], A, [0, 0, 1]), r = V.add(V.mul(A, Math.cos(th * e)), V.mul(T_, Math.sin(th * e))), l = Math.hypot(out[g.o], out[g.o + 1], out[g.o + 2]) || 1; for (let k = 0; k < 3; k++) out[g.o + k] = out[g.o + k] / l * (1 - w) + r[k] * w;
   }
+  for (const f of p.fly || []) { const x = wrap(t - f.t); if (x < f.D) out[1] = f.y0 + f.v0 * x - G / 2 * x * x; }
+  // Atmung: Brustkorb und Schultern heben sich einmal je Wiederholung
+  const br = .5 - .5 * Math.cos(2 * Math.PI * t / T * Math.max(1, Math.round(T / 3.6))); if (!fest) { out[6] -= .9 * br; out[ARM.L + 9] += 1.1 * br; out[ARM.R + 9] += 1.1 * br; }
   for (const o of DIRS) { const l = Math.hypot(out[o], out[o + 1], out[o + 2]); if (l > 1e-4) for (let k = 0; k < 3; k++) out[o + k] /= l; }
   return out;
 }
+/** Figur zur Zeit t; merkt sich die Bewegung, damit hängende Lasten schwingen können. */
+export const poseAt = (rig, m, t) => Object.assign(solve(rig, sample(m, t), m.mode), { move: m, t });
+
+// ── Hängende Lasten ── Pendel am Griff, angetrieben von der Bewegung der Hand. Einmal je Bewegung über mehrere Schleifen gerechnet, bis es sich wiederholt.
+const swings = new WeakMap(), ROD = .17, STEPS = 40;
+const hinge = (sol, f) => { const J = sol.J; if (f === 'bp' || f === 'mp') { const a = J.L.grip, b = J.R.grip, x = V.sub(a, b); return { o: V.mix(a, b, .5), x: V.len(x) > .03 ? V.norm(x) : V.mul(J.L.hand.a, -1), d: V.norm(V.add(J.L.hand.d, J.R.hand.d)) }; } const j = J[f[0]]; return { o: j.grip, x: j.hand.a, d: j.hand.d }; };
+function swingOf(rig, m, f) {
+  const T = loopSeconds(m); if (!T || T > 12) return null;
+  let e = swings.get(m); if (!e) swings.set(m, e = {}); if (e[f]) return e[f];
+  const n = Math.ceil(T * STEPS), h = T / n, H = Array.from({ length: n }, (_, i) => hinge(solve(rig, sample(m, i * h), m.mode), f)), acc = H.map((_, i) => V.mul(V.add(V.sub(H[(i + 1) % n].o, V.mul(H[i].o, 2)), H[(i + n - 1) % n].o), 1 / h / h));
+  const flat = acc.map((_, i) => [0, 1, 2].map(k => (acc[(i + n - 1) % n][k] + 2 * acc[i][k] + acc[(i + 1) % n][k]) / 4)); // Messrauschen der zweiten Ableitung
+  let d = [0, -1, 0], w = [0, 0, 0]; const out = new Array(n), sub = 8, dt = h / sub, loops = Math.max(3, Math.ceil(5 / T));
+  for (let r = 0; r < loops; r++) for (let i = 0; i < n; i++) {
+    out[i] = d; const b = H[(i + 1) % n];
+    for (let q = 0; q < sub; q++) { const x = V.norm(V.mix(H[i].x, b.x, q / sub)), hd = V.sub(b.d, H[i].d), pull = V.sub([0, -G, 0], V.mix(flat[i], flat[(i + 1) % n], q / sub)), lim = V.dot(d, V.mix(H[i].d, b.d, q / sub)); let f_ = V.add(V.mul(pull, 1 / ROD), V.mul(V.sub(w, V.mul(hd, 1 / h)), -13)); if (lim < .35) f_ = V.add(f_, V.mul(V.mix(H[i].d, b.d, q / sub), (.35 - lim) * 160)); // Reibung am Griff; das Handgelenk begrenzt den Ausschlag
+      f_ = V.sub(f_, V.mul(d, V.dot(f_, d))); w = V.add(w, V.mul(f_, dt)); d = perp(V.add(d, V.mul(w, dt)), x, [0, -1, 0]); w = V.sub(w, V.mul(d, V.dot(w, d))); }
+  }
+  return (e[f] = { h, n, dirs: out });
+}
+/** Richtung vom Griff zur Last */
+function hang(rig, sol, f, x) { const s = sol.move && swingOf(rig, sol.move, f); if (!s) return perp([0, -1, 0], x, sol.J[f === 'Rp' ? 'R' : 'L'].hand.d); const T = s.h * s.n, u = ((sol.t % T) + T) % T / s.h, i = Math.floor(u) % s.n; return perp(V.mix(s.dirs[i], s.dirs[(i + 1) % s.n], u - Math.floor(u)), x, [0, -1, 0]); }
 /** Kompakte Form aus assets/figures in eine abspielbare Bewegung auflösen: erste Haltung ganz, weitere als Änderungen [Stelle, Wert, …]. */
 export function unpack(c) {
   const keys = [Float64Array.from({ length: SIZE }, (_, i) => c.k[0][i] || 0)];
   for (const d of c.k.slice(1)) { const a = Float64Array.from(keys[0]); for (let i = 0; i < d.length; i += 2) a[d[i]] = d[i + 1]; keys.push(a); }
   const hand = t => { const [arm, space, hnd, grip] = t.split(' '); return { arm, space, hand: hnd === 'over' || hnd === 'under' ? 'bar' : hnd, over: hnd === 'over', grip: +grip }; }, leg = t => { const [l, space] = t.split(' '); return { leg: l, space }; };
-  return { keys, time: c.t || [[0, 0]], via: c.v, still: c.s ?? Math.min(1, keys.length - 1), mode: { L: hand(c.m[0]), R: hand(c.m[1]), legs: { L: leg(c.m[2]), R: leg(c.m[3]) } }, cam: c.c, props: c.p || [], muscles: c.u };
+  return { keys, time: c.t || [[0, 0]], via: c.v, fly: c.f, still: c.s ?? Math.min(1, keys.length - 1), mode: { L: hand(c.m[0]), R: hand(c.m[1]), legs: { L: leg(c.m[2]), R: leg(c.m[3]) } }, cam: c.c, props: c.p || [], muscles: c.u };
 }

@@ -23,7 +23,7 @@ export const build = (e, moves) => make(moves.get(e.row)[0](e.equip, e), e);
 /** Baut die Einträge auf mehreren Kernen; Reihenfolge und Ergebnis bleiben gleich. */
 const job = (e, moves) => { try { const r = build(e, moves); return { problems: r.problems, pack: r.pack }; } catch (x) { return { error: x.stack.split('\n').slice(0, 3).join(' ') }; } };
 async function buildAll(list, moves) {
-  const n = Math.min(4, Math.max(1, os.availableParallelism() - 2), Math.ceil(list.length / 40)); if (n < 2) return list.map(e => job(e, moves));
+  const n = Math.min(8, Math.max(1, os.availableParallelism() - 2), Math.ceil(list.length / 40)); if (n < 2) return list.map(e => job(e, moves));
   const parts = await Promise.all(Array.from({ length: n }, (_, i) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { figures: list.filter((_, k) => k % n === i).map(e => e.id) } }); w.once('message', ok); w.once('error', no); w.once('exit', c => no(new Error(`Bau abgebrochen (${c})`))); })));
   return list.map((_, k) => parts[k % n][Math.floor(k / n)]);
 }

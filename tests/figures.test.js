@@ -14,7 +14,7 @@ test('Jede Bibliotheksübung hat eine Figur, es gibt keine überzähligen', () =
   assert.deepEqual(list.filter(e => !moves[e.id]).map(e => e.id), []); assert.deepEqual(Object.keys(moves).filter(id => !ids.has(id)), []);
 });
 test('Körperdatei passt zur Beschreibung', () => {
-  const n = fs.statSync(new URL('../assets/figures/koerper.bin', import.meta.url)).size; assert.equal(n, (meta.dots + meta.mesh) * 24 + meta.idx * 2);
+  const n = fs.statSync(new URL('../assets/figures/koerper.bin', import.meta.url)).size; assert.equal(n, (meta.dots + meta.mesh) * 32 + meta.idx * 2);
 });
 test('Alle Bewegungen sind gültig, geschlossen und in der Zeit begrenzt', () => {
   const known = new Set(meta.muscles);
@@ -23,7 +23,7 @@ test('Alle Bewegungen sind gültig, geschlossen und in der Zeit begrenzt', () =>
     assert.ok(Object.keys(m.muscles).length, `${id}: Muskeln`); for (const k of Object.keys(m.muscles)) assert.ok(known.has(k), `${id}: ${k}`);
     if (m.keys.length > 1) assert.ok(T > .4 && T < (mobility ? 40 : 30), `${id}: ${T} s`);
     for (const t of T ? [0, T * .3, T * .5, T * .8] : [0]) { const s = solve(rig, sample(m, t), m.mode); assert.ok(s.R.flat().every(Number.isFinite) && s.T.flat().every(Number.isFinite), id); for (const p of m.props) if (p.f) assert.ok(frameOf(rig, s, p.f).o.every(Number.isFinite), `${id}: ${p.f}`); }
-    if (T) { const a = sample(m, 0), b = sample(m, T - 1e-6); assert.ok(a.every((x, i) => Math.abs(x - b[i]) < .02), `${id}: Schleife springt`); }
+    if (T) { const cuts = [0]; for (const [h, d] of m.time) cuts.push(cuts.at(-1) + h, cuts.at(-1) + h + d); for (const c of cuts) { const a = sample(m, (c + T + 1e-6) % T), b = sample(m, (c + T - 1e-6) % T); assert.ok(a.every((x, i) => Math.abs(x - b[i]) < .02), `${id}: Sprung bei ${c.toFixed(2)} s`); } }
   }
 });
 test('Geräte ergeben Flächen und Punkte in vernünftiger Menge', () => {

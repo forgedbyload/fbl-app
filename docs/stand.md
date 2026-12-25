@@ -40,7 +40,7 @@ Am 25.12.2026 kamen die 3D-Figuren für alle 1054 Bibliothekseinträge und der n
 ### Teilweise umgesetzt
 | Funktion | Stand |
 |---|---|
-| 3D-Figuren | Alle 1054 Bibliothekseinträge haben eine drehbare Figur, Dehnungen meist als feste Haltung. Der Bau prüft Griffe, Gelenkwinkel, Bodenkontakt und Durchdringungen, dazu wurden alle Standbilder auf Kontaktbögen angesehen. Die Bewegungen stammen überwiegend aus Fachwissen und den Bibliothekstexten, nur einzelne wurden im Internet nachgeschlagen. Eine Fachperson hat sie nicht abgenommen. Leistung und Bedienung auf einem echten Telefon sind ungeprüft. |
+| 3D-Figuren | Alle 1054 Bibliothekseinträge haben eine drehbare Figur, Dehnungen meist als feste Haltung. Der Bau prüft Griffe, Gelenkwinkel, Bodenkontakt und Durchdringungen, dazu wurden alle Standbilder auf Kontaktbögen angesehen. Gelenke, Bewegungsablauf und Technik wurden danach überarbeitet (siehe `docs/animation.md`, noch nicht veröffentlicht), angesehen wurden dabei die Bildfolgen der geänderten Übungen, aber nicht jede Gerätevariante. Die Bewegungen stammen überwiegend aus Fachwissen und den Bibliothekstexten, nur einzelne wurden im Internet nachgeschlagen. Eine Fachperson hat sie nicht abgenommen. Leistung und Bedienung auf einem echten Telefon sind ungeprüft. |
 | Bisherige GIFs | Am 25.12.2026 endgültig gelöscht, auch die lokalen Sicherungen und Kopien. Alle 78 eigenen Übungen haben eine 3D-Figur. |
 | Körpergewichtsübungen | Wiederholungen und Zusatzgewicht werden erfasst, das Körpergewicht selbst fliesst nicht ein. |
 
@@ -84,6 +84,8 @@ Die neue Analyse wurde am 24.12.2026 auf einem ausgelasteten Rechner geprüft, d
 Am 25.12.2026 wurde die Zahlenformatierung beschleunigt: `fmt()` verwendet den Formatierer wieder, statt ihn bei jedem Aufruf neu aufzubauen (1.3 statt 66 µs pro Aufruf). Abwechselnd mit der Fassung davor gemessen (Median aus acht Läufen, CPU 4x) sank die Zeit bis zum gezeichneten Bild beim Plan von 178 auf 120 ms, bei den Muskeln von 459 auf 317 ms und bei Heute von 150 auf 112 ms.
 
 Mit den 3D-Figuren wurde am 25.12.2026 abwechselnd mit der Fassung davor gemessen (je zwei Durchgänge, CPU 4x, ausgelasteter Rechner). Der Trainingsstart lag bei 963 und 865 ms, davor bei 991 und 1932 ms. Die übrigen Werte streuten stark und zeigten keine Verlangsamung. `npm run bench` verwendet seither die Grafikkarte, weil die Figuren sonst auf dem gebremsten Prozessor gezeichnet würden. Die Figuren brauchen beim ersten Laden komprimiert rund 0.8 MB und werden erst geholt, wenn eine Figur sichtbar wird oder ein Training läuft. Im Katalog dauert eine Sucheingabe bei CPU 4x etwa 45 bis 110 ms. Beim Scrollen liegt der Median bei rund 24 ms je Bild, einzelne Bilder brauchen beim ersten Zeichnen neuer Figuren deutlich länger.
+
+Nach der Überarbeitung von Gelenken und Bewegung (25.12.2026) wurde erneut abwechselnd gemessen, je zwei Durchgänge auf einem ausgelasteten Rechner: Neustart im Median 1073 und 980 ms, davor 1348 und 2037 ms. Die Streuung ist gross, belegt ist nur, dass nichts langsamer wurde. Eine Haltung kostet 0.13 ms pro Bild. Alle Figurendaten zusammen belegen komprimiert rund 1.1 MB statt 0.8 MB.
 
 Seit dem 25.12.2026 lädt der Start alle nötigen Module auf einmal: `npm run build:sw` schreibt die Liste als `modulepreload` in `index.html`. Der 3D-Teil kommt erst mit der ersten sichtbaren Figur dazu. Abwechselnd mit der Fassung davor gemessen (je zwei Durchgänge mit fünf Neustarts, CPU 4x) sank der Median bis zur bedienbaren Ansicht von 1275 und 955 auf 875 und 849 ms.
 

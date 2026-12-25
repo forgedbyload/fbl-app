@@ -1,5 +1,5 @@
 // Zugübungen: Rudern, Latzug, Klimmzug, Hängen, Überzüge, Schulterheben. Haltung 0 = gedehnt, Haltung 1 = angezogen; einarmig arbeitet die linke Seite.
-import { V, ball, band, barbell, bench, box, cable, compile, cyl, dumbbells, ezBar, incline, kettlebell, kettlebellTwo, mat, modeOf, oneDumbbell, pose, prone, pullupBar, rep, rig, settle, sit, smith, stand, step, straightHandle, straps, supine, trapBar } from '../lib.mjs';
+import { V, ball, band, barbell, bench, box, cable, compile, cyl, dumbbells, ezBar, incline, kettlebell, kettlebellTwo, mat, measure, modeOf, oneDumbbell, pose, prone, pullupBar, rep, rig, settle, sit, smith, stand, step, straightHandle, straps, supine, trapBar } from '../lib.mjs';
 import { frameOf, solve, toFrame } from '../../../src/engine/pose.js';
 
 // ── Helfer ──
@@ -10,26 +10,49 @@ const sh = (p, s = 'L') => sol(p).J[s].shoulder;
 const ZUG = rep(.9, .25, 1.3, .2), LANG = .565; // Schulter bis Griffmitte bei fast gestrecktem Arm
 const reach = (from, to, l = LANG) => V.add(from, V.mul(V.norm(V.sub(to, from)), l));
 /** Hand so weit verschieben (Achse i), bis der Arm fast gestreckt ist */
-const strecke = (p, k = 'arms', i = 1, e = 169) => fix(p, { want: { [k === 'arms' ? 'elbow' : `elbow${k.slice(3)}`]: e }, free: [`${k}.at.${i}`] });
+const strecke = (p, k = 'arms', i = 1, e = 166) => fix(p, { want: { [k === 'arms' ? 'elbow' : `elbow${k.slice(3)}`]: e }, free: [`${k}.at.${i}`] });
 const NEU = { ax: [0, 0, 1] }; // Handflächen zueinander, Griff waagrecht nach vorne
 const alt4 = (s0, m, h, z, r) => [[r, m], [h, z], [r, m], [h, z]];
 const thighHand = (b, s = 'R', y = .66) => { const k = s === 'L' ? 1 : -1; return { at: on(b, `upperleg02.${s}`, [.105 * k, y, .105]), el: [k, .1, -.7], hand: { flat: [-.25 * k, -.55, .6], palm: [0, -.8, -.5] } }; };
 const hipHand = (s = 'R') => { const k = s === 'L' ? 1 : -1; return { in: 'p', at: [.175 * k, .99, .02], el: [k, 0, -.35], hand: { flat: [-.45 * k, -.5, .7], palm: [-k, -.1, 0] } }; };
 
+// ── Ablauf ── Das Schulterblatt zieht zuerst, dann beugt der Ellbogen; beim Ablassen streckt erst der Arm, zuletzt gleitet das Schulterblatt nach.
+const misch = (a, b, t) => { if (typeof b === 'number') return (a ?? 0) + (b - (a ?? 0)) * t; if (Array.isArray(b)) return Array.isArray(a) ? b.map((x, i) => a[i] + (x - a[i]) * t) : b; if (b && typeof b === 'object') return a ? Object.fromEntries(Object.keys({ ...a, ...b }).map(k => [k, k in b ? misch(a[k], b[k], t) : a[k]])) : b; return a ?? b; };
+const ARME = ['arms', 'armL', 'armR'], blatt = (a, b) => ARME.filter(k => ['shrug', 'pro'].some(x => (a[k]?.[x] ?? 0) !== (b[k]?.[x] ?? 0)));
+/** Haltung zwischen a (gedehnt) und b (gezogen): Schulterblatt zum Anteil t, alles andere nur so weit, dass der Ellbogen um weg Grad gebeugt ist */
+const voraus = (a, b, t, weg) => {
+  const arme = blatt(a, b), bei = f => { const p = misch(a, b, f); for (const k of arme) for (const x of ['shrug', 'pro']) if (p[k][x] !== undefined) p[k][x] = misch(a[k]?.[x], b[k][x], t); return p; };
+  const weit = k => measure(sol(a), k) - measure(sol(b), k), sd = weit('elbowL') >= weit('elbowR') ? 'elbowL' : 'elbowR', w = p => measure(sol(p), sd), e0 = w(a); if (e0 - w(b) < 25) return bei(.07);
+  let lo = 0, hi = .45; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (w(bei(m)) > e0 - weg) lo = m; else hi = m; } return bei(hi);
+};
+/** Ergänzt jede Wiederholung (Haltungspaar gedehnt, gezogen) um Vorspannung und Ausklang. auf, ab: zusätzliche Haltung auf dem Hin- und Rückweg [Anteil der Strecke, Anteil der Zeit, Änderung] */
+const fluss = ({ auf, ab, ...m }) => {
+  if (m.via || m.keys.length < 2 || m.keys.length % 2) return m;
+  const erste = fix(m.keys[0]), l = m.keys.map((k, i) => (i ? fix(erste, k) : erste)), keys = [], time = [], via = [], add = (k, t, v = 0) => { keys.push(k); time.push(t); via.push(v); };
+  for (let i = 0; i < l.length; i += 2) {
+    const a = l[i], b = l[i + 1], z = l[(i + 2) % l.length], [h0, d0] = m.time[i], [h1, d1] = m.time[i + 1], zw = ([f, , o]) => { const p = misch(a, b, f); return fix(p, typeof o === 'function' ? o(p) : o); };
+    const arm = blatt(a, b)[0]; if (!arm || (b[arm].at && ['elbowL', 'elbowR'].every(e => measure(sol(a), e) - measure(sol(b), e) < 25))) return m; // reine Schulterblattübung
+    const u = auf?.[1] ?? 1, v = ab?.[1] ?? 0;
+    add(a, [h0, d0 * .34]); add(voraus(a, b, .5, 16), [0, d0 * (u - .34)], 1); if (auf) add(zw(auf), [0, d0 * (1 - u)], 1);
+    add(b, [h1, d1 * (ab ? v : .72)]); if (ab) add(zw(ab), [0, d1 * (.72 - v)], 1); add(voraus(z, b, .35, 16), [0, d1 * .28], 1);
+  }
+  return { ...m, keys, time, via, still: (m.still ?? 1) === 1 ? (auf ? 3 : 2) : m.still };
+};
+
 // ── Vorgebeugt ──
 const hinge = (lean = 58, knee = 152, w = .13, o = {}) => fix(stand(w, 10), { lean, flex: -4, nod: -18, pos: [0, .86, -.2], want: { knee, com: -2 }, free: ['y', 'z'] }, o);
 /** Rudern aus ruhigem Körper b: x Griffbreite unten, to Ziel am Bauch [aussen, Höhe, vor] im stehenden Körper, from Zugrichtung (Umlenkung) */
-const ziehe = (b, { x = .24, to = [.24, 1.08, .17], el = [.35, 1, -.6], hand = 'over', hand1 = hand, from, l = LANG, pro = 12, sides, endY, endZ, startY } = {}) => {
+const ziehe = (b, { x = .24, to = [.24, 1.08, .17], el = [.35, 1, -.6], el1 = el, hand = 'over', hand1 = hand, from, l = LANG, pro = 12, sides, endY, endZ, startY } = {}) => {
   const s = sh(b), t = on(b, 'spine03', to), a0 = from ? reach([x, s[1], s[2]], from, l) : [x, s[1] - Math.sqrt(l * l - (x - s[0]) ** 2), s[2] + .01], k = sides || 'arms'; a0[0] = x; if (startY) a0[1] = startY; if (endY) t[1] = endY; if (endZ) t[2] = endZ;
   const p0 = pose(b, { [k]: { at: a0, el, hand, pro, shrug: 2 } });
-  return [startY ? p0 : strecke(p0, k, from ? 2 : 1), { [k]: { at: t, el, hand: hand1, pro: -18, shrug: -4 } }];
+  return [startY ? p0 : strecke(p0, k, from ? 2 : 1), { [k]: { at: t, el: el1, hand: hand1, pro: -18, shrug: -4 } }];
 };
 const last = (eq, z) => ({ bb: () => barbell(), ez: () => ezBar(), db: () => dumbbells(), k2: () => [kettlebell('L'), kettlebell('R')], kb: () => kettlebellTwo('hang'), sm: () => smith(z), d1: () => dumbbells('L') })[eq]();
 const bandFuss = () => ['L', 'R'].map(s => band(['w', s === 'L' ? .13 : -.13, .012, .04], [s, 0, 0, 0]));
 
 const vorgebeugt = (eq, o = {}) => {
   const b = hinge(o.lean ?? 58), z = sh(b)[2], c = { cam: o.cam || [62, 14], time: ZUG };
-  if (eq === 'ca') return { ...c, anchored: true, keys: ziehe(b, { from: [0, .12, 1.5], ...o }), props: [cable([0, .12, 1.5], 'bar'), straightHandle(.34)] };
+  if (eq === 'ca') return { ...c, anchored: true, keys: ziehe(b, { from: [0, .12, 1.5], el: [.45, -.5, -.75], el1: [.35, .5, -1], ...o }), props: [cable([0, .12, 1.5], 'bar'), straightHandle(.34)] };
   if (eq === 'sm') return { ...c, keys: ziehe(b, { endZ: z - .08, ...o }).map((k, i) => (i ? k : pose(k, { arms: { at: [k.arms.at[0], k.arms.at[1] + .015, z - .08] } }))), props: smith(z - .08) };
   if (eq === 'kb') return { ...c, keys: ziehe(b, { x: .035, to: [.035, 1.07, .215], hand: 'over', el: [.8, 1, -.5], ...o }), props: last(eq) };
   if (eq === 'db' || eq === 'k2' || eq === 'ba') return { ...c, keys: ziehe(b, { x: .24, to: [eq === 'k2' ? .28 : .25, 1.08, .1], hand: NEU, ...o }), props: eq === 'ba' ? [bandFuss(), ...['L', 'R'].map(f => cyl([-.06, 0, 0], [.06, 0, 0], .014, { f }))] : last(eq) };
@@ -112,13 +135,13 @@ const sitzBrust = () => fix(sit(.48, .3, .2), { lean: 3, legs: { out: 14 } });
 const kreis = (P, a, y, z) => { const r = V.len(V.sub(a, P)), d = V.norm(V.sub([a[0], y, z], P)); return V.add(P, V.mul(d, r)); }; // Hebel behält seine Länge
 const maschine = () => {
   // Hebel hängen an der Querachse P, der senkrechte Griff liegt in ihrer Verlängerung
-  const b = sitzBrust(), z = b.pos[2], P = [.29, 1.8, .34], s = sh(b), h = a => ({ ax: dir(a, P) }), p0 = strecke(pose(b, { arms: { at: [.27, .92, s[2] + .5], el: [.35, -.6, -.6], hand: { ax: [0, 1, 0] }, pro: 20 } }), 'arms', 2, 166), a0 = p0.arms.at, a1 = kreis(P, a0, .84, .1), l = V.len(V.sub(a0, P)); p0.arms.hand = h(a0);
+  const b = sitzBrust(), z = b.pos[2], P = [.29, 1.8, .34], s = sh(b), h = a => ({ ax: dir(a, P) }), p0 = strecke(pose(b, { arms: { at: [.27, .92, s[2] + .5], el: [.35, -.6, -.6], hand: { ax: [0, 1, 0] }, pro: 20 } }), 'arms', 2, 160), a0 = p0.arms.at, a1 = kreis(P, a0, .84, .1), l = V.len(V.sub(a0, P)); p0.arms.hand = h(a0);
   return { keys: [p0, { arms: { at: a1, hand: h(a1), el: [.35, -.3, -1], pro: -20, shrug: -4 } }], time: ZUG, cam: [122, 12], anchored: true, props: [box([0, .445, z - .02], [.17, .035, .17]), cyl([0, 0, z], [0, .41, z], .035), box([0, .92, z + .19], [.12, .16, .035]), cyl([0, 0, z + .72], [0, 1.8, z + .72], .03, { q: .8 }), cyl([0, .92, z + .22], [0, .92, z + .72], .025), cyl([0, .04, z - .1], [0, .04, z + .72], .03),
     cyl([-.33, 1.8, P[2]], [.33, 1.8, P[2]], .022), cyl([0, 1.8, P[2]], [0, 1.8, z + .72], .022), ['L', 'R'].map(f => [cyl([-.08, 0, 0], [.08, 0, 0], .018, { f }), cyl([.07, 0, 0], [l, 0, 0], .014, { f })])] };
 };
 const tbarPolster = () => {
   // Zwei Hebel laufen vor dem Polster im Drehpunkt zusammen, die Griffe liegen in ihrer Verlängerung
-  const a = 45, b = aufLehne(a, .36), P = [.03, .28, 1.55], s = sh(b), h = x => ({ ax: dir(x, P) }), p0 = strecke(pose(b, { arms: { at: [.2, s[1] - .5, s[2] + .06], el: [.4, 1, -.5], hand: NEU, pro: 12 } })), a0 = p0.arms.at, a1 = kreis(P, a0, s[1] - .27, s[2] - .05); p0.arms.hand = h(a0);
+  const a = 45, b = aufLehne(a, .36), P = [.03, .28, 1.55], s = sh(b), h = x => ({ ax: dir(x, P) }), p0 = strecke(pose(b, { arms: { at: [.2, s[1] - .5, s[2] + .06], el: [.4, 1, -.5], hand: NEU, pro: 12 } })), a0 = p0.arms.at, a1 = kreis(P, a0, s[1] - .2, s[2] - .13); p0.arms.hand = h(a0);
   const l = flip(incline(a)).filter(q => !(q.c[1] > .4 && q.c[1] < .43 && q.h[2] < .2)), R = V.len(V.sub(a0, P));
   return { keys: [p0, { arms: { at: a1, hand: h(a1), pro: -18, shrug: -4 } }], time: ZUG, cam: [62, 14], props: [l, ['L', 'R'].map(f => [cyl([-.08, 0, 0], [R, 0, 0], .016, { f }), cyl([.3, 0, 0], [.35, 0, 0], .1, { f })]), box([0, .14, 1.55], [.05, .14, .05])] };
 };
@@ -127,8 +150,8 @@ const tbarPolster = () => {
 const SITZ = .36, ruderSitz = () => fix(sit(SITZ), { lean: 6, nod: -4, legs: { at: [.13, .16, .78], out: 4, heel: -68 } });
 const ruderBank = () => [box([0, SITZ - .035, -.02], [.17, .035, .3]), box([0, SITZ / 2 - .04, -.02], [.04, SITZ / 2 - .04, .2]), box([0, .27, .8], [.24, .15, .012], { r: [-22, 0, 0] })];
 const kabelSitz = ({ x = .05, to = [.05, 1.06, .19], hand = { ax: [0, 1, .25] }, el = [.3, -.4, -1], griff, cam = [122, 12] }) => {
-  const b = ruderSitz(), P = [0, .62, 1.55], s = sh(pose(b, { lean: 14 })), a0 = reach([x, s[1], s[2]], P, LANG + .02), t = on(pose(b, { lean: -6 }), 'spine03', to);
-  return { keys: [pose(b, { lean: 14, arms: { at: a0, el, hand, pro: 20 }, want: { elbow: 170 }, free: ['arms.at.2'] }), { lean: -6, arms: { at: t, pro: -20, shrug: -4 } }], time: ZUG, cam, anchored: true, props: [ruderBank(), cable(P, 'mid'), griff] };
+  const b = ruderSitz(), P = [0, .62, 1.55], s = sh(pose(b, { lean: 12 })), a0 = reach([x, s[1], s[2]], P, LANG + .02), t = on(pose(b, { lean: -3 }), 'spine03', to);
+  return { keys: [pose(b, { lean: 12, arms: { at: a0, el, hand, pro: 20 }, want: { elbow: 166 }, free: ['arms.at.2'] }), { lean: -3, arms: { at: t, pro: -20, shrug: -4 } }], time: ZUG, cam, anchored: true, props: [ruderBank(), cable(P, 'mid'), griff] };
 };
 const vGriff = ['L', 'R'].map(f => cyl([-.06, 0, 0], [.06, 0, 0], .014, { f })).concat([cyl([-.05, .06, 0], [.05, .06, 0], .012, { f: 'mid' }), cyl([-.05, -.06, 0], [.05, -.06, 0], .012, { f: 'mid' })]);
 const kabelSitzEin = () => {
@@ -167,12 +190,12 @@ const tuer = () => {
 const latTurm = (P, to = 'mid') => [cable(P, to, { tower: false }), ball(P, .035), cyl([P[0], P[1] + .05, P[2]], [0, P[1] + .05, .8], .025, { q: .8 }), box([0, 1.15, .84], [.045, 1.15, .045], { q: .6 })];
 const latSitz = () => fix(sit(.48, .34, .15), { lean: -6 });
 const latBank = [box([0, .445, 0], [.17, .035, .17]), cyl([0, 0, 0], [0, .41, 0], .035), cyl([-.24, .69, .24], [.24, .69, .24], .055), cyl([0, .1, .5], [0, .69, .5], .025), cyl([0, .69, .24], [0, .69, .5], .02), cyl([0, .04, 0], [0, .04, .5], .03)];
-const latGriff = (b, b1, { x, x1 = x, hand, el, y1 = 1.33, z1 = .2, z0 = .1, shrug = 20 }) => [pose(b, { arms: { at: [x, 1.55, z0], el, hand, shrug }, want: { elbow: 170 }, free: ['arms.at.1'] }), { ...b1, arms: { at: on(pose(b, b1), 'spine01', [x1, y1, z1]), el, shrug: -8, pro: -14 } }];
+const latGriff = (b, b1, { x, x1 = x, hand, el, y1 = 1.33, z1 = .2, z0 = .1, shrug = 20, streck = 166 }) => [pose(b, { arms: { at: [x, 1.55, z0], el, hand, shrug }, want: { elbow: streck }, free: ['arms.at.1'] }), { ...b1, arms: { at: on(pose(b, b1), 'spine01', [x1, y1, z1]), el, shrug: -8, pro: -14 } }];
 const latzug = ({ griff, cam = [145, 8], ...o }) => ({ keys: latGriff(latSitz(), { lean: -18, flex: -5, nod: 4 }, o), time: ZUG, cam, anchored: true, props: [latBank, latTurm([0, 2.25, .16]), griff] });
 const latStange = (h = .55) => [cyl([-h + .12, 0, 0], [h - .12, 0, 0], .014, { f: 'bar' }), ...[-1, 1].map(s => cyl([s * (h - .12), 0, 0], [s * h, 0, 0], .016, { f: 'bar' }))];
 const latEin = () => {
   const b = latSitz(), P = [.2, 2.25, .16], b1 = { lean: -10, side: -4, twist: 4 };
-  return { keys: [pose(b, { armL: { at: [.2, 1.55, .1], el: [.6, -.6, .5], hand: { ax: [-1, 0, 0] }, shrug: 22 }, armR: thighHand(b, 'R', .72), want: { elbowL: 170 }, free: ['armL.at.1'] }), { ...b1, armL: { at: on(pose(b, b1), 'spine01', [.26, 1.33, .13]), el: [.5, -1, -.4], hand: { ax: [-.2, 0, 1] }, shrug: -8, pro: -14 } }], time: ZUG, cam: [142, 8], anchored: true, props: [latBank, latTurm(P, 'L')] };
+  return { keys: [pose(b, { armL: { at: [.2, 1.55, .1], el: [.6, -.6, .5], hand: { ax: [-1, 0, 0] }, shrug: 22 }, armR: thighHand(b, 'R', .72), want: { elbowL: 163 }, free: ['armL.at.1'] }), { ...b1, armL: { at: on(pose(b, b1), 'spine01', [.26, 1.33, .13]), el: [.5, -1, -.4], hand: { ax: [-.2, 0, 1] }, shrug: -8, pro: -14 } }], time: ZUG, cam: [142, 8], anchored: true, props: [latBank, latTurm(P, 'L')] };
 };
 const knien = (o = {}) => fix({ pos: [0, .42, 0], legs: { thigh: [.12, -1, .06], in: 'w', bend: 92, toes: 58, knee: [0, 0, 1] }, want: { 'low:any': 0 }, free: ['y'] }, o);
 const latKnie = eq => {
@@ -188,14 +211,17 @@ const latMaschine = () => {
 // ── Klimmzug ──
 const BAR = 2.25;
 /** Hang mit Ziel e im Ellbogen; Beine leicht angewinkelt */
-const hangen = (o = {}) => pose({ pos: [0, 1.25, -.02], nod: -4, arms: { at: [.29, BAR, 0], el: [.8, -.5, .3], hand: 'over', shrug: 20 }, legs: { thigh: [.05, -1, .06], bend: 22, toes: 25 }, want: { elbow: 171 }, free: ['y'] }, o);
+const hangen = (o = {}) => pose({ pos: [0, 1.25, -.02], nod: -4, arms: { at: [.29, BAR, 0], el: [.8, -.5, .3], hand: 'over', shrug: 20 }, legs: { thigh: [.05, -1, .06], bend: 22, toes: 25 }, want: { elbow: 166 }, free: ['y'] }, o);
 const hoch = (e = 48, { zc = -16, ...o } = {}) => pose({ lean: -12, flex: -8, nod: -2, pos: [0, 1.62, -.1], arms: { shrug: -8, pro: -12 }, want: o.c2b ? { 'y:chest': BAR * 100 - 8, 'z:chest': -14 } : { elbow: e, 'z:chest': zc }, free: ['y', 'z'] }, o);
-const kz = (a, b = {}, o = {}) => ({ keys: [hangen(a), hoch(b.e, b)], time: rep(1, .2, 1.4, .3), cam: [150, 6], air: true, props: [pullupBar(BAR)], ...o });
+/** Der Körper zieht sich um die Stange herum: Brust und Kopf weichen nach hinten aus, die Beine pendeln etwas nach vorne; der Rückweg verläuft steiler */
+const UM = { auf: [.56, .62, p => ({ lean: p.lean - 7, 'legs': beine(p, .1), want: { 'z:chest': -21 }, free: ['z'] })], ab: [.6, .36, p => ({ lean: p.lean - 3, want: { 'z:chest': -19 }, free: ['z'] })] };
+const beine = (p, d) => (p.legs?.thigh && p.legs.in !== 'w' ? { thigh: [p.legs.thigh[0], p.legs.thigh[1], p.legs.thigh[2] + d] } : {});
+const kz = (a, b = {}, o = {}) => ({ ...UM, keys: [hangen(a), hoch(b.e, b)], time: rep(1, .2, 1.4, .3), cam: [150, 6], air: true, props: [pullupBar(BAR)], ...o });
 const parallel = z => [cyl([-.75, BAR, z], [.75, BAR, z], .016), ...[-1, 1].map(s => cyl([s * .24, BAR, z], [s * .24, BAR, -.12], .016)), ...[-1, 1].map(s => cyl([s * .75, 0, z], [s * .75, BAR, z], .025, { q: .6 }))];
 const assistiert = () => {
   // Kniepolster fährt mit, beide Unterschenkel liegen waagrecht darauf
   const L = { thigh: [0, -1, .05], in: 'w', bend: 87, toes: 40, knee: [0, 0, 1] }, f = 'lowerleg01.L';
-  return { keys: [hangen({ legs: L }), hoch(50, { lean: -6 })], time: rep(1, .2, 1.4, .3), cam: [135, 8], air: true, props: [pullupBar(BAR), box([-.1, .4, .085], [.21, .15, .028], { f }), cyl([-.1, .4, .11], [-.1, .4, .45], .028, { f })] };
+  return { ...UM, keys: [hangen({ legs: L }), hoch(50, { lean: -6 })], time: rep(1, .2, 1.4, .3), cam: [135, 8], air: true, props: [pullupBar(BAR), box([-.1, .4, .085], [.21, .15, .028], { f }), cyl([-.1, .4, .11], [-.1, .4, .45], .028, { f })] };
 };
 const bandHilfe = () => ({ ...kz({ legs: { thigh: [.05, -1, .75], bend: 95, toes: 20 }, legR: { thigh: [-.05, -1, .02], bend: 14, toes: 25 } }, {}, { cam: [58, 8] }), props: [pullupBar(BAR), band(['w', .02, BAR, 0], ['lowerleg01.L', .06, .43, .055]), band(['w', .06, BAR, 0], ['lowerleg01.L', .15, .43, .055])] });
 const negativ = () => { const k = kz({}, {}, { cam: [150, 6] }); return { ...k, still: 1, time: [[.25, .8], [.5, 3.6]] }; };
@@ -207,16 +233,22 @@ const LS = { thigh: [.06, 0, 1], in: 'w', bend: 3, toes: 35, knee: [0, 1, 0] };
 const tuecher = () => ({ ...kz({ arms: { at: [.2, 2.2, 0], hand: { ax: [0, .75, .65] }, el: [.7, -.5, .3] } }, { e: 54, arms: { hand: { ax: [0, .6, .8] } } }), props: [pullupBar(2.52), ['L', 'R'].map((f, i) => { const x = i ? -.2 : .2; return [cyl([x, 2.03, .01], [x, 2.53, .01], .022), cyl([x, 1.98, -.01], [x, 2.53, -.01], .022)]; })] });
 const ringKz = () => ({ ...kz({ arms: { at: [.2, BAR, 0], hand: { ax: [-1, 0, .1] }, el: [.8, -.5, .3] } }, { e: 50, arms: { at: [.24, BAR, 0], hand: { ax: [-.15, 0, 1] }, el: [.6, -.7, .2] } }), props: straps([.22, 2.95, 0], { rings: true }) });
 const muscleUp = ring => {
-  const y = BAR + .05, x = ring ? .25 : .33, H = (a, b) => (ring ? { hand: a } : { hand: b }), N = { ax: [0, 0, 1] };
-  const legs = (z, bend) => ({ thigh: [.04, -1, z], bend, toes: 35 });
+  // Schwung vor der Stange, Hohlspannung hinter ihr, Hüftstoss zur Stange, hoher Zug, Umsetzen, Stütz; zurück fällt der Körper in den nächsten Schwung. An den Ringen ist der Schwung kleiner (g).
+  const y = BAR + .05, x = ring ? .25 : .33, g = ring ? .6 : 1, N = { ax: [0, 0, 1] }, unten = { hand: ring ? { ax: [-.5, 0, 1] } : 'over' }, oben = { hand: ring ? N : 'over' };
+  const legs = (z, bend, toes = 35) => ({ thigh: [.04, -1, z], bend, toes }), k = (dy, z, o) => pose({ pos: [0, y + dy, z], arms: { at: [x, y, 0], el: [.7, -.6, .1], shrug: 0 }, free: ['y', 'z'] }, o);
+  const stuetzTief = (l, bend) => k(-.28, -.24, { lean: 32, flex: 12, nod: 4, arms: { el: [.5, .7, -1], ...oben }, legs: legs(l, bend), want: { 'y:shoulder': y * 100 + 20, 'z:shoulder': -3 } });
+  const kippen = z => k(-.42, -.3, { lean: 8, flex: 12, nod: 4, arms: { el: [1, .3, -.7], ...oben }, legs: legs(z, 18), want: { 'y:shoulder': y * 100 + 4, 'z:shoulder': -19 } }); // Brust rollt über die Stange, Ellbogen aussen herum
   return { keys: [
-    { pos: [0, y - 1.05, -.05], arms: { at: [x, y, 0], el: [.7, -.5, .3], shrug: 18, ...H(ring ? { ax: [-.5, 0, 1] } : 0, 'over') }, legs: legs(.05, 12), want: { elbow: 171 }, free: ['y'] },
-    { lean: -28, flex: -6, pos: [0, y - .6, -.2], arms: { el: [.7, -.6, .1], shrug: -4, ...H(N, 'over') }, legs: legs(.45, 18), want: { elbow: ring ? 74 : 72, 'z:chest': ring ? -22 : -28 }, free: ['y', 'z'] },
-    { lean: 30, flex: 12, nod: 6, pos: [0, y - .28, -.24], arms: { el: [.5, .7, -1], ...H(N, 'over') }, legs: legs(.3, 14), want: { 'y:shoulder': y * 100 + 20, 'z:shoulder': -4 }, free: ['y', 'z'] },
-    { lean: 8, pos: [0, y + .12, -.1], arms: { el: [.4, .2, -1], shrug: -6, ...H(N, 'over') }, legs: legs(-.02, 6), want: { elbow: 170, 'z:shoulder': 3 }, free: ['y', 'z'] },
-    { lean: 30, flex: 12, nod: 6, pos: [0, y - .28, -.24], arms: { el: [.5, .7, -1], ...H(N, 'over') }, legs: legs(.3, 14), want: { 'y:shoulder': y * 100 + 20, 'z:shoulder': -4 }, free: ['y', 'z'] },
-    { lean: -20, flex: -4, pos: [0, y - .6, -.2], arms: { el: [.7, -.6, .1], ...H(N, 'over') }, legs: legs(.25, 18), want: { elbow: 77, 'z:chest': ring ? -24 : -28 }, free: ['y', 'z'] }],
-  time: [[.35, .6], [0, .4], [0, .6], [.35, .7], [0, .55], [0, .8]], via: [0, 1, 1, 0, 1, 1], still: 3, cam: [60, 6], air: true, props: ring ? straps([x, y + .9, 0], { rings: true }) : pullupBar(y) };
+    k(-1.02, .1, { lean: 13 * g, flex: -18 * g, nod: -10, arms: { shrug: 16, ...unten }, legs: legs(-.34 * g, 16), want: { elbow: 166, 'z:shoulder': 13 * g } }),
+    k(-.95, -.12, { lean: -22 * g, flex: 14 * g, nod: 8, arms: { shrug: 4, pro: 8, ...unten }, legs: legs(.42 * g, 5), want: { elbow: 166, 'z:shoulder': -21 * g } }),
+    k(-.7, -.1, { lean: -40 * g - 4, flex: 8, nod: 6, arms: { shrug: -6, ...unten }, legs: legs(.8 * g, 12), want: { elbow: 124, 'z:shoulder': -34 * g - 6 } }),
+    k(-.6, -.2, { lean: -20, flex: 2, nod: 6, arms: { shrug: -6, pro: -10, ...oben }, legs: legs(.42 * g, 16), want: { elbow: 73, 'z:chest': ring ? -22 : -27 } }),
+    kippen(.42), stuetzTief(.4, 20),
+    k(.12, -.1, { lean: 8, arms: { el: [.4, .2, -1], shrug: -6, ...oben }, legs: legs(-.02, 6), want: { elbow: 170, 'z:shoulder': 3 } }),
+    stuetzTief(.28, 14), kippen(.3),
+    k(-.6, -.2, { lean: -16, flex: 2, arms: { ...oben }, legs: legs(.3, 16), want: { elbow: 77, 'z:chest': ring ? -24 : -28 } }),
+    k(-.95, -.14, { lean: -18 * g, flex: 8 * g, nod: 4, arms: { shrug: 8, ...unten }, legs: legs(.3 * g, 8), want: { elbow: 160, 'z:shoulder': -22 * g } })],
+  time: [[0, .46], [0, .26], [0, .2], [0, .17], [0, .19], [0, .5], [.35, .55], [0, .28], [0, .24], [0, .42], [0, .5]], via: [1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1], still: 6, cam: [60, 6], air: true, props: ring ? straps([x, y + .9, 0], { rings: true }) : pullupBar(y) };
 };
 const commando = () => {
   // Stange längs (z), linke Hand vorne, rechte dahinter
@@ -227,8 +259,8 @@ const commando = () => {
 };
 
 // ── Hängen und Schulterblattzug ──
-const steif = { legs: { thigh: [.04, -1, .02], bend: 6, toes: 40 } };
-const hangEin = () => ({ keys: [hangen({ ...steif, arms: undefined, pos: [-.13, 1.2, 0], roll: -5, side: -4, armL: { at: [0, BAR, 0], el: [.8, -.4, .2], hand: { ax: [-1, 0, 0] }, shrug: 25 }, armR: { up: [-.22, -1, .02], in: 'w', bend: 10 }, want: { elbowL: 172, 'x:hip': -9 }, free: ['x', 'y'] })], cam: [155, 6], air: true, props: pullupBar(BAR) });
+const steif = { legs: { thigh: [.04, -1, .02], bend: 6, toes: 40 }, want: { elbow: 171 } };
+const hangEin = () => ({ keys: [hangen({ ...steif, arms: undefined, pos: [-.13, 1.2, 0], roll: -5, side: -4, armL: { at: [0, BAR, 0], el: [.8, -.4, .2], hand: { ax: [-1, 0, 0] }, shrug: 25 }, armR: { up: [-.22, -1, .02], in: 'w', bend: 10 }, want: { elbow: 171, elbowL: 172, 'x:hip': -9 }, free: ['x', 'y'] })], cam: [155, 6], air: true, props: pullupBar(BAR) });
 const scapZug = () => ({ keys: [hangen({ ...steif, arms: { shrug: 25 }, want: { elbow: 172 } }), { lean: -10, flex: -8, arms: { shrug: -14, pro: -16 }, want: { elbow: 172, 'z:hip': 4 }, free: ['y', 'z'] }], time: rep(.7, .6, .9, .4), cam: [165, 6], air: true, props: pullupBar(BAR) });
 const scapLat = () => { const b = latSitz(); return { keys: [pose(b, { arms: { at: [.34, 1.55, .1], el: [.8, -.5, .3], hand: 'over', shrug: 25 }, want: { elbow: 172 }, free: ['arms.at.1'] }), { lean: -9, flex: -5, arms: { shrug: -14, pro: -16 }, want: { elbow: 172 }, free: ['arms.at.1'] }], time: rep(.7, .6, .9, .4), cam: [160, 8], anchored: true, props: [latBank, latTurm([0, 2.25, .16]), latStange(.55)] }; };
 
@@ -246,7 +278,7 @@ const latdruecken = eq => {
 const latdrueckenEin = () => { const b = hinge(28, 158, .12, { nod: -10 }), P = [.2, 2.2, 1.05]; return { keys: [pose(b, { armL: { up: V.norm([0, .85, .75]), bend: 14, el: [1, 0, -.3], hand: -80, shrug: 14, pro: 8 }, armR: hipHand('R') }), { lean: 18, armL: { up: V.norm([.1, -1, .15]), shrug: -8, pro: -6, hand: -60 } }], time: rep(1, .3, 1.4, .2), cam: [58, 10], anchored: true, props: cable(P, 'L') }; };
 const ueberzugMaschine = () => {
   // Ellbogenpolster und Griffstange drehen um eine Achse auf Schulterhöhe
-  const b = fix(sit(.48, .4, .15), { lean: -8 }), arm = (y, z, shrug) => ({ arms: { up: V.norm([.02, y, z]), bend: 60, el: [.6, 0, -.6], hand: 'over', shrug } }), S = sh(b), X = .4;
+  const b = fix(sit(.48, .4, .15), { lean: -8 }), arm = (y, z, shrug) => ({ arms: { up: V.norm([.02, y, z]), bend: 60, el: [.12, -z, y], hand: 'over', shrug } }) /* Unterarme laufen dem Oberarm um 60 Grad voraus */, S = sh(b), X = .4;
   return { keys: [pose(b, arm(1, .35, 16)), arm(.1, 1, 4), { flex: 4, ...arm(-1, .4, -8) }, arm(.1, 1, 4)], time: [[.2, .55], [0, .55], [.3, .7], [0, .7]], via: [0, 1, 0, 1], still: 2, cam: [60, 10], anchored: true, props: [box([0, .445, 0], [.18, .035, .19]), cyl([0, 0, 0], [0, .41, 0], .04), box([0, .86, -.21], [.17, .36, .035], { r: [-8, 0, 0] }), cyl([-X, 0, 0], [X, 0, 0], .015, { f: 'bar' }),
     ['L', 'R'].map((f, i) => { const k = i ? -1 : 1, e = rig.bones[rig.I[`lowerarm01.${f}`]].h; return [ball(e, .058, { f: `upperarm02.${f}` }), cyl([X * k, S[1], S[2]], [(X + .04) * k, S[1], S[2]], .07), cyl([(X + .06) * k, 0, S[2]], [(X + .06) * k, S[1] + .03, S[2]], .022, { q: .7 }), { k: 'line', a: ['w', X * k, S[1], S[2]], b: ['bar', X * k, 0, 0] }]; })] };
 };
@@ -265,13 +297,13 @@ const hebenHinten = eq => heben(fix(stand(.12, 8), { lean: 3 }), { up: [.12, -1,
 const hebenLehne = () => { const b = aufLehne(45), a = { in: 'w', up: [.08, -1, 0], bend: 6, hand: 0, el: [.3, 0, -1] }; return { keys: [pose(b, { arms: { ...a, shrug: -4, pro: 18 } }), { arms: { shrug: 22, pro: -20 } }], time: HOCH, cam: [140, 16], props: [flip(incline(45)), dumbbells()] }; };
 const hebenKopf = eq => { const b = fix(stand(.13, 8)); return { keys: [pose(b, { arms: { up: [eq === 'bb' ? .32 : .12, 1, -.02], bend: 5, el: [1, 0, 0], shrug: -10, hand: eq === 'bb' ? 'over' : { ax: [-1, 0, 0] } } }), { arms: { shrug: 22 } }], time: HOCH, cam: [150, 6], props: eq === 'bb' ? barbell() : dumbbells() }; };
 
-export default {
+const ZEILEN = {
   'bent-over-row': eq => vorgebeugt(eq), 'underhand-bent-over-row': unter, 'pendlay-row': pendlay, 't-bar-row': tbar, 'meadows-row': meadows, 'wide-grip-bent-over-row': weit, 'trap-bar-row': trap, 'gorilla-row': gorilla, 'renegade-row': renegade, 'alternating-bent-over-row': alternierend,
   'single-arm-row': rudernBank, 'single-arm-row-split-stance': rudernSplit, 'kroc-row': kroc, 'dead-stop-row': deadStop, 'single-arm-low-cable-row': kabelTief, 'standing-single-arm-row': stehendEinarm,
   'chest-supported-row': gestuetzt, 'chest-supported-wide-row': gestuetztWeit, 'seal-row': seal, 'machine-row': maschine, 'chest-supported-t-bar-row': tbarPolster,
   'seated-cable-row': () => kabelSitz({ griff: vGriff }), 'wide-grip-seated-cable-row': () => kabelSitz({ x: .4, to: [.4, 1.14, .19], hand: 'over', el: [1, -.25, -.7], griff: latStange(.5), cam: [135, 14] }), 'underhand-seated-cable-row': () => kabelSitz({ x: .2, to: [.2, 1.05, .19], hand: 'under', el: [.15, -.6, -1], griff: straightHandle(.3) }), 'single-arm-seated-cable-row': kabelSitzEin, 'seated-row': bandSitz,
   'inverted-row': () => invertiert({}), 'feet-elevated-inverted-row': () => invertiert({ y: .98, foot: [.08, .45, 1.13], heel: -75, props: step(.45, 1.17, .2, .28) }), 'underhand-inverted-row': () => invertiert({ x: .22, hand: 'under', el: [.3, -1, .3] }), 'suspension-row': () => schlingen(), 'single-arm-suspension-row': () => schlingen(true), 'ring-row': ringe, 'towel-door-row': tuer,
-  'lat-pulldown': () => latzug({ x: .42, hand: 'over', el: [1, -.6, .1], griff: latStange(.58) }), 'close-grip-lat-pulldown': () => latzug({ x: .05, hand: { ax: [0, 0, 1] }, el: [.7, -.8, .4], y1: 1.3, griff: vGriffHoch() }), 'neutral-grip-lat-pulldown': () => latzug({ x: .24, hand: { ax: [0, 0, 1] }, el: [.6, -.9, .2], y1: 1.32, z1: .17, griff: parallelGriff() }), 'underhand-lat-pulldown': () => latzug({ x: .2, hand: 'under', el: [.25, -1, .3], y1: 1.3, griff: latStange(.5), cam: [135, 8] }), 'single-arm-lat-pulldown': latEin, 'kneeling-lat-pulldown': latKnie, 'machine-lat-pulldown': latMaschine,
+  'lat-pulldown': () => latzug({ x: .42, hand: 'over', el: [1, -.6, .1], griff: latStange(.58) }), 'close-grip-lat-pulldown': () => latzug({ x: .05, hand: { ax: [0, 0, 1] }, el: [.7, -.8, .4], y1: 1.3, griff: vGriffHoch() }), 'neutral-grip-lat-pulldown': () => latzug({ x: .24, hand: { ax: [0, 0, 1] }, el: [.6, -.9, .2], y1: 1.32, z1: .17, griff: parallelGriff() }), 'underhand-lat-pulldown': () => latzug({ x: .2, streck: 168, hand: 'under', el: [.25, -1, .3], y1: 1.3, griff: latStange(.5), cam: [135, 8] }), 'single-arm-lat-pulldown': latEin, 'kneeling-lat-pulldown': latKnie, 'machine-lat-pulldown': latMaschine,
   'pull-up': () => kz(), 'chin-up': () => kz({ arms: { at: [.2, BAR, 0], el: [.3, -.8, .6], hand: 'under' } }, { e: 44 }, { cam: [142, 6] }), 'neutral-grip-pull-up': () => kz({ arms: { at: [.24, BAR, 0], el: [.5, -.7, .5], hand: NEU } }, { e: 47.5, zc: -14.5 }, { props: parallel(.45) }), 'wide-grip-pull-up': () => kz({ arms: { at: [.46, BAR, 0], el: [1, -.5, .1] } }, { e: 70, zc: -13 }, { props: pullupBar(BAR, 0, .85), cam: [160, 6] }), 'close-grip-pull-up': () => kz({ arms: { at: [.09, BAR, 0], el: [.8, -.6, .5] } }, { e: 46 }),
   'assisted-pull-up': assistiert, 'band-assisted-pull-up': bandHilfe, 'negative-pull-up': negativ, 'chest-to-bar-pull-up': () => kz({ arms: { at: [.32, BAR, 0] } }, { e: 44, lean: -20, flex: -14, nod: -8, c2b: 1 }), 'paused-pull-up': () => kz({}, {}, { time: rep(1, 2, 1.4, .3) }), 'archer-pull-up': archer, 'l-sit-pull-up': () => kz({ legs: LS, pos: [0, 1.25, -.06] }, { lean: -8 }, { cam: [122, 6] }), 'towel-pull-up': tuecher, 'ring-pull-up': ringKz, 'bar-muscle-up': () => muscleUp(false), 'ring-muscle-up': () => muscleUp(true), 'commando-pull-up': commando,
   'dead-hang': () => ({ keys: [hangen({ ...steif, arms: { at: [.24, BAR, 0], shrug: 25 } })], cam: [150, 6], air: true, props: pullupBar(BAR) }), 'active-hang': () => ({ keys: [hangen({ ...steif, lean: -8, flex: -6, arms: { at: [.24, BAR, 0], shrug: -12, pro: -14 } })], cam: [150, 6], air: true, props: pullupBar(BAR) }), 'one-arm-dead-hang': hangEin, 'flexed-arm-hang': () => ({ keys: [pose(hangen({ arms: { at: [.2, BAR, 0], hand: 'under', el: [.3, -.8, .6] } }), hoch(44))], cam: [130, 6], air: true, props: pullupBar(BAR) }),
@@ -279,5 +311,6 @@ export default {
   pullover: eq => ueberzug(eq), 'floor-pullover': eq => ueberzug(eq, true), 'straight-arm-pulldown': latdruecken, 'single-arm-straight-arm-pulldown': latdrueckenEin, 'machine-pullover': ueberzugMaschine,
   shrug: schulterheben, 'behind-the-back-shrug': hebenHinten, 'incline-shrug': hebenLehne, 'overhead-shrug': hebenKopf,
 };
+export default Object.fromEntries(Object.entries(ZEILEN).map(([k, f]) => [k, (eq, e) => fluss(f(eq, e))]));
 function vGriffHoch() { return [...['L', 'R'].map(f => cyl([-.07, 0, 0], [.07, 0, 0], .014, { f })), ...[-1, 1].flatMap(s => [cyl([-.05, 0, s * .07], [0, .1, 0], .01, { f: 'mid' }), cyl([.05, 0, s * .07], [0, .1, 0], .01, { f: 'mid' })])]; }
 function parallelGriff() { return [...['L', 'R'].map(f => cyl([-.07, 0, 0], [.07, 0, 0], .014, { f })), cyl([-.24, 0, .07], [-.24, .05, .0], .01, { f: 'mid' }), cyl([.24, 0, .07], [.24, .05, 0], .01, { f: 'mid' }), cyl([-.4, .05, 0], [.4, .05, 0], .013, { f: 'mid' })]; }

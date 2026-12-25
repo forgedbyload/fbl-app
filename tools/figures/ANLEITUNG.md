@@ -25,6 +25,21 @@ Meter und Grad. y oben, Boden y = 0. Die stehende Figur schaut nach +z, ihre lin
 - `muscles: { biceps: 1, forearms: .45 }` nur, wenn die Bibliothek nichts Brauchbares liefert.
 - `side: 'L'|'R'`: färbt nur die Muskeln dieser Seite. Bei einseitigen Übungen erkennt der Bau die Seite an der Bewegung, bei Dehnungen steht sie in der Tabelle `SIDE` in lib.mjs.
 
+## Bewegungsqualität
+Das rechnet `pose.js` von selbst: Halte bis .32 s gelten als Umkehrpunkt, dort wechselt die Richtung federnd statt mit Stillstand. Längere Halte stehen wirklich still. `via`-Haltungen werden mit stetiger Geschwindigkeit und Beschleunigung durchlaufen. Kopf, Wirbelsäule und Handgelenke folgen dem Antrieb etwas später, dazu kommt die Atmung. Hängende Kettlebells (`'hang'`, Bezüge `Lp`, `Rp`, `mp`, `bp`) sind gedämpfte Pendel und folgen der Handbewegung mit leichtem Nachlauf. Beim Kettlebell Swing liegt die Kugel stattdessen in der Armlinie, der Nachlauf steht als Handgelenkswinkel in `PHASEN`. Weite Schwenks eines Arms oder Beins (ab etwa 40°) laufen auf dem Kreisbogen.
+
+Das muss die Übungsdatei leisten:
+- **Antrieb zuerst.** Bei Schwung und Explosivem strecken Hüfte und Beine früher als Schultern und Arme (Reihenfolge Hüfte, Knie, Schulter, Ellbogen). Dazu Zwischenhaltungen mit `via: 1`, in denen die Gelenke verschieden weit sind. Hin- und Rückweg sind selten gleich. Vorbild: `PHASEN` in `huefte.mjs` (Kettlebell Swing).
+- **Tempo ungleich.** Kontrolliert ablassen, zügig heben. Eine Umkehr unten braucht keinen langen Halt. Pausen nur, wo die Übung sie verlangt oder die Arbeitsposition gezeigt wird (dann ab .35 s).
+- **Bahn der Last.** Stangen laufen nahe am Körper und über dem Mittelfuss, beim Bankdrücken in einem leichten Bogen von der unteren Brust über die Schultern. Wo eine gerade Linie falsch wäre, eine Zwischenhaltung setzen.
+- **Sprünge und Flug.** `fly: [[2, 5]]`: Zwischen dem Beginn dieser Haltungen bewegt sich das Becken im freien Fall, die Höhe der Haltungen dazwischen kommt aus der Flugzeit (0.4 s ergeben 20 cm, 0.5 s 31 cm). Vorher ausholen mit Gegenbewegung und Armschwung, Fussspitze zuletzt vom Boden, Landung auf dem Ballen und mit gebeugten Knien auffangen, tiefster Punkt erst danach. Bei Füssen mit `at` die Höhe passend mitführen.
+- **Gewicht spürbar.** Der Körper gleicht die Last aus: Schwerpunkt über dem Fuss, vor dem Umsetzen kurz tiefer gehen, beim Auffangen nachgeben.
+- **Gelenke.** Beim Heben über Kopf `shrug` 12–20, beim Ziehen das Schulterblatt zuerst (`pro` von + nach −), Knie in Richtung der Zehen, Wirbelsäule nur rund, wo es die Übung verlangt.
+- **Armschwung beim Sprung.** Die Haltungen um den Absprung liegen nur Hundertstel auseinander. Der Arm braucht einen eigenen Verlauf über die ganze Flugzeit (`mitArmen` in `kniebeugen.mjs`), sonst schnellt er.
+- **Lange Arme an fester Last.** Ziele knapp unter der vollen Streckung wählen (Ellbogen 150–166°), sonst löst sich die Hand unterwegs. Der Bau prüft das mit 25 Bildern pro Sekunde.
+- `hand.flat`, `palm` und `ax` sind immer Weltrichtungen. Für Front-Racks sind Armwinkel (`up`, `bend`) zuverlässiger als `at`.
+- `node tools/figures/blatt.mjs <Ziel.png> <…> --film 10` zeigt die Bewegung als Bildfolge, `--an elbow.L --r .3` ein Gelenk aus der Nähe, `--view 90,6` die ganze Folge von der Seite.
+
 ## Haltung
 `pose(a, b, …)` mischt Angaben, die spätere gewinnt.
 - `pos` [x, y, z] Hüftmitte, `lean` Neigung des Beckens nach vorne (−90 Rückenlage Kopf bei −z, 90 Bauchlage Kopf bei +z, 180 Kopfstand), `yaw` Drehung nach links, `roll` Kippung (90 = liegt auf der rechten Seite, linke Seite oben).
