@@ -23,6 +23,18 @@ Beides folgt bewährten Verfahren aus Spielen und Animation.
 
 **Bewegung.** `sample` in `pose.js` verbindet die Haltungen mit stetiger Geschwindigkeit und Beschleunigung, Umkehrpunkte federn statt zu stehen. Kopf, Wirbelsäule und Handgelenke folgen etwas später. Weite Schwenks laufen auf dem Kreisbogen, Flugphasen als freier Fall, hängende Gewichte als gedämpftes Pendel. Die Reihenfolge der Gelenke, etwa Hüfte vor Schulter, steht in den Bewegungsdateien.
 
+## Zielwerte für Kurzhantelübungen
+Am 25.12.2026 mit Trainerartikeln abgeglichen. Das sind verbreitete Empfehlungen, keine gemessenen Optima. Zum Seitheben fand sich keine Quelle mit genauen Gradzahlen.
+
+| Übung | Zielwert in der Figur | Grundlage |
+|---|---|---|
+| Seitheben | Ellbogen rund 20° gebeugt, Arme 25° vor der Körperebene, oben rund 80° | [Lifetime](https://experiencelife.lifetime.life/article/heres-how-to-get-the-most-out-of-your-lateral-raise/), Vorgabe des Nutzers |
+| Bankdrücken | Oberarm rund 45 bis 60° vom Rumpf, Unterarm senkrecht | [Built With Science](https://builtwithscience.com/dumbbell-bench-press-mistakes/) |
+| Schulterdrücken | Ellbogen rund 30° vor der Körperebene, Hände unten auf Höhe Kinn bis Ohr | [Bay Gear](https://baygearco.com/blogs/news/dumbbell-shoulder-press) und weitere |
+| Einarmiges Rudern | Ellbogen endet knapp über dem Rumpf, Rumpf dreht nicht | [Tony Gentilcore](https://tonygentilcore.com/tag/db-row-mistakes/) |
+| Reverse Fly | Ellbogen leicht gebeugt, Schulterblätter ruhig, Arme seitlich | [Livestrong](https://livestrong.com/article/13764222-rear-delt-fly-mistakes) |
+| Rumänisches Kreuzheben | Gewicht nah am Bein, Knie leicht gebeugt | [Powerlifting Technique](https://powerliftingtechnique.com/dumbbell-romanian-deadlift/) |
+
 ## Eine Übung ergänzen oder ändern
 1. Zeile in der passenden Datei unter `tools/figures/moves/` schreiben.
 2. `node tools/figures/build.mjs --only <Zeile>` meldet Fehler, `node tools/figures/blatt.mjs <Ziel.png> <Zeile>` zeichnet sie.

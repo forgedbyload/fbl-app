@@ -3,7 +3,7 @@
 export default [
 // ── Brust ──
 [{ id: 'press-flat', de: 'Bankdrücken', r: 'chest', pat: 'horizontal_push', p: 'chest', s: 'triceps front_delts', sub: 'press_h', an: 'pectoralis_major triceps deltoid_anterior', d: 2, f: .75, need: 'bench',
-  i: ['Lege dich flach auf die Bank, stelle die Füsse fest auf und ziehe die Schulterblätter nach hinten unten.', 'Senke das Gewicht kontrolliert bis auf Höhe der unteren Brust und drücke es wieder hoch, bis die Arme fast gestreckt sind.', 'Halte die Unterarme senkrecht und die Schulterblätter während des ganzen Satzes an der Bank.'] }, `
+  i: ['Lege dich flach auf die Bank, stelle die Füsse fest auf und ziehe die Schulterblätter nach hinten unten.', 'Senke das Gewicht kontrolliert bis auf Höhe der unteren Brust und drücke es wieder hoch, bis die Arme fast gestreckt sind.', 'Halte die Unterarme senkrecht und die Schulterblätter an der Bank. Die Oberarme stehen schräg zum Rumpf (mit Kurzhanteln etwa 45 bis 60 Grad), nicht rechtwinklig.'] }, `
 Bankdrücken|Bench Press|bb* db* sm ca kb k2 ba||flat bench;flachbankdrücken
 Brustpresse|Chest Press|ma*!|d1|brustmaschine;machine bench press|Stelle den Sitz so ein, dass die Griffe auf Höhe der mittleren Brust liegen.
 Einarmiges Bankdrücken|Single-Arm Bench Press|d1 kb ca|uni s:triceps,front_delts,core|one arm bench press|Spanne den Rumpf an, damit der Körper nicht zur belasteten Seite kippt.
@@ -107,7 +107,7 @@ Gorilla-Rudern|Gorilla Row|k2!|uni||Zwei Kettlebells stehen am Boden, du ziehst 
 Renegade-Rudern|Renegade Row|db* k2|p:back,core s:biceps,rear_delts d3 uni|dumbbell renegade row;rudern im liegestütz|Halte die Liegestützposition und die Hüfte parallel zum Boden.
 Alternierendes Rudern|Alternating Bent-Over Row|db k2|uni|`],
 [{ id: 'row-single', de: 'Einarmiges Rudern', r: 'back', pat: 'horizontal_pull', p: 'back', s: 'biceps rear_delts', sub: 'row', an: 'latissimus_dorsi rhomboids trapezius_middle biceps deltoid_posterior', d: 1, f: .5, uni: 1,
-  i: ['Stütze dich mit einer Hand ab und halte den Rücken gerade und fast waagrecht.', 'Ziehe das Gewicht mit dem Ellbogen Richtung Hüfte und lass den Arm danach ganz lang werden.', 'Schulter und Hüfte bleiben parallel zum Boden, der Oberkörper dreht nicht auf.'] }, `
+  i: ['Stütze dich mit einer Hand ab und halte den Rücken gerade und fast waagrecht.', 'Ziehe den Ellbogen Richtung Hüfte, bis er knapp über dem Rumpf steht, und lass den Arm danach ganz lang werden.', 'Schulter und Hüfte bleiben parallel zum Boden, der Oberkörper dreht nicht auf.'] }, `
 Einarmiges Rudern|Single-Arm Row|d1* kb|+bench|db single arm row;one arm row;kurzhantelrudern einarmig
 Einarmiges Rudern ohne Bank|Single-Arm Row, Split Stance|d1 kb||split stance row|Stütze dich mit der freien Hand auf dem vorderen Oberschenkel ab.
 Kroc-Rudern|Kroc Row|d1!|+bench d3 f.65|kroc row|Schweres Rudern mit hoher Wiederholungszahl und etwas freierer Ausführung.
@@ -189,7 +189,7 @@ Schulterheben hinter dem Körper|Behind-the-Back Shrug|bb sm||
 Schulterheben auf der Schrägbank|Incline Shrug|db|+bench||Mit der Brust auf der Schrägbank arbeitet der mittlere Trapez stärker mit.
 Schulterheben über Kopf|Overhead Shrug|bb db|d2 s:front_delts||Die gestreckten Arme halten das Gewicht über dem Kopf.`],
 [{ id: 'rear-delt', de: 'Hintere Schulter', r: 'shoulders', pat: 'horizontal_pull', p: 'rear_delts', s: 'back', sub: 'rear', an: 'deltoid_posterior rhomboids trapezius_middle', d: 1, f: .3, iso: 1,
-  i: ['Bringe den Oberkörper in eine stabile Position und halte die Ellbogen leicht gebeugt.', 'Führe die Arme seitlich nach hinten, bis die Oberarme auf Schulterhöhe sind, und kehre langsam zurück.', 'Wähle ein leichtes Gewicht und vermeide Schwung.'] }, `
+  i: ['Bringe den Oberkörper in eine stabile Position und halte die Ellbogen leicht gebeugt.', 'Führe die Arme seitlich nach aussen, bis die Oberarme fast auf Schulterhöhe sind, und kehre langsam zurück.', 'Die Bewegung kommt aus dem Schultergelenk, die Schulterblätter bleiben möglichst ruhig. Wähle ein leichtes Gewicht und vermeide Schwung.'] }, `
 Reverse Fly vorgebeugt|Reverse Fly|db* ca ba||bent over reverse fly;rear delt fly;db rear delt fly;db reverse fly;vorgebeugtes seitheben
 Reverse Fly auf der Schrägbank|Chest-Supported Reverse Fly|db*|+bench|incline reverse fly
 Reverse Fly sitzend|Seated Reverse Fly|db|+bench|
@@ -212,7 +212,7 @@ Y-Heben im Stehen|Standing Y Raise|ca ba||
 Y-Heben im Schlingentrainer|Suspension Y Raise|tr!|d2|trx y`],
 // ── Schultern ──
 [{ id: 'press-overhead', de: 'Schulterdrücken', r: 'shoulders', pat: 'vertical_push', p: 'front_delts', s: 'side_delts triceps', sub: 'press_v', an: 'deltoid_anterior deltoid_lateral triceps', d: 2, f: .65,
-  i: ['Halte das Gewicht auf Schulterhöhe, spanne Bauch und Gesäss an.', 'Drücke senkrecht nach oben, bis die Arme gestreckt sind, und senke kontrolliert auf Schulterhöhe.', 'Halte die Rippen unten, damit der untere Rücken nicht ins Hohlkreuz ausweicht.'] }, `
+  i: ['Halte das Gewicht zwischen Schulter und Ohr, die Ellbogen zeigen schräg nach vorne. Spanne Bauch und Gesäss an.', 'Drücke senkrecht nach oben, bis die Arme gestreckt sind, und senke kontrolliert in die Ausgangsposition.', 'Halte die Rippen unten, damit der untere Rücken nicht ins Hohlkreuz ausweicht.'] }, `
 Schulterdrücken im Stehen|Overhead Press|bb* db* k2 ba ez|s:side_delts,triceps,core|military press;ohp;db overhead press;db double overhead press;überkopfdrücken
 Schulterdrücken sitzend|Seated Shoulder Press|db* bb sm* k2|+bench|seated overhead press;db shoulder press
 Schulterpresse|Shoulder Press|ma*!|d1|schultermaschine;machine shoulder press
@@ -249,7 +249,7 @@ Freier Handstand|Freestanding Handstand|bw|d3|
 Krähe|Crow Pose|bw|d2 f.3 p:front_delts,core s:triceps|crow stand;kranich|Die Knie ruhen auf den Oberarmen.
 Halten über Kopf|Overhead Hold|db kb bb|d1 f.35 s:side_delts,core||Halte das Gewicht mit gestreckten Armen ruhig über dem Kopf.`],
 [{ id: 'lateral-raise', de: 'Seitheben', r: 'shoulders', pat: 'vertical_push', p: 'side_delts', s: '', sub: 'side', an: 'deltoid_lateral', d: 1, f: .3, iso: 1,
-  i: ['Stehe oder sitze aufrecht, die Ellbogen sind leicht gebeugt.', 'Hebe die Arme seitlich bis auf Schulterhöhe und senke sie langsam.', 'Führe mit den Ellbogen und vermeide Schwung aus der Hüfte.'] }, `
+  i: ['Beuge die Ellbogen leicht und behalte diesen Winkel bei.', 'Hebe die Arme leicht schräg vor dem Körper zur Seite, bis sie knapp unter der Waagrechten sind, und senke sie langsam.', 'Führe mit den Ellbogen und ziehe die Schultern nicht zu den Ohren. Brauchst du Schwung, ist das Gewicht zu schwer.'] }, `
 Seitheben|Lateral Raise|db* ca* ba ma||db lateral raise;side raise;lateral raises;seitheben kurzhantel
 Seitheben sitzend|Seated Lateral Raise|db|+bench|
 Einarmiges Seitheben|Single-Arm Lateral Raise|d1 ca* ba|uni|
@@ -261,7 +261,7 @@ Seitheben mit gebeugten Armen|Bent-Arm Lateral Raise|db|||Der kürzere Hebel erl
 Seitheben mit Teilwiederholungen|Lateral Raise Partials|db|d2||Bewege ein schwereres Gewicht nur im unteren Drittel.
 Seitheben über Kopf|Full-Range Lateral Raise|db|s:front_delts||Führe die Arme mit leichtem Gewicht bis über den Kopf.`],
 [{ id: 'front-raise', de: 'Frontheben', r: 'shoulders', pat: 'vertical_push', p: 'front_delts', s: 'side_delts', sub: 'front', an: 'deltoid_anterior deltoid_lateral', d: 1, f: .3, iso: 1,
-  i: ['Stehe aufrecht mit fast gestreckten Armen vor den Oberschenkeln.', 'Hebe das Gewicht nach vorne bis auf Schulterhöhe und senke es langsam.', 'Spanne den Bauch an und lehne dich nicht zurück.'] }, `
+  i: ['Stehe aufrecht, die Ellbogen sind leicht gebeugt und das Gewicht liegt vor den Oberschenkeln.', 'Hebe das Gewicht nach vorne bis knapp unter Schulterhöhe und senke es langsam.', 'Spanne den Bauch an und lehne dich nicht zurück.'] }, `
 Frontheben|Front Raise|db* bb pl ca ba kb||db front raise;frontheben kurzhantel
 Alternierendes Frontheben|Alternating Front Raise|db|uni|
 Einarmiges Frontheben|Single-Arm Front Raise|ca d1|uni|

@@ -47,11 +47,11 @@ const landmineHeben = () => {
 
 // ── Rumänisches Kreuzheben ── Beginn im Stand, Knie bleiben fast gleich, Hüfte nach hinten
 const RDL = {
-  bb: {}, sm: { p: () => smith(.13), z: [.13, .13, .13] }, db: { x: .19, hand: 'over', z: [.18, .19, .16], p: dumbbells }, kb: { x: .045, y: [.76, .36], z: [.16, .15, .12] }, k2: { x: .16, hand: 'over', z: [.2, .19, .15] },
+  bb: {}, sm: { p: () => smith(.13), z: [.13, .13, .13] }, db: { x: .19, hand: 'over', z: [.17, .165, .125], p: dumbbells }, kb: { x: .045, y: [.76, .36], z: [.16, .15, .12] }, k2: { x: .16, hand: 'over', z: [.2, .175, .13] },
   tb: { z: [.03, .035, .04], y: [.78, .34] }, d1: { x: .035, hand: { ax: [0, .2, 1] }, y: [.78, .44], z: [.16, .15, .12] }, ca: { x: .2, p: () => [cable([0, .25, 1.15], 'bar'), straightHandle()], z: [.15, .2, .18] }, ba: { x: .17, hand: 'over', p: () => fussband(.13), z: [.14, .14, .12] },
 };
 const rdl = (eq, { knie = 153, y, halt = .15, legs = {}, breit = .12, out = 8, cam = [62, 8], tempo = 1, flex = 0, vorn } = {}) => {
-  const g = RDL[eq], l = LAST[eq]?.() || { hand: 'over' }, x = g.x ?? l.x, Y = [g.y?.[0] ?? .78, y ?? g.y?.[1] ?? .35], Z = g.z || [.135, .145, .105], hand = g.hand || l.hand, frei = ['y', 'z', 'lean'];
+  const g = RDL[eq], l = LAST[eq]?.() || { hand: 'over' }, x = g.x ?? l.x, Y = [g.y?.[0] ?? .78, y ?? g.y?.[1] ?? .35], Z = (g.z || [.135, .145, .105]).map((z, i) => (vorn && eq === 'db' && !i ? z + .03 : z)), hand = g.hand || l.hand, frei = ['y', 'z', 'lean'];
   const arm = (h, z) => ({ arms: { at: [x, h, z], el: [.5, 0, -1], hand } }), kn = vorn ? 'kneeL' : 'knee', k = vorn ? [168, 158, 150] : [168, (168 + knie) / 2, knie], want = (knee, c = 0) => ({ want: { elbow: 171, com: vorn ? 7 : c, [kn]: knee }, free: frei });
   const oben = pose({ pos: [0, .925, 0], legs: { at: [breit, 0, 0], out } }, legs, arm(Y[0], Z[0]), { want: { elbow: 171, [kn]: k[0] }, free: ['y', 'arms.at.1'] });
   const mitte = pose({ pos: [0, .87, -.12], lean: 32, nod: -8 }, arm(Y[1] + (Y[0] - Y[1]) * .68, Z[1]), want(k[1]));
@@ -93,7 +93,7 @@ const rdl1 = (eq, stuetze) => {
   const st = { legL: { at: [.05, 0, 0], out: 3 }, legR: { thigh: [-.03, -1, .04], bend: 48, toes: 12 } }, haengt = z => ({ up: [0, -1, z], in: 'w', bend: 4, el: [0, 0, -1] });
   const eins = eq === 'kb' || eq === 'd1' || eq === 'ca' || eq === 'lm', bb = eq === 'bb', griff = bb ? {} : eq === 'bw' ? { hand: 0, grip: 'loose' } : eq === 'lm' ? { hand: { ax: [1, 0, 0] } } : { hand: 0 };
   const armeOben = bb ? { arms: { at: [.25, .78, .14], el: [.5, 0, -1], hand: 'over' } } : { armL: { ...haengt(.02), up: [.24, -1, .02], ...griff, ...(eins ? { up: [.22, -1, .05], grip: 'loose' } : {}), ...(stuetze ? { up: undefined, in: 'w', at: [.52, .97, .22], el: [.2, -.3, -1], hand: { flat: [0, 0, 1], palm: [0, -1, 0] }, grip: 'flat' } : {}) }, armR: { ...haengt(eq === 'lm' ? .3 : .1), ...griff, up: [-.24, -1, eq === 'lm' ? .3 : .02] } };
-  const armeUnten = bb ? { arms: { at: [.25, .4, .14] } } : { ...(stuetze ? {} : { armL: { up: eins ? [.75, -1, 0] : [.05, -1, -.12] } }), armR: { up: [eins ? .15 : -.05, -1, -.12] } };
+  const armeUnten = bb ? { arms: { at: [.25, .4, .14] } } : { ...(stuetze ? {} : { armL: { up: eins ? [.75, -1, 0] : [.05, -1, -.32] } }), armR: { up: [eins ? .15 : -.05, -1, eq === 'lm' ? -.12 : -.32] } };
   if (stuetze) delete armeOben.armL.up;
   const wOben = bb ? { want: { kneeL: 168, elbow: 160 }, free: ['y', 'arms.at.1'] } : { want: { kneeL: 168 }, free: ['y'] };
   const oben = einbein(pose({ pos: [.03, .92, 0], lean: 0, nod: 0 }, st, armeOben, wOben)), unten = einbein(pose(oben, { pos: [.03, .84, -.1], lean: 80, nod: -8, legR: { thigh: [-.03, -1, .02], bend: 8, toes: 5 } }, armeUnten, bb ? { want: { kneeL: 155, elbow: 158 }, free: ['y', 'arms.at.1'] } : { want: { kneeL: 155 }, free: ['y'] }));

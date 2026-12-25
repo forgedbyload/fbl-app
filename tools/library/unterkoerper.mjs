@@ -121,7 +121,7 @@ Koffer-Kreuzheben|Suitcase Deadlift|d1 kb|uni p:glutes,core s:hamstrings,quads f
 Landmine-Kreuzheben|Landmine Deadlift|lm!|d1 f.7|
 Kreuzheben mit Band|Banded Deadlift|ba!|bwt d1 f.5|`],
 [{ id: 'rdl', de: 'Rumänisches Kreuzheben', r: 'legs', pat: 'hip_hinge', p: 'hamstrings', s: 'glutes back', sub: 'hinge', an: 'hamstrings gluteus_maximus erector_spinae', d: 2, f: .75,
-  i: ['Stehe aufrecht mit leicht gebeugten Knien und halte das Gewicht nah am Körper.', 'Schiebe die Hüfte nach hinten, bis du eine Dehnung in der Oberschenkelrückseite spürst, und strecke die Hüfte wieder.', 'Der Rücken bleibt gerade, der Kniewinkel verändert sich kaum.'] }, `
+  i: ['Stehe aufrecht mit leicht gebeugten Knien und halte das Gewicht nah am Körper.', 'Schiebe die Hüfte nach hinten, bis du eine Dehnung in der Oberschenkelrückseite spürst, und strecke die Hüfte wieder.', 'Das Gewicht gleitet nah an den Beinen entlang. Gehe nur so tief, wie der Rücken gerade bleibt, der Kniewinkel verändert sich kaum.'] }, `
 Rumänisches Kreuzheben|Romanian Deadlift|bb* db* kb* k2 sm ca ba tb d1||rdl;dumbbell romanian deadlift;kettlebell romanian deadlift;rdls
 Rumänisches Kreuzheben mit Pause|Paused Romanian Deadlift|bb db|d2||Halte in der Dehnung zwei Sekunden.
 Kreuzheben mit gestreckten Beinen|Stiff-Leg Deadlift|bb db|d3|stiff legged deadlift;gestrecktes kreuzheben|Die Knie sind fast gestreckt, das Gewicht geht bis kurz vor den Boden.

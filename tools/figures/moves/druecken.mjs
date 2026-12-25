@@ -32,17 +32,17 @@ const ablage = s => { const n = V.norm([0, -.42, vz(s)]); return [ball(V.mul(n, 
 /** Gewicht je Gerät: Griff, Abstand oben und unten, Höhe unten über der Körpermitte, Ort am Rumpf, aus: Ellbogen ausserhalb der Hand */
 const LAST = {
   bb: { h: 'stange', o: .39, u: .39, vor: .135, am: .31, g: () => barbell() },
-  db: { h: 'ober', o: .16, u: .42, vor: .15, am: .31, g: () => dumbbells() },
+  db: { h: 'ober', o: .16, u: .4, vor: .16, am: .27, g: () => dumbbells() },
   sm: { h: 'stange', o: .37, u: .37, vor: .135, am: .32, senk: 1, g: z => smith(z) },
   ez: { h: 'stange', o: .15, u: .15, vor: .135, am: .3, g: () => ezBar() },
   ca: { h: 'ober', o: .14, u: .42, vor: .14, am: .33, g: (z, y, one) => (one ? ['L'] : S).map(s => cable([vz(s) * 1.15, .3, z], s)), fix: 1, cam: [160, 26] },
   ba: { h: 'ober', o: .22, u: .4, vor: .14, am: .31, g: (z, y, one) => (one ? ['L'] : S).map(s => [band(['w', vz(s) * .15, .39, z - .02], [s, 0, 0, 0]), cyl([-.06, 0, 0], [.06, 0, 0], .015, { f: s })]), fix: 1 },
   kb: { h: 'ball', o: .088, u: .088, vor: .215, am: .28, el: [1, -.6, .7], g: () => kugel() },
   k2: { h: 'schraeg', o: .2, u: .4, vor: .15, am: .32, g: () => S.map(ablage) },
-  d1: { h: 'ober', o: .19, u: .42, vor: .15, am: .31, g: () => dumbbells('L') },
+  d1: { h: 'ober', o: .19, u: .4, vor: .16, am: .27, g: () => dumbbells('L') },
 };
 LAST.k1 = { ...LAST.k2, g: () => ablage('L') };
-/** Drücken in Rückenlage. Unten steht der Unterarm senkrecht unter der Last, dadurch liegt der Ellbogen 45 bis 70 Grad vom Rumpf. Ablassen gerade zur Brust, Hochdrücken im Bogen zuerst Richtung Schultern.
+/** Drücken in Rückenlage. Unten steht der Unterarm senkrecht unter der Last, dadurch liegt der Ellbogen bei Kurzhanteln 45 bis 60, an der Stange bis 70 Grad vom Rumpf. Ablassen gerade zur Brust, Hochdrücken im Bogen zuerst Richtung Schultern.
  * Die Schulterblätter bleiben hinten (pro). l Unterlage, q Gewicht, o: { eins, zeit, el, beine, cam, stopp, last: Änderungen am Gewicht } */
 function druecken(l, eq, o = {}) {
   if (o.beine) l = { ...l, p: { ...l.p, legs: o.beine } };
@@ -173,11 +173,11 @@ export default {
   'incline-bench-press': eq => druecken(LAGE.schraeg, eq, { last: STEIL(eq) }),
   'incline-chest-press': () => maschine({ lehne: 60, von: [.33, .94, .05], weg: [0, .8, .62] }),
   'single-arm-incline-bench-press': eq => druecken(LAGE.schraeg, ein(eq), { eins: 1, last: STEIL(eq) }),
-  'neutral-grip-incline-bench-press': () => druecken(LAGE.schraeg, 'db', { last: { ...NEUTRAL, am: .38 } }),
+  'neutral-grip-incline-bench-press': () => druecken(LAGE.schraeg, 'db', { last: { ...NEUTRAL, am: .38, vor: .21 } }),
   'low-incline-bench-press': eq => druecken(LAGE.leicht, eq, { last: { am: .36 } }),
   'paused-incline-bench-press': eq => druecken(LAGE.schraeg, eq, { last: STEIL(eq), zeit: PAUSE }),
   // Negativbank
-  'decline-bench-press': eq => druecken(LAGE.negativ, eq, { last: { am: .27 } }),
+  'decline-bench-press': eq => druecken(LAGE.negativ, eq, { last: { am: eq === 'db' ? .235 : .27 } }),
   'decline-chest-press': () => maschine({ lehne: 82, von: [.33, .9, .15], weg: [0, -.42, .9], el: [1, -.75, -.6] }),
   // Boden
   'floor-press': eq => boden(eq),

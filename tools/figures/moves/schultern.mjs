@@ -46,7 +46,7 @@ const schlingenfly = (A, y0, dy, x, lean, rings) => { const z0 = .02, L = V.len(
   return { ...weg(pose({ nod: -8, legs: bein, arms: { hand: { ax: [0, .5, .85] } } }, bei(0)), bei, bei(1), 1.5, .1, 1.2, .3), cam: [48, 12], props: [straps(A, { rings })] }; };
 
 // ── Hintere Schulter ──
-const haengt = { up: [.06, -1, 0], in: 'w', bend: 14, el: [1, 0, 0], hand: 90, pro: 12 }, seitlich = { up: [1, .04, 0], bend: 16, el: [0, 1, 0], pro: -14 };
+const haengt = { up: [.06, -1, 0], in: 'w', bend: 18, el: [1, 0, 0], hand: 90, pro: 8 }, seitlich = { up: [1, -.04, 0], bend: 22, el: [0, 1, 0], pro: -4 };
 const hebZeit = rep(1, .25, 1.3, .2), einseitig = (p, a, b) => [pose(p, { armL: a }), { armL: b }];
 const reverse = (p, props, cam, mehr) => ({ keys: [pose(p, { arms: { ...haengt, ...mehr?.start } }), { arms: seitlich }], time: hebZeit, cam, props });
 /** Rechte Hand stützt sich auf dem rechten Oberschenkel knapp über dem Knie ab */
@@ -109,6 +109,8 @@ const rack = eq => (eq === 'bb' || eq === 'ez' || eq === 'sm' ? { in: 'c', at: [
 const hoch = eq => (eq === 'bb' || eq === 'ez' || eq === 'sm' ? { at: [eq === 'ez' ? .28 : .31, 1.94, .03], el: [1, -.2, .2], shrug: 14 } : { at: [eq === 'ba' ? .3 : .21, 1.98, .03], el: [1, -.2, .2], hand: { ax: [-1, 0, .1] }, shrug: 14 });
 /** Halber Weg freier Gewichte: Die Hand bleibt über dem Ellbogen, der Unterarm senkrecht. Erst weiter oben laufen die Hände zusammen */
 const halb = eq => (eq === 'k2' || eq === 'kb' ? { at: [.33, 1.69, .12], el: [1, -.8, .45], hand: { ax: [-.9, 0, -.5] }, shrug: 5 } : { at: [.37, 1.71, .08], el: [1, -.8, .45], hand: { ax: [-1, 0, .15] }, shrug: 5 });
+/** Freie Gewichte beim strengen Drücken: Hände unten auf Höhe von Kinn bis Ohr, Oberarme knapp unter der Waagrechten und rund 30 Grad vor der Körperebene */
+const frei = eq => /^(db|d1|ca|ba)$/.test(eq), tief = eq => (frei(eq) ? { ...rack(eq), at: [.385, 1.62, .165], el: [1, -1, .6] } : rack(eq)), weiter = eq => (frei(eq) ? { ...halb(eq), at: [.35, 1.79, .125], el: [1, -.8, .6] } : halb(eq));
 const fest = stand(.14, 10), steil = { lean: 2, pos: [0, .932, .008] }; // steil: Kopf und Brust schieben sich oben unter die Last
 /** Endstellung oben: Arme gestreckt, Last senkrecht über dem Schultergelenk, im Stehen zugleich über dem Mittelfuss */
 const ueber = (haltung, arm, extra = {}, n = 'arms') => { const h = pose(haltung, extra, { [n]: arm }), { s } = loese(h), sd = n === 'armR' ? 'R' : 'L'; return pose(extra, { [n]: arm, want: { ['elbow' + (n === 'arms' ? '' : sd)]: 170, ['z:grip' + (n === 'arms' ? '' : sd)]: s.J[sd].shoulder[2] * 100 + 2 }, free: [n + '.at.1', n + '.at.2', ...(extra.free || [])] }); };
@@ -116,10 +118,10 @@ const vorbei = { lean: -5, nod: -8, arms: { at: [.29, 1.69, .185], el: [.8, -.7,
 const kugel = (h, hold = 'rack') => { const s = h === 'L' ? 1 : -1, d = hold === 'up' ? [0, 1, 0] : V.norm([0, -.42, s]), k = V.mul(d, .125); return [{ k: 'ball', f: h, c: k, r: .085 }, { k: 'tor', f: h, c: V.mul(d, .035), n: hold === 'up' ? [0, 0, 1] : V.norm([0, s, .42]), r: .05, w: .012 }]; };
 const last = eq => ({ bb: () => barbell(), ez: () => ezBar(), db: () => dumbbells(), d1: () => dumbbells('L'), k2: () => [kugel('L'), kugel('R')], kb: () => kugel('L'), ba: () => [fussband('L'), fussband('R')] })[eq]();
 /** Grundbewegung: Eine Stange weicht dem Gesicht aus, freie Gewichte steigen in leichtem Bogen */
-const druck = (eq, haltung, cam, { props = [], ruhe = .25, oben = {}, start = {}, mitte = {}, ...mehr } = {}) => { const st = eq === 'bb' || eq === 'ez', p = pose(haltung, { arms: rack(eq) }, start), m = st ? pose(vorbei, { lean: (haltung.lean || 0) - 5 }, haltung === fest ? {} : { lean: haltung.lean || 0 }, { arms: { at: [rack(eq).at[0], 1.69, .185] } }) : pose({ arms: halb(eq) }, mitte);
+const druck = (eq, haltung, cam, { props = [], ruhe = .25, oben = {}, start = {}, mitte = {}, ...mehr } = {}) => { const st = eq === 'bb' || eq === 'ez', p = pose(haltung, { arms: tief(eq) }, start), m = st ? pose(vorbei, { lean: (haltung.lean || 0) - 5 }, haltung === fest ? {} : { lean: haltung.lean || 0 }, { arms: { at: [rack(eq).at[0], 1.69, .185] } }) : pose({ arms: weiter(eq) }, mitte);
   return { keys: [p, m, ueber(p, pose(hoch(eq), oben), haltung === fest ? steil : {}), m], time: [[ruhe, .45], [0, .5], [.25, .6], [0, .6]], via: [0, 1, 0, 1], still: 2, cam, props: [props, last(eq)], ...mehr }; };
 /** Einarmig links, die andere Seite aus haltung */
-const druck1 = (haltung, props, cam, { eq = 'd1', unten = rack(eq), mitte = {}, oben = {}, ...mehr } = {}) => { const p = pose(haltung, { armL: unten }), m = { armL: pose(halb(eq), mitte), side: 2 }; return { keys: [p, m, ueber(p, pose(hoch(eq), oben), haltung.legs?.at ? { ...steil, side: 3 } : { side: 3 }, 'armL'), m], time: [[.25, .45], [0, .5], [.25, .6], [0, .6]], via: [0, 1, 0, 1], still: 2, side: 'L', cam, props, ...mehr }; };
+const druck1 = (haltung, props, cam, { eq = 'd1', unten = tief(eq), mitte = {}, oben = {}, ...mehr } = {}) => { const p = pose(haltung, { armL: unten }), m = { armL: pose(weiter(eq), mitte), side: 2 }; return { keys: [p, m, ueber(p, pose(hoch(eq), oben), haltung.legs?.at ? { ...steil, side: 3 } : { side: 3 }, 'armL'), m], time: [[.25, .45], [0, .5], [.25, .6], [0, .6]], via: [0, 1, 0, 1], still: 2, side: 'L', cam, props, ...mehr }; };
 const lehnbank = lehnen(80, { at: [.2, 0, .42], out: 10 }), boden = { pos: [0, .1, 0], lean: -1, legs: { thigh: [.3, .085, 1], in: 'w', bend: 7, knee: [0, 1, 0], toes: -4 }, want: { 'low:glutes': -.8 }, free: ['y'] };
 const halbkniend = { pos: [0, .5, 0], legL: { thigh: [.1, -1, .02], in: 'w', bend: 90, toes: 74 }, legR: { at: [-.13, 0, .37], out: 4 }, want: { 'low:kneeL': 0 }, free: ['y'] };
 /** Eintauchen mit aufrechtem Rumpf: Schultern und Last sinken senkrecht. Danach strecken sich die Beine bis auf die Ballen */
@@ -155,9 +157,9 @@ Object.assign(uebungen, {
   'seated-shoulder-press': eq => (eq === 'sm' ? (() => { const b = pose(lehnbank, { arms: { ...rack('bb'), in: 'w', at: [.33, 1.08, .03], el: [.6, -1, .1] } }), z = .03; return { keys: [b, { arms: { at: [.33, 1.5, z], el: [1, -.2, .2], shrug: 12 }, want: { elbow: 170 }, free: ['arms.at.1'] }], time: [[.25, .9], [.2, 1.2]], cam: [48, 10], props: [incline(80), smith(z)] }; })() : druck(eq, lehnbank, [48, 10], { props: [incline(80)] })),
   'shoulder-press': () => ({ keys: [pose(sit(.5, .42, .18), { arms: { at: [.33, 1.09, .06], el: [.7, -1, .1], hand: { ax: [-1, 0, 0] } } }), { arms: { at: [.33, 1.52, .06], el: [1, -.2, .2], shrug: 12 }, want: { elbow: 166 }, free: ['arms.at.1'] }], time: [[.2, .9], [.2, 1.2]], cam: [48, 12],
     props: [lehne(), [-1, 1].flatMap(s => [cyl([s * .24, 0, 0], [s * .4, 0, 0], .017, { f: 'mid' }), cyl([s * .42, 0, 0], [s * .42, 0, -.4], .02, { f: 'mid' }), cyl([s * .42, 0, 0], [s * .38, 0, 0], .017, { f: 'mid' }), cyl([s * .34, .03, -.34], [s * .34, 1.85, -.34], .025)]), cyl([-.42, 0, -.4], [.42, 0, -.4], .02, { f: 'mid' }), cyl([-.34, 1.85, -.34], [.34, 1.85, -.34], .025), box([0, .02, -.34], [.4, .02, .04])] }),
-  'neutral-grip-shoulder-press': () => druck('db', fest, [40, 8], { start: { arms: { at: [.26, 1.51, .15], el: [.3, -1, .35], hand: { ax: [0, 0, -1] } } }, mitte: { arms: { at: [.29, 1.7, .12], el: [1, -.8, .7], hand: { ax: [-.1, 0, -1] } } }, oben: { hand: { ax: [0, .1, -1] } } }),
+  'neutral-grip-shoulder-press': () => druck('db', fest, [40, 8], { start: { arms: { at: [.3, 1.6, .2], el: [.3, -1, .35], hand: { ax: [0, 0, -1] } } }, mitte: { arms: { at: [.28, 1.78, .15], el: [1, -.8, .7], hand: { ax: [-.1, 0, -1] } } }, oben: { hand: { ax: [0, .1, -1] } } }),
   'single-arm-overhead-press': eq => druck1(pose(fest, huefte), eq === 'ca' ? [zug([.75, .2, -.35], 'L')] : last(eq), [38, 8], { eq, anchored: eq === 'ca' }),
-  'alternating-shoulder-press': eq => { const R = v => ({ ...v, at: [-v.at[0], v.at[1], v.at[2]], el: [-v.el[0], v.el[1], v.el[2]], hand: { ax: [-v.hand.ax[0], v.hand.ax[1], v.hand.ax[2]] } }), r = rack(eq), p = pose(fest, { armL: r, armR: R(r) }), ml = { armL: halb(eq), side: 2 }, mr = { armR: R(halb(eq)), side: -2 };
+  'alternating-shoulder-press': eq => { const R = v => ({ ...v, at: [-v.at[0], v.at[1], v.at[2]], el: [-v.el[0], v.el[1], v.el[2]], hand: { ax: [-v.hand.ax[0], v.hand.ax[1], v.hand.ax[2]] } }), r = tief(eq), p = pose(fest, { armL: r, armR: R(r) }), ml = { armL: weiter(eq), side: 2 }, mr = { armR: R(weiter(eq)), side: -2 };
     return { keys: [p, ml, ueber(p, hoch(eq), { ...steil, side: 3 }, 'armL'), ml, {}, mr, ueber(p, R(hoch(eq)), { ...steil, side: -3 }, 'armR'), mr], time: [[.1, .4], [0, .45], [.15, .5], [0, .5], [.1, .4], [0, .45], [.15, .5], [0, .5]], via: [0, 1, 0, 1, 0, 1, 0, 1], still: 2, cam: [30, 8], props: last(eq) }; },
   'arnold-press': () => { const m = { arms: { at: [.37, 1.6, .09], el: [1, -1, .1], hand: { ax: [-.3, 0, -1] }, shrug: 4 } }, p = pose(lehnbank, { arms: { in: 'c', at: [.14, 1.45, .23], el: [.2, -1, .5], hand: { ax: [1, 0, 0] } } }); return { keys: [p, m, ueber(p, hoch('db')), m], time: [[.25, .55], [0, .55], [.2, .65], [0, .65]], via: [0, 1, 0, 1], still: 1, cam: [40, 10], props: [incline(80), dumbbells()] }; },
   'z-press': eq => (eq === 'kb' ? druck1(pose(boden, { armR: { at: [-.36, .02, .1], el: [-.5, .3, -1], hand: { flat: [-.3, 0, 1], palm: [0, -1, 0] } } }), last('kb'), [46, 14], { eq }) : druck(eq, boden, [46, 14])),
@@ -193,8 +195,8 @@ const kraehe = () => ({ keys: [{ pos: [0, .42, -.34], lean: 49, flex: 43, nod: -
   { pos: [0, .56, -.12], lean: 92, flex: 42, nod: -58, legs: { thigh: [.42, -.55, .42], bend: 142, knee: [.5, 0, 1], toes: 55 }, want: { elbow: 98 }, free: ['y'] }], time: [[.3, 1.1], [1.8, 1.1]], cam: [58, 12] });
 
 // ── Seitheben ──
-// Die Arme steigen rund 25 Grad vor der Körperebene, dort liegt das Schulterblatt
-const haeng = { up: [.13, -1, .06], bend: 10, el: [0, 0, -1], hand: 0 }, waag = { up: [1, .02, .46], bend: 14, el: [.2, 0, -1] };
+// Die Arme steigen rund 25 Grad vor der Körperebene, dort liegt das Schulterblatt. Weiche Ellbogen (rund 20 Grad), oben bleiben die Oberarme knapp unter der Waagrechten
+const haeng = { up: [.13, -1, .06], bend: 16, el: [0, 0, -1], hand: 0 }, waag = { up: [1, -.19, .46], bend: 22, el: [.2, 0, -1] };
 const seit = (p, props, cam = [30, 10], { a = haeng, b = waag, zeit = rep(.9, .15, 1.3, .2), ...mehr } = {}) => ({ keys: [pose(p, { arms: a }), { arms: b }], time: zeit, cam, props, ...mehr });
 const seit1 = (p, props, cam = [24, 10], { a = haeng, b = waag, ...mehr } = {}) => ({ keys: einseitig(p, a, b), time: rep(.9, .15, 1.3, .2), cam, props, ...mehr });
 const hocker = [box([0, .415, 0], [.16, .035, .2]), box([0, .2, 0], [.035, .19, .035]), box([0, .02, 0], [.2, .02, .2])];
@@ -202,15 +204,15 @@ const seitmaschine = () => { const a = { up: [.24, -1, 0], bend: 90, el: [0, 0, 
     return [cyl(abs(V.add(e, [0, 0, -.06])), abs(V.add(e, [0, 0, .13])), .045, { f }), cyl(abs(V.add(e, [0, 0, -.05])), abs([e[0], e[1], -.27]), .017, { f }), cyl(abs([e[0], e[1], -.27]), abs(d), .02, { f })]; };
   const y = s.J.L.shoulder[1], x = s.J.L.shoulder[0]; return seit(p, [lehne(.5, -.125, .6), pol('L'), pol('R'), cyl([-x - .05, y, -.3], [x + .05, y, -.3], .03), cyl([0, .03, -.3], [0, y, -.3], .03)], [34, 12], { a, b: { up: [1, .0, 0], el: [0, 0, -1] } }); };
 const angelehnt = eq => { const x = -.455, p = { pos: [.17, .9, 0], roll: -19, tilt: 10, legL: { at: [-.06, 0, 0], out: 6 }, legR: { at: [-.2, 0, 0], out: 6 }, armR: { at: [x, 1.2, .03], el: [0, -1, -.3], hand: { ax: [0, 1, 0] } }, want: { kneeR: 173 }, free: ['y'] };
-  return seit1(p, [cyl([x, 0, .03], [x, 2, .03], .022), box([x, .02, .03], [.15, .02, .15]), eq === 'd1' ? dumbbells('L') : zug([x - .02, .2, .16], 'L').filter(s => s.k !== 'box')], [22, 10], { a: { ...haeng, in: 'w', up: [.1, -1, .06], el: [0, 0, -1] }, b: { up: [1, .1, .36] }, anchored: true }); };
+  return seit1(p, [cyl([x, 0, .03], [x, 2, .03], .022), box([x, .02, .03], [.15, .02, .15]), eq === 'd1' ? dumbbells('L') : zug([x - .02, .2, .16], 'L').filter(s => s.k !== 'box')], [22, 10], { a: { ...haeng, in: 'w', up: [.1, -1, .06], el: [0, 0, -1] }, b: { up: [1, -.12, .4] }, anchored: true }); };
 const schraegseit = () => { const w = 42, a = w * Math.PI / 180, d = [-Math.cos(a), Math.sin(a), 0], n = [Math.sin(a), Math.cos(a), 0], H = [0, .66, 0], c = V.add(V.add(H, V.mul(n, -.2)), V.mul(d, .27));
-  return seit1({ pos: H, roll: 90 - w, tilt: -12, legL: { at: [.52, 0, .16], out: 8 }, legR: { at: [.46, 0, -.12], out: 8 }, armR: { up: [-.25, -.25, 1], bend: 70, el: [-.6, -1, 0], grip: 'loose' }, want: { kneeL: 160 }, free: ['y'] }, [box(c, [.36, .035, .16], { r: [0, 0, -w] }), cyl([c[0], .03, 0], [c[0], c[1] - .04, 0], .03), box([c[0] - .28, .02, 0], [.028, .02, .2]), box([c[0] + .28, .02, 0], [.028, .02, .2]), box([c[0], .04, 0], [.3, .02, .025]), dumbbells('L')], [18, 14], { a: { ...haeng, up: [.12, -1, .3] }, b: { up: [1, .05, .3] } }); };
+  return seit1({ pos: H, roll: 90 - w, tilt: -12, legL: { at: [.52, 0, .16], out: 8 }, legR: { at: [.46, 0, -.12], out: 8 }, armR: { up: [-.25, -.25, 1], bend: 70, el: [-.6, -1, 0], grip: 'loose' }, want: { kneeL: 160 }, free: ['y'] }, [box(c, [.36, .035, .16], { r: [0, 0, -w] }), cyl([c[0], .03, 0], [c[0], c[1] - .04, 0], .03), box([c[0] - .28, .02, 0], [.028, .02, .2]), box([c[0] + .28, .02, 0], [.028, .02, .2]), box([c[0], .04, 0], [.3, .02, .025]), dumbbells('L')], [18, 14], { a: { ...haeng, up: [.12, -1, .3] }, b: { up: [1, -.17, .34] } }); };
 
 // ── Frontheben ──
-const vornab = { up: [.06, -1, .3], bend: 7, el: [1, 0, 0], hand: 0 }, vornauf = { up: [.06, .03, 1] };
+const vornab = { up: [.06, -1, .3], bend: 14, el: [1, 0, 0], hand: 0 }, vornauf = { up: [.06, -.08, 1] };
 const front = eq => { const w = { db: .02, bb: .06, pl: -.07, ca: -.02, ba: .02, kb: -.27 }[eq], a = { ...vornab, up: [w, -1, eq === 'kb' ? .5 : eq === 'db' ? .3 : .17], ...(eq === 'pl' ? { hand: 90 } : eq === 'bb' || eq === 'ca' ? { hand: 'over' } : {}) };
   const ge = { db: () => dumbbells(), bb: () => barbell({ plate: .13 }), pl: () => plate('bar', [0, 1, 0], .18), kb: () => kettlebellTwo('hang'), ba: () => [fussband('L'), fussband('R')], ca: () => [zug([0, .2, -.95], 'bar'), cyl([-.27, 0, 0], [.27, 0, 0], .015, { f: 'bar' })] }[eq]();
-  return { keys: [pose(stand(eq === 'ca' ? .2 : .14, 10), { arms: a }), { lean: -2, arms: { up: [w, eq === 'kb' ? .12 : .03, 1] } }], time: rep(.9, .15, 1.3, .2), cam: [48, 10], props: ge, anchored: eq === 'ca' }; };
+  return { keys: [pose(stand(eq === 'ca' ? .2 : .14, 10), { arms: a }), { lean: -2, arms: { up: [w, eq === 'kb' ? .12 : -.07, 1] } }], time: rep(.9, .15, 1.3, .2), cam: [48, 10], props: ge, anchored: eq === 'ca' }; };
 
 // ── Aufrechtes Rudern ──
 const aufrecht = eq => { const x = { bb: .24, db: .2, ez: .17, ca: .19, kb: .05, ba: .17, sm: .24 }[eq], bar = /bb|ez|ca|sm/.test(eq), z = { kb: .24, db: .19 }[eq] || .165;
@@ -238,13 +240,13 @@ Object.assign(uebungen, {
   'single-arm-lateral-raise': eq => seit1(pose(stand(.12, 8), huefte), eq === 'd1' ? dumbbells('L') : eq === 'ba' ? fussband('L') : zug([-1, .2, .2], 'L'), [24, 10], eq === 'ca' ? { a: { ...haeng, up: [-.02, -1, .24] }, anchored: true } : {}),
   'leaning-lateral-raise': angelehnt, 'incline-lateral-raise': schraegseit,
   'side-lying-lateral-raise': () => seit1(seitlage(), [mat(-.35, .5, .95), dumbbells('L')], [22, 16], { a: { ...haeng, up: [.2, -1, .04], bend: 6 }, b: { up: [1, -.32, .2], bend: 6 } }),
-  'chest-supported-lateral-raise': () => { const b = brust(58, .9); return seit(b.p, [b.props, dumbbells()], [38, 14], { a: { ...haeng, in: 'w', up: [.08, -1, 0] }, b: { up: [1, .0, .26] } }); },
-  'bent-arm-lateral-raise': () => seit(stand(.12, 8), dumbbells(), [34, 12], { a: { ...haeng, up: [.12, -1, .02], bend: 88 }, b: { up: [1, .0, .36], bend: 88 } }),
-  'lateral-raise-partials': () => seit(stand(.12, 8), dumbbells(), [28, 10], { b: { up: [.62, -1, .3], bend: 12 }, zeit: rep(.55, .05, .65, .1) }),
+  'chest-supported-lateral-raise': () => { const b = brust(58, .9); return seit(b.p, [b.props, dumbbells()], [38, 14], { a: { ...haeng, in: 'w', up: [.08, -1, 0] }, b: { up: [1, -.17, .3] } }); },
+  'bent-arm-lateral-raise': () => seit(stand(.12, 8), dumbbells(), [34, 12], { a: { ...haeng, up: [.12, -1, .02], bend: 88 }, b: { up: [1, -.17, .36], bend: 88 } }),
+  'lateral-raise-partials': () => seit(stand(.12, 8), dumbbells(), [28, 10], { b: { up: [.62, -1, .3], bend: 18 }, zeit: rep(.55, .05, .65, .1) }),
   'full-range-lateral-raise': () => { const m = { arms: { up: [1, .05, .36], hand: 60, shrug: 4 } }; return { keys: [pose(stand(.12, 8), { arms: haeng }), m, { arms: { up: [.22, 1, .06], bend: 10, el: [.5, 0, -1], hand: 110, shrug: 14 } }, m], time: [[.25, .75], [0, .75], [.15, .9], [0, .9]], via: [0, 1, 0, 1], still: 2, cam: [26, 10], props: dumbbells() }; },
 
   'front-raise': front,
-  'alternating-front-raise': () => { const sp = (a, s) => ({ ...a, up: [a.up[0] * s, a.up[1], a.up[2]], ...(a.el ? { el: [a.el[0] * s, a.el[1], a.el[2]] } : {}) }), a = { ...vornab, up: [.04, -1, .3] }, b = { up: [.03, .03, 1] }; return { keys: [pose(stand(.14, 10), { armL: a, armR: sp(a, -1) }), { armL: b }, {}, { armR: sp(b, -1) }], time: [[.1, .85], [.1, 1.05], [.1, .85], [.1, 1.05]], cam: [42, 10], props: dumbbells() }; },
+  'alternating-front-raise': () => { const sp = (a, s) => ({ ...a, up: [a.up[0] * s, a.up[1], a.up[2]], ...(a.el ? { el: [a.el[0] * s, a.el[1], a.el[2]] } : {}) }), a = { ...vornab, up: [.04, -1, .3] }, b = { up: [.03, -.08, 1] }; return { keys: [pose(stand(.14, 10), { armL: a, armR: sp(a, -1) }), { armL: b }, {}, { armR: sp(b, -1) }], time: [[.1, .85], [.1, 1.05], [.1, .85], [.1, 1.05]], cam: [42, 10], props: dumbbells() }; },
   'single-arm-front-raise': eq => ({ keys: einseitig(pose(stand(.14, 10), huefte), { ...vornab, up: [.06, -1, eq === 'ca' ? -.02 : .3] }, vornauf), time: rep(.9, .15, 1.3, .2), cam: [52, 10], anchored: eq === 'ca', props: eq === 'ca' ? zug([.32, .2, -.95], 'L') : dumbbells('L') }),
   'incline-front-raise': () => ({ keys: [pose(lehnen(48, { at: [.2, 0, .42], out: 10 }), { arms: { ...vornab, in: 'w', up: [.3, -1, -.06] } }), { arms: { up: [.16, .5, 1] } }], time: rep(1, .15, 1.4, .2), cam: [62, 12], props: [incline(48), dumbbells()] }),
   'upright-row': aufrecht,
