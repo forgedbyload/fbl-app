@@ -23,6 +23,8 @@ Beides folgt bewährten Verfahren aus Spielen und Animation.
 
 **Bewegung.** `sample` in `pose.js` verbindet die Haltungen mit stetiger Geschwindigkeit und Beschleunigung, Umkehrpunkte federn statt zu stehen. Kopf, Wirbelsäule und Handgelenke folgen etwas später. Weite Schwenks laufen auf dem Kreisbogen, Flugphasen als freier Fall, hängende Gewichte als gedämpftes Pendel. Die Reihenfolge der Gelenke, etwa Hüfte vor Schulter, steht in den Bewegungsdateien.
 
+**Handgelenke.** `within` in `pose.js` lässt das Handgelenk seitlich höchstens 20° zum Daumen und 30° zum kleinen Finger abknicken, passend zu [gemessenen 19° und 28°](https://synapse.koreamed.org/articles/1122791). Mit `frei` bleibt ein Gewicht in jedem Bild quer zum Unterarm und kippt mit der Hand. Starre Stangen an der Hand (Landmine, Hebel) behalten ihre Richtung (`fest`), dort fasst die Hand schräg.
+
 ## Zielwerte für Kurzhantelübungen
 Am 25.12.2026 mit Trainerartikeln abgeglichen. Das sind verbreitete Empfehlungen, keine gemessenen Optima. Zum Seitheben fand sich keine Quelle mit genauen Gradzahlen.
 
@@ -30,6 +32,7 @@ Am 25.12.2026 mit Trainerartikeln abgeglichen. Das sind verbreitete Empfehlungen
 |---|---|---|
 | Seitheben | Ellbogen rund 20° gebeugt, Arme 25° vor der Körperebene, oben rund 80° | [Lifetime](https://experiencelife.lifetime.life/article/heres-how-to-get-the-most-out-of-your-lateral-raise/), Vorgabe des Nutzers |
 | Bankdrücken | Oberarm rund 45 bis 60° vom Rumpf, Unterarm senkrecht | [Built With Science](https://builtwithscience.com/dumbbell-bench-press-mistakes/) |
+| Hanteldrehung beim Drücken | Unten rund 34° eingedreht (innere Scheibe zum Kopf), oben fast quer, Handgelenk seitlich gerade | [Motra](https://www.motra.com/exercises/dumbbellRotationalBenchPress) dreht noch weiter bis zum neutralen Griff, die Gradzahl ist eine eigene Wahl |
 | Schulterdrücken | Ellbogen rund 30° vor der Körperebene, Hände unten auf Höhe Kinn bis Ohr | [Bay Gear](https://baygearco.com/blogs/news/dumbbell-shoulder-press) und weitere |
 | Einarmiges Rudern | Ellbogen endet knapp über dem Rumpf, Rumpf dreht nicht | [Tony Gentilcore](https://tonygentilcore.com/tag/db-row-mistakes/) |
 | Reverse Fly | Ellbogen leicht gebeugt, Schulterblätter ruhig, Arme seitlich | [Livestrong](https://livestrong.com/article/13764222-rear-delt-fly-mistakes) |

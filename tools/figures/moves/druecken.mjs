@@ -23,7 +23,8 @@ const LAGE = {
     S.map(s => cyl([vz(s) * .03, .2, .1], [vz(s) * .19, .2, .1], .045, { f: 'lowerleg01.' + s })), S.map(s => cyl([vz(s) * .03, .36, -.105], [vz(s) * .19, .36, -.105], .045, { f: 'lowerleg01.' + s }))] };
 }
 const punkt = (l, entlang, vor) => { const q = toFrame(frameOf(rig, loese(l.p), entlang > .33 ? 'spine01' : 'spine02'), [0, .929 + entlang, vor]); return [q[1], q[2]]; };
-const GRIFF = { ober: { ax: [-1, 0, 0] }, neutral: { ax: [0, 0, -1] }, schraeg: { ax: [-1, 0, -.45] }, stange: 'over', ball: { flat: [0, 1, 0], palm: [-1, 0, 0] } };
+/** Griffe freier Gewichte: [oben, unten]. Unten dreht die Hantel mit den angelegten Ellbogen ein (innere Scheibe zum Kopf), beim Hochdrücken wieder fast quer */
+const GRIFF = { ober: [[-1, 0, -.12], [-1, 0, -.68]], neutral: [[-.12, 0, -1], [-.28, 0, -1]], schraeg: [[-1, 0, -.3], [-1, 0, -.8]], paar: { ax: [0, 0, -1] }, stange: 'over', ball: { flat: [0, 1, 0], palm: [-1, 0, 0] } };
 /** Kugel einer Kettlebell zwischen den Handflächen, Griff nach oben */
 const kugel = () => [ball([0, 0, 0], .088, { f: 'mid' }), ring([0, .115, 0], [0, 0, 1], .05, .012, { f: 'mid' })];
 const freieHand = l => { const q = Q.axis([1, 0, 0], l.w - 90); return { in: 'p', at: [-.07, 1.04, .125], el: [-1, -.1, -.6], hand: { flat: Q.rot(q, [.95, -.25, 0]), palm: Q.rot(q, [0, 0, -1]) } }; };
@@ -46,14 +47,14 @@ LAST.k1 = { ...LAST.k2, g: () => ablage('L') };
  * Die Schulterblätter bleiben hinten (pro). l Unterlage, q Gewicht, o: { eins, zeit, el, beine, cam, stopp, last: Änderungen am Gewicht } */
 function druecken(l, eq, o = {}) {
   if (o.beine) l = { ...l, p: { ...l.p, legs: o.beine } };
-  const g = { ...LAST[eq], ...o.last }, [uy, uz] = punkt(l, g.am, g.vor), [sy, sz] = punkt(l, .45, .02), oz = g.senk ? uz : sz + .02, unter = p => V.sub([p[0] + (g.aus || 0), p[1] - .33, p[2]], V.mix([.2, sy, sz], p, .5)), el = o.el || g.el || unter([g.u, uy, uz]), hand = GRIFF[g.h], bleibt = g.h === 'stange' || g.fix ? .55 : .4;
-  const arm = { at: [g.o, sy + .56, oz], el, hand, pro: -14 }, haupt = pose(l.p, { arms: arm }), eins = o.eins ? { armR: freieHand(l) } : {}, k = o.eins ? 'armL' : 'arms', e = o.eins ? { elbowL: 169 } : { elbow: 169 };
+  const g = { ...LAST[eq], ...o.last }, [uy, uz] = punkt(l, g.am, g.vor), [sy, sz] = punkt(l, .45, .02), oz = g.senk ? uz : sz + .02, unter = p => V.sub([p[0] + (g.aus || 0), p[1] - .33, p[2]], V.mix([.2, sy, sz], p, .5)), el = o.el || g.el || unter([g.u, uy, uz]), frei = Array.isArray(GRIFF[g.h]), hand = frei ? { ax: GRIFF[g.h][0], frei: 1 } : GRIFF[g.h], dreh = t => (frei ? { hand: { ax: V.mix(V.norm(GRIFF[g.h][0]), V.norm(GRIFF[g.h][1]), t), frei: 1 } } : {}), bleibt = g.h === 'stange' || g.fix ? .55 : .4;
+  const arm = { at: [g.o, sy + .56, oz], el, hand, ...(frei ? { wrist: 8 } : {}), pro: -14 }, haupt = pose(l.p, { arms: arm }), eins = o.eins ? { armR: freieHand(l) } : {}, k = o.eins ? 'armL' : 'arms', e = o.eins ? { elbowL: 169 } : { elbow: 169 };
   if (o.eins) { delete haupt.arms; haupt.armL = arm; }
   const oben = fest(pose(haupt, eins, { want: e, free: [k + '.at.1'] }));
-  const unten = { [k]: { at: [g.u, uy + (o.stopp || 0), uz], pro: -5, ...(o.unten || {}) }, ...(o.untenWant ? { want: o.untenWant, free: [k + '.at.1'] } : {}) };
+  const unten = { [k]: { at: [g.u, uy + (o.stopp || 0), uz], pro: -5, ...dreh(1), ...(o.unten || {}) }, ...(o.untenWant ? { want: o.untenWant, free: [k + '.at.1'] } : {}) };
   const a = oben[k].at, b = settle(pose(oben, unten))[k].at, [[ruhe, ab], [halt, auf]] = o.zeit || rep(1.3, .15, .9, .3), bogen = !g.senk && Math.abs(a[2] - b[2]) > .02; // Multipresse und JM Press laufen senkrecht
-  const m = [b[0] + (a[0] - b[0]) * bleibt, b[1] + (a[1] - b[1]) * .5, b[2] + (a[2] - b[2]) * .78], mitte = { [k]: { at: m, ...(o.el || g.el ? {} : { el: V.norm(V.add(V.norm(el), V.norm(unter(m)))) }), pro: -10, ...(o.mitte || {}) } };
-  return { keys: bogen ? [oben, unten, mitte] : [oben, unten], time: bogen ? [[ruhe, ab], [halt, auf * .52], [0, auf * .48]] : [[ruhe, ab], [halt, auf]], ...(bogen ? { via: [0, 0, 1] } : {}), cam: o.cam || (g.cam && l.cam[0] > 90 ? g.cam : l.cam), props: [o.geraet ? o.geraet() : l.g(), g.g(uz, uy, o.eins)], ...(g.fix ? { anchored: true } : {}) };
+  const m = [b[0] + (a[0] - b[0]) * bleibt, b[1] + (a[1] - b[1]) * .5, b[2] + (a[2] - b[2]) * .78], mitte = { [k]: { at: m, ...(o.el || g.el ? {} : { el: V.norm(V.add(V.norm(el), V.norm(unter(m)))) }), pro: -10, ...dreh(.5), ...(o.mitte || {}) } };
+  const keys = bogen ? [oben, unten, mitte] : [oben, unten]; return { keys, time: bogen ? [[ruhe, ab], [halt, auf * .52], [0, auf * .48]] : [[ruhe, ab], [halt, auf]], ...(bogen ? { via: [0, 0, 1] } : {}), cam: o.cam || (g.cam && l.cam[0] > 90 ? g.cam : l.cam), props: [o.geraet ? o.geraet() : l.g(), g.g(uz, uy, o.eins)], ...(g.fix ? { anchored: true } : {}) };
 }
 const PAUSE = rep(1.3, 1.5, .9, .3), NEUTRAL = { h: 'neutral', o: .19, u: .29, aus: .03 };
 /** Schrägbank: Stange auf die obere Brust, Kurzhanteln etwas höher daneben */
@@ -168,7 +169,7 @@ export default {
   'larsen-press': () => druecken(LAGE.flach, 'bb', { beine: { thigh: [.16, -1, .08], bend: 5, toes: 25 } }),
   'spoto-press': () => druecken(LAGE.flach, 'bb', { stopp: .05, zeit: rep(1.3, 1.2, .9, .3) }),
   'alternating-bench-press': wechsel,
-  'dumbbell-squeeze-press': () => druecken(LAGE.flach, 'db', { last: { h: 'neutral', o: .058, u: .058, vor: .175, am: .29 }, el: [1, -.5, .8] }),
+  'dumbbell-squeeze-press': () => druecken(LAGE.flach, 'db', { last: { h: 'paar', o: .058, u: .058, vor: .175, am: .29 }, el: [1, -.5, .8] }),
   // Schrägbank
   'incline-bench-press': eq => druecken(LAGE.schraeg, eq, { last: STEIL(eq) }),
   'incline-chest-press': () => maschine({ lehne: 60, von: [.33, .94, .05], weg: [0, .8, .62] }),

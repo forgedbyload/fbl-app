@@ -39,7 +39,7 @@ export function compile(p) {
     let el = m.el; if (!el) { if (ik) el = [.35 * s, -.6, -.7]; else { el = V.cross([1, 0, 0], aim); if (V.len(el) < .25) el = V.add(el, [0, -.5, -.5]); } }
     set(o, aim); set(o + 3, V.norm(el)); const h = m.hand ?? 'n', w = m.wrist || 0;
     set(o + 6, [m.bend ?? 8, typeof h === 'number' ? h : 0, w, m.shrug || 0, m.pro || 0]);
-    let hand = 'r', grip = GRIPS[m.grip ?? 'grip']; if (h === 'over' || h === 'under') hand = h; else if (h?.ax) { hand = 'ax'; set(o + 14, V.norm(h.ax)); } else if (h?.flat) { hand = 'flat'; grip = GRIPS[m.grip ?? 'flat']; set(o + 11, V.norm(h.flat)); set(o + 14, V.norm(h.palm)); }
+    let hand = 'r', grip = GRIPS[m.grip ?? 'grip']; if (h === 'over' || h === 'under') hand = h; else if (h?.ax) { hand = h.frei ? 'frei' : 'ax'; set(o + 14, V.norm(h.ax)); } else if (h?.flat) { hand = 'flat'; grip = GRIPS[m.grip ?? 'flat']; set(o + 11, V.norm(h.flat)); set(o + 14, V.norm(h.palm)); }
     mode[sd] = `${ik ? 'ik' : 'fk'} ${sp} ${hand} ${grip}`;
   });
   limbs(p, 'leg').forEach((m, i) => {
@@ -213,6 +213,7 @@ export function make(spec, entry, where = entry.id) {
   const problems = [], list = []; let last = {}; if (!spec?.keys?.length) throw new Error(`${where}: keys fehlt`);
   spec.keys.forEach((k, i) => { const p = settle(i ? pose(list[0], { want: undefined, free: undefined }, k) : k, `Haltung ${i}`); if (p._rest) problems.push(p._rest); delete p._rest; list.push(p); last = p; }); void last;
   const c = list.map(compile), m = c[0].m; c.forEach((x, i) => { if (x.m.join() !== m.join()) problems.push(`Haltung ${i} wechselt die Art der Gliedersteuerung (${x.m} statt ${m})`); });
+  const lang = (spec.props || []).flat(Infinity).some(s => s.k === 'cyl' && /^[LR]$/.test(s.f) && V.len(V.sub(s.a, s.b)) > .35); if (lang) for (const i of [0, 1]) m[i] = m[i].replace(' ax ', ' fest '); // Landmine und Hebel hängen starr an der Hand
   const keys = c.map(x => x.a), time = keys.length < 2 ? [[0, 0]] : spec.time || rep(); if (time.length !== keys.length) problems.push(`time braucht ${keys.length} Paare`);
   const start = i => time.slice(0, i).reduce((s, [h, d]) => s + h + d, 0), props = (spec.props || []).flat(Infinity).map(s => ({ ...s, ...(s.on ? { on: s.on.map(start) } : {}), ...(s.path ? { path: s.path.map(([k, ...p]) => [start(Math.floor(k)) + (k % 1) * (time[Math.floor(k)] || [0, 0]).reduce((a, b) => a + b, 0), ...p]) } : {}) })), move = { keys, time, via: spec.via, fly: spec.fly, still: spec.still ?? Math.min(1, keys.length - 1), mode: modeOf(m), props, muscles: spec.muscles || musclesOf(entry), cam: null };
   if (move.muscles.transversus_abdominis) { const { transversus_abdominis: v, ...rest } = move.muscles; move.muscles = { ...rest, rectus_abdominis: Math.max(rest.rectus_abdominis || 0, Math.min(v, .45)) }; } // liegt tief und zeichnete sonst ein loses Band

@@ -34,6 +34,10 @@ const FINGERS = { 0: [-12, -8, -4], 1: [62, 72, 42], 2: [24, 32, 20], 3: [78, 88
 const THUMB = { 0: [[.75, .62, .1], [.85, .5, .05], [.9, .4, 0]], 1: [[.6, .4, .7], [.75, -.1, .65], [.75, -.55, -.1]], 2: [[.7, .5, .45], [.85, .2, .35], [.9, 0, .2]], 3: [[.55, .3, .8], [.6, -.4, .6], [.4, -.8, .2]] };
 const GRIP = { 0: [.07, .03], 1: [.088, .03], 2: [.08, .035], 3: [.07, .03] }; // Abstand der Griffmitte vom Handgelenk: entlang der Hand, aus der Handfläche
 
+const DEV = [20, 30]; // Handgelenk seitlich: höchstens so viele Grad zum Daumen und zum kleinen Finger
+/** Griffachse a so kippen, dass das Handgelenk seitlich höchstens bis DEV abknickt (v Unterarm). Bis zur Hälfte bleibt sie unverändert, danach nähert sie sich weich der Grenze. Freie Gewichte kippen mit, an festen Griffen liegt die Hand schräg. */
+const within = (a, v, alt) => { const x = clamp(V.dot(a, v), -1, 1), t = Math.asin(x) / RAD, m = DEV[x > 0 ? 1 : 0], h = m / 2, w = Math.abs(t); if (w <= h) return a; const e = (h + h * (1 - Math.exp((h - w) / h))) * RAD * Math.sign(t); return V.add(V.mul(perp(a, v, alt), Math.cos(e)), V.mul(v, Math.sin(e))); };
+
 /** Ruhemasse einmal je Skelett */
 export function makeRig(bones) {
   const I = Object.fromEntries(bones.map((b, i) => [b.n, i])), h = n => bones[I[n]].h, side = {};
@@ -54,7 +58,7 @@ function twoBone(a, c, l1, l2, p) {
 /**
  * Alle Knochen zu einer Haltung. mode: { L, R: { arm, hand, grip, space }, legs: { L, R } }
  * arm 'ik' (Griffmitte als Ziel) oder 'fk' (Richtung des Oberarms und Beugung), space w|c|p|h (Welt, Brustkorb, Becken, Kopf);
- * hand 'r' (Drehung im Unterarm), 'bar' (Griffachse liegt auf der Verbindung beider Hände), 'ax' (Griffachse), 'flat' (Fingerrichtung und Handfläche).
+ * hand 'r' (Drehung im Unterarm), 'bar' (Griffachse liegt auf der Verbindung beider Hände), 'ax' (Griffachse), 'frei' (Griffachse, aber quer zum Unterarm gehalten: das Gewicht dreht mit der Hand), 'fest' (starre Stange an der Hand: Sie behält die Griffachse, die Hand fasst schräg), 'flat' (Fingerrichtung und Handfläche).
  */
 export function solve(rig, p, mode) {
   const { bones, I } = rig, R = new Array(bones.length), T = new Array(bones.length), J = { L: {}, R: {} }, miss = {};
@@ -76,19 +80,20 @@ export function solve(rig, p, mode) {
       const p1 = V.add(base, Q.rot(Rcl, V.sub(bones[sb].h, bones[c].h))); sh = V.add(p1, Q.rot(Rsh, V.sub(g.sh, bones[sb].h)));
       if (tgt) { const r = twoBone(sh, wr, g.l1, g.l2, pole); u = r.u; v = r.v; lost = r.miss; }
       else { const f = perp(V.mul(pole, -1), u, V.cross(u, [1, 0, 0])), b = p[o + 6] * RAD; v = V.add(V.mul(u, Math.cos(b)), V.mul(f, Math.sin(b))); }
-      const fd = V.dot(u, v) < .996 ? perp(v, u) : perp(V.mul(pole, -1), u, V.cross(u, [1, 0, 0])), hg = V.norm(V.cross(u, fd)), w = V.cross(hg, v); let a, d;
+      const fd = V.dot(u, v) < .996 ? perp(v, u) : perp(V.mul(pole, -1), u, V.cross(u, [1, 0, 0])), hg = V.norm(V.cross(u, fd)), w = V.cross(hg, v); let a, d, ax;
       if (m.hand === 'flat') { d = V.norm([p[o + 11], p[o + 12], p[o + 13]]); const n = perp([p[o + 14], p[o + 15], p[o + 16]], d); a = V.mul(V.cross(n, d), g.sg); }
       else {
-        a = m.hand === 'r' ? V.add(V.mul(w, Math.cos(p[o + 7] * RAD)), V.mul(hg, -s * Math.sin(p[o + 7] * RAD))) : m.hand === 'ax' ? V.norm([p[o + 14], p[o + 15], p[o + 16]]) : barAxis(sd);
+        a = m.hand === 'r' ? V.add(V.mul(w, Math.cos(p[o + 7] * RAD)), V.mul(hg, -s * Math.sin(p[o + 7] * RAD))) : /ax|frei|fest/.test(m.hand) ? V.norm([p[o + 14], p[o + 15], p[o + 16]]) : barAxis(sd);
+        ax = m.hand === 'fest' && a; if (m.hand === 'frei') a = V.norm(V.sub(a, V.mul(v, V.dot(a, v) * .85))); else if (m.hand !== 'r') a = within(a, v, w);
         const vv = perp(v, a, w), pn = V.mul(V.cross(vv, a), g.sg), e = p[o + 8] * RAD; d = V.add(V.mul(vv, Math.cos(e)), V.mul(pn, -Math.sin(e))); if (m.hand === 'r') a = perp(a, d);
       }
-      hd = Q.frames(g.d0, g.a0, d, a); plan[sd] = { u, v, fd, hg, hd };
+      hd = Q.frames(g.d0, g.a0, d, a); plan[sd] = { u, v, fd, hg, hd, ax };
       if (tgt) { const next = V.sub(tgt, Q.rot(hd, V.add(V.mul(g.d0, grip[0]), V.mul(g.pn, grip[1])))), e = V.len(V.sub(next, wr)); if (e < best) { best = e; keep = wr; } if (e < 2e-5 || k === n - 1) { if (e > .002) lost = Math.max(lost, e); break; } wr = k > 5 || e > prev * .8 ? V.mix(wr, next, k > 24 ? .12 : k > 12 ? .25 : .45) : next; prev = e; }
     }
     miss[`arm${sd}`] = lost;
-    const { fd, hg } = plan[sd], par = Rsh, full = Q.frames(g.u0, g.bu, u, fd), fore = Q.frames(g.v0, V.cross(g.h0, g.v0), v, V.cross(hg, v)), swing = Q.mul(Q.arc(Q.rot(par, g.u0), u), par), half = Q.slerp(swing, full, .5), tw = Q.slerp(fore, hd, .55);
+    const { fd, hg, ax } = plan[sd], par = Rsh, full = Q.frames(g.u0, g.bu, u, fd), fore = Q.frames(g.v0, V.cross(g.h0, g.v0), v, V.cross(hg, v)), swing = Q.mul(Q.arc(Q.rot(par, g.u0), u), par), half = Q.slerp(swing, full, .5), tw = Q.slerp(fore, hd, .55);
     Object.assign(plan[sd], { clavicle: Rcl, shoulder01: Rsh, upperarm01: Q.mul(Q.arc(Q.rot(half, g.u0), u), half), upperarm02: full, lowerarm01: fore, lowerarm02: Q.mul(Q.arc(Q.rot(tw, g.v0), v), tw), wrist: hd });
-    const el = V.add(sh, V.mul(u, g.l1)), w2 = V.add(el, V.mul(v, g.l2)); Object.assign(J[sd], { shoulder: sh, elbow: el, wrist: w2, grip: V.add(w2, Q.rot(hd, V.add(V.mul(g.d0, grip[0]), V.mul(g.pn, grip[1])))), hand: { d: Q.rot(hd, g.d0), a: Q.rot(hd, g.a0), n: Q.rot(hd, g.pn) } });
+    const el = V.add(sh, V.mul(u, g.l1)), w2 = V.add(el, V.mul(v, g.l2)); Object.assign(J[sd], { shoulder: sh, elbow: el, wrist: w2, grip: V.add(w2, Q.rot(hd, V.add(V.mul(g.d0, grip[0]), V.mul(g.pn, grip[1])))), hand: { d: Q.rot(hd, g.d0), a: ax || Q.rot(hd, g.a0), n: Q.rot(hd, g.pn) } });
   };
   // Griffachse einer Stange: Verbindung beider Hände, notfalls die Schulterlinie
   const barAxis = sd => { const g = s => (mode[s].arm === 'ik' ? toWorld(mode[s].space, [p[ARM[s]], p[ARM[s] + 1], p[ARM[s] + 2]]) : J[s].grip), a = g('L'), b = g('R'), x = a && b && V.len(V.sub(a, b)) > .03 ? V.norm(V.sub(a, b)) : Q.rot(R[rig.chest], [1, 0, 0]); return V.mul(x, rig.side[sd].s * (mode[sd].over ? -1 : 1)); };

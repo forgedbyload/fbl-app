@@ -3,7 +3,7 @@
 export default [
 // ── Brust ──
 [{ id: 'press-flat', de: 'Bankdrücken', r: 'chest', pat: 'horizontal_push', p: 'chest', s: 'triceps front_delts', sub: 'press_h', an: 'pectoralis_major triceps deltoid_anterior', d: 2, f: .75, need: 'bench',
-  i: ['Lege dich flach auf die Bank, stelle die Füsse fest auf und ziehe die Schulterblätter nach hinten unten.', 'Senke das Gewicht kontrolliert bis auf Höhe der unteren Brust und drücke es wieder hoch, bis die Arme fast gestreckt sind.', 'Halte die Unterarme senkrecht und die Schulterblätter an der Bank. Die Oberarme stehen schräg zum Rumpf (mit Kurzhanteln etwa 45 bis 60 Grad), nicht rechtwinklig.'] }, `
+  i: ['Lege dich flach auf die Bank, stelle die Füsse fest auf und ziehe die Schulterblätter nach hinten unten.', 'Senke das Gewicht kontrolliert bis auf Höhe der unteren Brust und drücke es wieder hoch, bis die Arme fast gestreckt sind.', 'Halte die Unterarme senkrecht und die Schulterblätter an der Bank. Die Oberarme stehen schräg zum Rumpf (mit Kurzhanteln etwa 45 bis 60 Grad), nicht rechtwinklig. Kurzhanteln drehen unten leicht ein und oben wieder quer, das Handgelenk bleibt gerade über dem Unterarm.'] }, `
 Bankdrücken|Bench Press|bb* db* sm ca kb k2 ba||flat bench;flachbankdrücken
 Brustpresse|Chest Press|ma*!|d1|brustmaschine;machine bench press|Stelle den Sitz so ein, dass die Griffe auf Höhe der mittleren Brust liegen.
 Einarmiges Bankdrücken|Single-Arm Bench Press|d1 kb ca|uni s:triceps,front_delts,core|one arm bench press|Spanne den Rumpf an, damit der Körper nicht zur belasteten Seite kippt.

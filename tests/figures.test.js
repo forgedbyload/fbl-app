@@ -29,3 +29,12 @@ test('Alle Bewegungen sind gültig, geschlossen und in der Zeit begrenzt', () =>
 test('Geräte ergeben Flächen und Punkte in vernünftiger Menge', () => {
   for (const { id } of list) { const g = buildProps(open(id).props), n = g.reduce((s, x) => s + x.p.length / 6, 0); assert.ok(n < 120000, `${id}: ${n} Punkte`); for (const x of g) assert.ok(x.p.every(Number.isFinite) && x.v.every(Number.isFinite), id); }
 });
+test('Handgelenke knicken seitlich nie weiter ab als möglich, freie Gewichte drehen beim Drücken mit', () => {
+  const RAD = Math.PI / 180, dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0), rev = (id, n = 16) => { const m = open(id), T = loopSeconds(m); return Array.from({ length: T ? n : 1 }, (_, i) => ({ m, J: solve(rig, sample(m, T * i / n), m.mode).J })); };
+  const quer = ({ J }, s) => { const v = J[s].wrist.map((x, i) => x - J[s].elbow[i]); return Math.asin(dot(J[s].hand.a, v) / Math.hypot(...v)) / RAD; };
+  for (const { id } of list) for (const r of rev(id, 8)) for (const s of ['L', 'R']) { if (!/^(ax|bar|frei)$/.test(r.m.mode[s].hand)) continue; const q = quer(r, s); assert.ok(q > -21 && q < 31, `${id}: Handgelenk ${s} ${q.toFixed(0)} Grad`); }
+  for (const id of ['dumbbell-bench-press', 'dumbbell-incline-bench-press', 'dumbbell-decline-bench-press', 'dumbbell-alternating-bench-press', 'dumbbell-floor-press', 'dumbbell-overhead-press', 'dumbbell-seated-shoulder-press']) {
+    const l = rev(id, 40), a = l.map(r => r.J.L.hand.a); let w = 0; for (const x of a) for (const y of a) w = Math.max(w, Math.acos(Math.min(1, dot(x, y))) / RAD);
+    assert.ok(w > 15 && w < 60, `${id}: Hantel dreht ${w.toFixed(0)} Grad`); for (const r of l) assert.ok(Math.abs(quer(r, 'L')) < 8, `${id}: Handgelenk nicht gerade`);
+  }
+});

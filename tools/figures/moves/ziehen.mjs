@@ -12,6 +12,7 @@ const reach = (from, to, l = LANG) => V.add(from, V.mul(V.norm(V.sub(to, from)),
 /** Hand so weit verschieben (Achse i), bis der Arm fast gestreckt ist */
 const strecke = (p, k = 'arms', i = 1, e = 166) => fix(p, { want: { [k === 'arms' ? 'elbow' : `elbow${k.slice(3)}`]: e }, free: [`${k}.at.${i}`] });
 const NEU = { ax: [0, 0, 1] }; // Handflächen zueinander, Griff waagrecht nach vorne
+const FREI = { ...NEU, frei: 1 }; // Kurzhantel oder Kettlebell in einer Hand: bleibt quer zum Unterarm
 const alt4 = (s0, m, h, z, r) => [[r, m], [h, z], [r, m], [h, z]];
 const thighHand = (b, s = 'R', y = .66) => { const k = s === 'L' ? 1 : -1; return { at: on(b, `upperleg02.${s}`, [.105 * k, y, .105]), el: [k, .1, -.7], hand: { flat: [-.25 * k, -.55, .6], palm: [0, -.8, -.5] } }; };
 const hipHand = (s = 'R') => { const k = s === 'L' ? 1 : -1; return { in: 'p', at: [.175 * k, .99, .02], el: [k, 0, -.35], hand: { flat: [-.45 * k, -.5, .7], palm: [-k, -.1, 0] } }; };
@@ -55,11 +56,11 @@ const vorgebeugt = (eq, o = {}) => {
   if (eq === 'ca') return { ...c, anchored: true, keys: ziehe(b, { from: [0, .12, 1.5], el: [.45, -.5, -.75], el1: [.35, .5, -1], ...o }), props: [cable([0, .12, 1.5], 'bar'), straightHandle(.34)] };
   if (eq === 'sm') return { ...c, keys: ziehe(b, { endZ: z - .08, ...o }).map((k, i) => (i ? k : pose(k, { arms: { at: [k.arms.at[0], k.arms.at[1] + .015, z - .08] } }))), props: smith(z - .08) };
   if (eq === 'kb') return { ...c, keys: ziehe(b, { x: .035, to: [.035, 1.07, .215], hand: 'over', el: [.8, 1, -.5], ...o }), props: last(eq) };
-  if (eq === 'db' || eq === 'k2' || eq === 'ba') return { ...c, keys: ziehe(b, { x: .24, to: [eq === 'k2' ? .28 : .25, 1.08, .1], hand: NEU, ...o }), props: eq === 'ba' ? [bandFuss(), ...['L', 'R'].map(f => cyl([-.06, 0, 0], [.06, 0, 0], .014, { f }))] : last(eq) };
+  if (eq === 'db' || eq === 'k2' || eq === 'ba') return { ...c, keys: ziehe(b, { x: .24, to: [eq === 'k2' ? .28 : .25, 1.08, .1], hand: FREI, ...o }), props: eq === 'ba' ? [bandFuss(), ...['L', 'R'].map(f => cyl([-.06, 0, 0], [.06, 0, 0], .014, { f }))] : last(eq) };
   return { ...c, keys: ziehe(b, o), props: last(eq) };
 };
-const unter = eq => vorgebeugt(eq, { lean: 48, x: .2, to: [.2, 1.05, .17], hand: 'under', el: [.12, 1, -.8], ...(eq === 'db' ? { hand: { ax: [1, 0, 0] } } : {}) });
-const weit = eq => vorgebeugt(eq, { lean: 66, x: .4, l: .55, to: [.4, 1.24, .16], el: [1, .75, -.1], cam: [40, 16], ...(eq === 'db' ? { x: .3, to: [.43, 1.2, .14], hand: { ax: [-1, 0, 0] } } : {}) });
+const unter = eq => vorgebeugt(eq, { lean: 48, x: .2, to: [.2, 1.05, .17], hand: 'under', el: [.12, 1, -.8], ...(eq === 'db' ? { hand: { ax: [1, 0, 0], frei: 1 } } : {}) });
+const weit = eq => vorgebeugt(eq, { lean: 66, x: .4, l: .55, to: [.4, 1.24, .16], el: [1, .75, -.1], cam: [40, 16], ...(eq === 'db' ? { x: .3, to: [.43, 1.2, .14], hand: { ax: [-1, 0, -.25], frei: 1 } } : {}) });
 const pendlay = () => { const b = fix(stand(.14, 10), { lean: 86, flex: -4, nod: -28, pos: [0, .78, -.25], want: { 'y:shoulder': 81.5, com: -1 }, free: ['y', 'z'] }); return { keys: ziehe(b, { x: .32, startY: .2, l: .55, pro: 14, to: [.32, 1.14, .17], el: [.6, 1, -.4] }), time: rep(.65, .1, .85, .6), cam: [62, 14], props: barbell() }; };
 
 // Stange der Landmine: starr an der linken Hand, dreht um den Fusspunkt
@@ -76,7 +77,7 @@ const meadows = () => {
 };
 const trap = () => { const b = hinge(48, 140, .12), k = ziehe(b, { x: .33, l: .56, to: [.33, 1.02, .05], el: [.25, 1, -.8], hand: NEU }), z = k[0].arms.at[2] - .06; k[0].arms.at[2] = z; k[1].arms.at[2] = z - .04; return { keys: k, time: ZUG, cam: [50, 16], props: trapBar() }; };
 const wechsel = (b, L0, L1, R0, R1, extra = [{}, {}]) => [pose(b, { armL: L0, armR: R0 }), { armL: L1, ...extra[0] }, {}, { armR: R1, ...extra[1] }];
-const mir = a => { const m = v => [-v[0], v[1], v[2]], h = a.hand; return { ...a, at: m(a.at), ...(a.el ? { el: m(a.el) } : {}), ...(h?.ax ? { hand: { ax: m(h.ax) } } : {}) }; };
+const mir = a => { const m = v => [-v[0], v[1], v[2]], h = a.hand; return { ...a, at: m(a.at), ...(a.el ? { el: m(a.el) } : {}), ...(h?.ax ? { hand: { ...h, ax: m(h.ax) } } : {}) }; };
 const gorilla = () => {
   const b = fix(stand(.34, 22), { lean: 82, flex: -4, nod: -24, pos: [0, .68, -.25], want: { 'y:shoulder': 80.5, com: 0 }, free: ['y', 'z'] }), z = sh(b)[2];
   const a0 = { at: [.13, .212, z - .02], el: [.5, .8, -.6], hand: NEU, pro: 6 }, a1 = { at: on(b, 'spine03', [.14, 1.24, .15]), pro: -18 };
@@ -87,13 +88,13 @@ const renegade = eq => {
   const a0 = { ...b.arms, pro: 6 }, a1 = { at: on(b, 'spine03', [.24, 1.09, .07]), el: [.3, 1, -.5], pro: -16 }; delete b.arms;
   return { keys: wechsel(b, a0, a1, mir(a0), mir(a1), [{ twist: 5 }, { twist: -5 }]), time: alt4(0, .8, .2, 1, .2), cam: [52, 14], props: last(eq) };
 };
-const alternierend = eq => { const b = hinge(58), [p, q] = ziehe(b, { x: .24, to: [eq === 'k2' ? .28 : .25, 1.08, .1], hand: NEU }), a0 = p.arms, a1 = { at: q.arms.at, pro: -18, shrug: -4 }; return { keys: wechsel(b, a0, a1, mir(a0), mir(a1)), time: alt4(0, .75, .15, 1, .1), cam: [48, 14], props: last(eq) }; };
+const alternierend = eq => { const b = hinge(58), [p, q] = ziehe(b, { x: .24, to: [eq === 'k2' ? .28 : .25, 1.08, .1], hand: FREI }), a0 = p.arms, a1 = { at: q.arms.at, pro: -18, shrug: -4 }; return { keys: wechsel(b, a0, a1, mir(a0), mir(a1)), time: alt4(0, .75, .15, 1, .1), cam: [48, 14], props: last(eq) }; };
 
 // ── Einarmig ──
 /** Rechtes Knie und rechte Hand auf der Bank, linker Fuss am Boden */
 const aufBank = ({ h = .45, lean = 80, foot = .34, twist = 0 } = {}) => fix({ pos: [.11, h + .39, 0], lean, flex: -4, twist, nod: -20, legR: { thigh: [0, -1, .02], in: 'w', bend: 92, toes: 58, knee: [0, 0, 1] }, legL: { at: [foot, 0, -.12], out: 6 }, want: { 'low:kneeR': h * 100 - .8 }, free: ['y'] });
 const stuetz = (b, h, z = 0) => { const s = sh(b, 'R'); return { at: [-.03, h, s[2] + z], el: [-.5, 0, -1], hand: { flat: [.1, 0, 1], palm: [0, -1, 0] } }; };
-const einarm = (b, armR, { to = [.23, 1.05, .05], pro = 16, startY, props, time = ZUG, cam = [68, 14], ex = {}, x = .02, hand = NEU, zug, ...o } = {}) => {
+const einarm = (b, armR, { to = [.23, 1.05, .05], pro = 16, startY, props, time = ZUG, cam = [68, 14], ex = {}, x = .02, hand = FREI, zug, ...o } = {}) => {
   const s = sh(b), a0 = zug ? reach(s, zug) : [s[0] + x, startY ?? s[1] - LANG, s[2]], t = on(b, 'spine03', to);
   const p0 = pose(b, { armR, armL: { at: a0, el: [.3, 1, -.6], hand, pro } });
   return { keys: [startY ? p0 : strecke(p0, 'armL', zug ? 2 : 1), { armL: { at: t, pro: -18, shrug: -4 }, ...ex }], time, cam, props, ...o };
@@ -123,13 +124,13 @@ const lehneUnten = (a, z) => .45 + (z - .12) * Math.tan(a * Math.PI / 180) - .07
 const gestuetzt = eq => {
   const a = 42, b = aufLehne(a), c = { time: ZUG, cam: [122, 16] };
   if (eq === 'bb') { const z = sh(b)[2] - .03, k = ziehe(b, { x: .33, l: .55, el: [.7, 1, -.4], endZ: z, endY: lehneUnten(a, z) - .03 }); k[0].arms.at[2] = z; return { ...c, cam: [62, 14], keys: k, props: [flip(incline(a)), barbell()] }; }
-  return { ...c, keys: ziehe(b, { x: .23, to: [.26, 1.09, .03], hand: NEU }), props: [flip(incline(a)), eq === 'kb' ? [kettlebell('L'), kettlebell('R')] : dumbbells()] };
+  return { ...c, keys: ziehe(b, { x: .23, to: [.26, 1.09, .03], hand: FREI }), props: [flip(incline(a)), eq === 'kb' ? [kettlebell('L'), kettlebell('R')] : dumbbells()] };
 };
-const gestuetztWeit = () => { const b = aufLehne(38); return { keys: ziehe(b, { x: .28, l: .55, to: [.44, 1.15, .13], el: [1, .8, -.1], hand: { ax: [-1, 0, 0] } }), time: ZUG, cam: [150, 18], props: [flip(incline(38)), dumbbells()] }; };
+const gestuetztWeit = () => { const b = aufLehne(38); return { keys: ziehe(b, { x: .28, l: .55, to: [.44, 1.15, .13], el: [1, .8, -.1], hand: { ax: [-1, 0, -.25], frei: 1 } }), time: ZUG, cam: [150, 18], props: [flip(incline(38)), dumbbells()] }; };
 const seal = eq => {
   const h = .86, b = fix(prone(h), { nod: -8, legs: { thigh: [.06, -1, 0], toes: 50, bend: 4 } }), bk = bench({ h, head: -.75, foot: .5 });
   if (eq === 'bb') return { keys: ziehe(b, { x: .36, l: .55, to: [.36, 1.2, .17], el: [.8, 1, -.3], endY: h - .07 - .035 }), time: ZUG, cam: [58, 8], props: [bk, barbell()] };
-  return { keys: ziehe(b, { x: .25, to: [.27, 1.1, .125], hand: NEU }), time: ZUG, cam: [58, 8], props: [bk, dumbbells()] };
+  return { keys: ziehe(b, { x: .25, to: [.27, 1.1, .125], hand: FREI }), time: ZUG, cam: [58, 8], props: [bk, dumbbells()] };
 };
 const sitzBrust = () => fix(sit(.48, .3, .2), { lean: 3, legs: { out: 14 } });
 const kreis = (P, a, y, z) => { const r = V.len(V.sub(a, P)), d = V.norm(V.sub([a[0], y, z], P)); return V.add(P, V.mul(d, r)); }; // Hebel behält seine Länge
