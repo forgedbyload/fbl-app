@@ -18,6 +18,7 @@ src/ui/                  Ansichten, Diagramme, Sheets
 src/core/                Speicher, Abgleich, Training, Schnittstelle zur Logik
 src/engine/              Trainingslogik: reine Funktionen ohne DOM und Speicher
 assets/library/          Übungsbibliothek, wird erst bei Bedarf geladen
+assets/figures/          Körper und Bewegungen der 3D-Figuren, wird erst bei Bedarf geladen
 supabase/migrations/     Datenbank
 tools/                   Vorschau, Sicherung, Messung, Bibliothek, Media Studio (nicht Teil der App)
 ```
@@ -25,7 +26,7 @@ Abhängigkeiten zeigen nur von `ui` über `core` nach `engine`. Die Logik lässt
 
 **Abgleich.** Jede Änderung wird zusammen mit einem Änderungsvermerk in einer IndexedDB-Transaktion gespeichert. Der Abgleich holt zuerst den Serverstand, führt ihn Feld für Feld zusammen und sendet dann. IDs entstehen auf dem Gerät und Uploads sind Upserts, sodass wiederholtes Senden keine Duplikate erzeugt. Haben zwei Geräte dasselbe Feld geändert, gilt der lokale Wert; der andere erscheint unter Einstellungen als Konflikt. Liefert der Server unerwartet eine leere Tabelle, bricht der Abgleich ab.
 
-**Bibliothek.** Index und Anleitungen liegen in einem eigenen Cache mit eigener Versionsnummer. Der App-Start lädt davon nichts, und ein App-Update lädt sie nicht erneut. Eine übernommene Übung wird zu einer gewöhnlichen eigenen Übung mit eigener ID und dem Verweis `meta.library_id`.
+**Bibliothek und Figuren.** Index, Anleitungen und 3D-Daten liegen in einem eigenen Cache mit eigener Versionsnummer. Der App-Start lädt davon nichts, und ein App-Update lädt sie nicht erneut. Eine übernommene Übung wird zu einer gewöhnlichen eigenen Übung mit eigener ID und dem Verweis `meta.library_id`.
 
 **Altes und neues Schema.** Die App läuft mit der heutigen und der migrierten Datenbank. Vor der Migration bleiben neue Angaben (Notizen, Satzarten, Ziele, angeheftete Übungen) auf dem Gerät und werden danach nachgereicht.
 

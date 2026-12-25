@@ -1,5 +1,6 @@
 // Steuerung des laufenden Trainings: Entwurf, Timer, Speichern. Die Ansicht dazu ist views/training.js.
 import { store } from '../core/app-store.js';
+import { loadFigures } from '../core/figures.js';
 import * as W from '../core/workout.js';
 import { buzz, toast } from './dom.js';
 import { go } from './common.js';
@@ -39,7 +40,8 @@ export function startWorkout({ session = null, items, mode, title, source, rest,
   d.planned = signature();
   setTimeout(beep, 400, 0); // Tonausgabe vorbereiten; kostet auf dem Telefon spürbar Zeit und darf den Wechsel ins Training nicht aufhalten
   run(); active.save();
-  list.forEach(c => store.media(c.exercise_id)); // Animationen für dieses Training vorladen
+  loadFigures().catch(() => {}); // 3D-Figuren für das Training bereithalten, auch ohne Netz
+  for (const c of list) if (store.setting('own_media', []).includes(c.exercise_id)) store.media(c.exercise_id);
   go('training');
 }
 

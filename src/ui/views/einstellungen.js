@@ -1,6 +1,8 @@
 // Einstellungen: Darstellung, Training, Geräte, Abgleich, Daten, Trainingslogik.
 import { html, render, on, icon, sheet, confirmSheet, toast } from '../dom.js';
 import { store } from '../../core/app-store.js';
+import { hasMove, loadFigures } from '../../core/figures.js';
+import { libraryId, openLibrary } from '../library.js';
 import { auth } from '../../core/api.js';
 import { toJson, toCsv, importJson } from '../../core/export.js';
 import { equipment, rackFor } from '../../core/coach.js';
@@ -76,8 +78,9 @@ const H = {
   csv: () => download(`fbl-saetze-${localDate()}.csv`, toCsv(store), 'text/csv'),
   import: async el => { try { const n = await importJson(store, await el.files[0].text()); toast(n ? `${plural(n, 'Eintrag', 'Einträge')} ergänzt` : 'Alles war schon vorhanden'); } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist kein gültiges JSON.' : e.message); } },
   media: async () => {
-    const list = store.exercises(); let ok = 0, fail = 0;
-    for (const [i, e] of list.entries()) { loading = `Lädt ${i + 1} von ${list.length} …`; const b = root.querySelector('[data-act=media]'); if (b) { b.disabled = true; b.textContent = loading; } if (await store.hasMedia(e.id) || await store.media(e.id)) ok++; else fail++; }
+    const own = new Set(store.setting('own_media', [])); let ok = 0, fail = 0; loading = 'Lädt 3D-Figuren …'; draw();
+    const [lib, fig] = await Promise.all([openLibrary().catch(() => null), loadFigures().catch(() => null)]), list = store.exercises();
+    for (const [i, e] of list.entries()) { loading = `Lädt ${i + 1} von ${list.length} …`; const b = root.querySelector('[data-act=media]'); if (b) { b.disabled = true; b.textContent = loading; } if ((lib && fig && !own.has(e.id) && hasMove(libraryId(e))) || await store.hasMedia(e.id) || await store.media(e.id)) ok++; else fail++; }
     loading = null; draw(); toast(`${plural(ok, 'Animation', 'Animationen')} auf dem Gerät${fail ? `, ${fail} Übungen ohne` : ''}`);
   },
   conflicts: () => { const s = sheet({ title: 'Konflikte', content: html`<p class="sheet-text">Dieselbe Angabe wurde auf zwei Geräten geändert. Der Wert dieses Geräts gilt, der andere steht hier zum Nachsehen.</p><div class="list">${store.status.conflicts.slice(-30).reverse().map(c => html`<div class="item slim"><span class="grow small">${c.table}, ${c.field}</span><span class="small">${JSON.stringify(c.local)} statt ${JSON.stringify(c.server)}</span></div>`)}</div><button class="btn big" style="margin-top:16px" data-act="ok">Als gelesen markieren</button>`, handlers: { ok: () => { store.clearConflicts(); s.close(); } } }); },

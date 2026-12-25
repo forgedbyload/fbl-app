@@ -14,6 +14,7 @@ import { buzz, html, icon, on, render, settled, sheet, toast } from '../dom.js';
 import { goals, HORIZON, horizonLabel, outlook, unitOf } from '../goals.js';
 import { mountLifts, percent } from '../lifts.js';
 import { densityKey, dotMap, fillShare, groupText } from '../musclemap.js';
+import { thumb } from '../common.js';
 import { mountRing, pastWeeks, ringText } from '../ring.js';
 
 const TABS = [['ueberblick', 'Überblick'], ['fortschritt', 'Fortschritt'], ['muskeln', 'Muskeln'], ['verlauf', 'Verlauf']];
@@ -183,7 +184,7 @@ function exerciseRows(tracked) {
   const hits = tracked.filter(t => !q || t.ex.name.toLowerCase().includes(q));
   if (!hits.length) return html`<p class="empty">Keine protokollierte Übung heisst so.</p>`;
   return hits.map(({ ex, sessions, last }) => html`<div class="item">
-    <a class="ex-link" href="#/analyse/uebung/${ex.id}"><span class="thumb">${store.thumb(ex.id) ? html`<img src="${store.thumb(ex.id)}" alt="" loading="lazy">` : icon('dumbbell')}</span>
+    <a class="ex-link" href="#/analyse/uebung/${ex.id}">${thumb(ex)}
       <span class="grow"><span class="t">${ex.name}</span><span class="s">${plural(sessions, 'Einheit', 'Einheiten')}, zuletzt ${ago(last)}</span></span></a>
     ${pinButton(ex, pinned.has(ex.id))}</div>`);
 }

@@ -1,7 +1,7 @@
 // Leistungsmessung im echten Chrome gegen eine Supabase-Attrappe mit erfundenen Daten (rund 16 Wochen Verlauf).
 // npm run bench [-- --root <Ordner>] [--cpu 4] [--runs 5] [--extra 1000]   --extra füllt die eigene Bibliothek mit zusätzlichen Übungen auf
 import path from 'node:path';
-import { launch } from '../tests/browser.mjs';
+import { launch, GPU } from '../tests/browser.mjs';
 import { serve } from './serve.mjs';
 import { demo } from './preview-demo.js';
 import { fakeSupabase } from '../tests/e2e/server.mjs';
@@ -9,7 +9,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ?
 const root = arg('root') && path.resolve(arg('root')), CPU = +arg('cpu', 4), RUNS = +arg('runs', 5), EXTRA = +arg('extra', 0), PORT = 8795;
 const data = demo(); delete data.format; delete data.version; data.app_state = [{ id: 'd0000000-0000-4000-8000-000000000900', current_week: 'A' }];
 for (let i = 0; i < EXTRA; i++) data.exercises.push({ ...data.exercises[i % 20], id: `d0000001-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `${data.exercises[i % 20].name} Variante ${i}` });
-const fake = fakeSupabase(data, { schema: 2 }), srv = await serve(PORT, root), b = await launch();
+const fake = fakeSupabase(data, { schema: 2 }), srv = await serve(PORT, root), b = await launch(GPU);
 const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: 'de-CH' });
 await ctx.route('https://*.supabase.co/**', fake.handle);
 const p = await ctx.newPage(), cdp = await ctx.newCDPSession(p), res = {};

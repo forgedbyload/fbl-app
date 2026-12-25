@@ -20,6 +20,7 @@ Schwarz, Weiss und neutrale Grautöne, dazu ein Akzent mit fester Bedeutung: **H
 | `--text`, `--ink` | #fafafa | #0a0a0a | Haupttext, primäre Taste, wichtigste Datenreihe |
 | `--bad` | #ff6b60 | #c4281c | Löschen und Fehler |
 | `--ahead` | #f59a3c | #b5520a | nur Vorausberechnetes: Vorschläge, Beitrag eines vorgeschlagenen Trainings, empfohlenes Programm, Prognosen |
+| `--muscle` | #f59a3c | #e8730c | arbeitende Muskeln auf der 3D-Figur, sonst nirgends |
 
 Ausgewertete Vergangenheit (geschätztes 1RM, Wochensummen) bleibt hell, auch wenn sie berechnet ist. Ändert man einen vorgeschlagenen Wert, wird er hell. Tasten und Navigation sind nie orange.
 
@@ -51,8 +52,14 @@ Jede Ansicht beginnt mit einer Aussage als Satz (`.say`), darunter steht das Bil
 - **Kurven** (`lifts.js`): gemeinsame Zeitachse, jede Übung auf eigener Nulllinie, gleicher Massstab für alle.
 - **Punktmatrix** (`musclemap.js`): Dichte zeigt den Anteil am Wochenziel, haarfeine Umrisse zeigen den Muskel auch ohne Punkte. Jeder Muskel ist eine beschriftete Taste.
 
+## Übungskatalog
+- Karten mit 3D-Figur auf `--surface`, zwei Spalten auf dem Telefon. Gerätevarianten derselben Übung teilen sich eine Karte, im Detail wechselt man das Gerät.
+- Suchfeld, Filtertaste und Schnellwahl bleiben beim Scrollen oben stehen. Gewählte Filter stehen vorne in der Schnellwahl und lassen sich dort entfernen.
+- Jede Filteroption nennt ihre Trefferzahl. Optionen ohne Treffer erscheinen nicht.
+- Orange auf der Figur zeigt den arbeitenden Muskel, Nebenmuskeln schwächer. Das ist die einzige Ausnahme zur Regel, dass Orange für Vorausberechnetes steht.
+
 ## Bewegung
-120 bis 220 ms, `cubic-bezier(.2,.8,.2,1)`, nur Transform und Deckkraft. Ausnahme ist die Punktmatrix, die in rund 520 ms zur neuen Dichte übergeht. Eine Eingabe wirkt sofort, die Animation läuft hinterher und blockiert nie. `prefers-reduced-motion` schaltet alles ab. Haptik ist einstellbar: kurz beim Satz-Haken, Muster am Pausenende.
+120 bis 220 ms, `cubic-bezier(.2,.8,.2,1)`, nur Transform und Deckkraft. Ausnahmen sind die Punktmatrix, die in rund 520 ms zur neuen Dichte übergeht, und die 3D-Figur, die eine Übung vorführt. Eine Eingabe wirkt sofort, die Animation läuft hinterher und blockiert nie. `prefers-reduced-motion` schaltet alles ab. Haptik ist einstellbar: kurz beim Satz-Haken, Muster am Pausenende.
 
 ## Sprache
 Kurz, konkret, Schweizer Rechtschreibung. Die Seite «So funktioniert dein Plan» und die Programmdetails dürfen ausführlicher erklären. Sonst gilt: Ein Erklärtext erscheint nur, wo sonst eine falsche Entscheidung droht. Begründungen stehen auf Nachfrage bereit.

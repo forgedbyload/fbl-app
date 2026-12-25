@@ -11,4 +11,6 @@ function installed() {
   const dirs = fs.existsSync(root) ? fs.readdirSync(root).filter(d => /^chromium_headless_shell-\d+$/.test(d)) : [];
   return dirs.sort((a, b) => b.split('-')[1] - a.split('-')[1]).map(d => path.join(root, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')).find(f => fs.existsSync(f));
 }
-export const launch = () => chromium.launch({ headless: true, executablePath: installed() });
+/** Mit Grafikkarte zeichnet der Browser die 3D-Figuren zügig, sonst rechnet er sie auf dem Prozessor. */
+export const GPU = ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'];
+export const launch = (args = []) => chromium.launch({ headless: true, executablePath: installed(), args });

@@ -1,7 +1,7 @@
 // Browser-Tests der ganzen App gegen eine Supabase-Attrappe. Aufruf: npm run build:sw && npm run test:e2e
 // Browser: siehe tests/browser.mjs. Alle Daten sind erfunden.
 import assert from 'node:assert/strict';
-import { launch } from '../browser.mjs';
+import { GPU, launch } from '../browser.mjs';
 import { serve } from '../../tools/serve.mjs';
 import { fakeSupabase } from './server.mjs';
 /** waitForFunction wartet bei asynchronen Bedingungen nicht auf «true»; deshalb hier selbst abfragen. */
@@ -28,11 +28,13 @@ function data() {
   return { exercises, sessions, set_log, training_log, app_state: [{ id: uuid(900), current_week: 'A' }] };
 }
 
-const PORT = 8791, server = await serve(PORT);
-const browser = await launch();
-let failed = 0;
+const PORT = 8791 + (process.argv[2] ? 1 + Math.floor(Math.random() * 60) : 0), server = await serve(PORT);
+const browser = await launch(GPU);
+let failed = 0, count = 0;
 async function scenario(name, schema, fn) {
-  if (process.argv[2] && !name.includes(process.argv[2])) return;
+  // Aufruf: run.mjs [Namensteil] oder run.mjs --part 1/3 (für parallele Läufe)
+  const part = process.argv[2] === '--part' && process.argv[3].split('/').map(Number);
+  if (part ? count++ % part[1] !== part[0] - 1 : process.argv[2] && !name.includes(process.argv[2])) return;
   const fake = fakeSupabase(data(), { schema }), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 380, height: 800 }, isMobile: true, hasTouch: true, locale: 'de-CH' });
   await ctx.route('https://*.supabase.co/**', fake.handle);
@@ -229,9 +231,14 @@ await scenario('Ziel setzen, Prognose sehen, auf dem zweiten Gerät abgleichen, 
 
 await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline', 2, async ({ page, fake, ctx, go, synced }) => {
   await page.evaluate(() => navigator.serviceWorker.ready); await page.waitForFunction(() => navigator.serviceWorker.controller);
-  await go('#/uebungen'); assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('assets/library')).length), 0, 'Bibliothek lädt nicht beim Start');
-  await page.click('[data-act=tab][data-k=lib]'); await page.waitForSelector('[data-act=lib]');
-  await page.fill('input[type=search]', 'goblet squat'); await page.waitForSelector('[data-act=lib] svg');
+  await go('#/heute'); assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').filter(r => /assets\/(library|figures)/.test(r.name)).length), 0, 'Bibliothek und Figuren laden nicht beim Start');
+  await go('#/uebungen'); await page.click('[data-act=tab][data-k=lib]'); await page.waitForSelector('.card');
+  const total = () => page.evaluate(() => parseInt(document.querySelector('.total').textContent.replace(/\D/g, ''), 10)), all = await total(); assert.ok(all > 600, 'Varianten sind zusammengefasst');
+  await page.click('.quick [data-k=chest]'); assert.ok(await total() < all); await page.click('[data-act=filter]'); await page.click('.facet [data-k=dumbbell]'); const n = parseInt(await page.textContent('.sheet [data-act=show]'), 10);
+  await page.click('.sheet [data-act=show]'); await page.waitForTimeout(300); assert.equal(await total(), n, 'Zahl im Filter entspricht der Liste'); assert.equal(await page.textContent('.find-b .num'), '2');
+  await page.click('[data-act=filter]'); await page.click('.sheet [data-act=reset]'); await page.click('.sheet [data-act=show]'); await page.waitForTimeout(300); assert.equal(await total(), all);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.waitForFunction(() => document.querySelectorAll('.card').length > 24); await page.evaluate(() => scrollTo(0, 0)); // Liste wächst nach
+  await page.fill('input[type=search]', 'goblet squat'); await page.waitForSelector('.card-mark');
   await page.locator('[data-act=lib]').first().click(); await page.click('.sheet [data-act=take]'); await page.waitForFunction(() => /uebungen\/0000/.test(location.hash)); // schon vorhanden, kein Duplikat
   assert.equal((await synced(), fake.T.exercises.size), 8);
   await go('#/uebungen'); await page.fill('input[type=search]', 'arnold press'); await page.locator('[data-act=lib]').first().click(); await page.waitForSelector('.steps li:nth-child(2)');
@@ -240,6 +247,21 @@ await scenario('Bibliothek: suchen, übernehmen, im Training ergänzen, offline'
   await ctx.setOffline(true); fake.offline = true; await go('#/heute'); await page.reload(); await page.click('[data-act=start]'); await page.waitForSelector('.dock-ok');
   await page.click('text=Übung hinzufügen'); await page.fill('.sheet input[type=search]', 'kurzhantel curl'); await page.locator('[data-act=pickLib]').first().click(); await page.click('.picker-foot [data-act=done]');
   await page.waitForFunction(() => document.querySelectorAll('.ex').length === 4); await ctx.setOffline(false); fake.offline = false;
+});
+
+await scenario('3D-Figur: drehen, anhalten, Gerät wechseln, eigene Datei hat Vorrang, ohne WebGL Ersatz', 2, async ({ page, ctx, go }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await go(`#/uebungen/${uuid(1)}`);
+  const image = () => page.evaluate(() => { const c = document.querySelector('ex-figure[data-live]').shadowRoot.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, lit = 0; for (let i = 0; i < d.length; i += 4) { h = (h * 31 + d[i]) | 0; if (d[i] > 90) lit++; } return { h, lit }; });
+  await page.waitForFunction(() => document.querySelector('ex-figure[data-live]')?.shadowRoot.querySelector('canvas')?.width > 100); await page.waitForTimeout(500);
+  const a = await image(); assert.ok(a.lit > 500, 'Figur ist gezeichnet'); assert.equal((await image()).h, a.h, 'steht bei reduzierter Bewegung');
+  const b = await page.locator('ex-figure[data-live]').boundingBox(); await page.mouse.move(b.x + 80, b.y + 120); await page.mouse.down(); await page.mouse.move(b.x + 220, b.y + 130, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200);
+  const c = await image(); assert.notEqual(c.h, a.h, 'gedreht'); await page.locator('ex-figure[data-live] button').click(); await page.waitForTimeout(400); assert.notEqual((await image()).h, c.h, 'spielt ab');
+  await go('#/uebungen'); await page.click('[data-act=tab][data-k=lib]'); await page.fill('input[type=search]', 'bankdrücken'); await page.locator('.card').first().click(); await page.waitForSelector('.sheet [data-act=variant]');
+  const t = await page.textContent('.sheet h2'); await page.locator('.sheet [data-act=variant][aria-pressed=false]').first().click(); assert.notEqual(await page.textContent('.sheet h2'), t); assert.equal(await page.locator('.sheet [data-act=variant][aria-pressed=true]').count(), 1);
+  await page.goBack(); await page.waitForTimeout(300);
+  await page.evaluate(async id => { const { store } = await import('./src/core/app-store.js'); store.saveSetting('own_media', [id]); }, uuid(1)); await go(`#/uebungen/${uuid(1)}`); await page.waitForSelector('.media:not(.fig)');
+  await ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...r) { return k === 'webgl2' ? null : g.call(this, k, ...r); }; });
+  await page.reload(); await go(`#/uebungen/${uuid(2)}`); await page.waitForSelector('.media:not(.fig)'); await go('#/uebungen'); await page.waitForSelector('ex-figure[data-none]');
 });
 
 await scenario('Supersatz, Aufwärmen, Ersetzen im laufenden Training', 2, async ({ page, go }) => {

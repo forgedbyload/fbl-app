@@ -2,10 +2,13 @@
 import { html, raw, render, icon, sheet, toast, settled } from './dom.js';
 import { store } from '../core/app-store.js';
 import { figure } from './figure.js';
-import { openLibrary, ready, owned, ownMatches, find, libRow, adopt } from './library.js';
+import './figures.js';
+import { openLibrary, ready, owned, ownMatches, find, libRow, adopt, haveSet } from './library.js';
 import { rackFor } from '../core/coach.js';
 import { fmt, parseDate, WEEKDAYS } from '../engine/util.js';
 import { PARAMS } from '../engine/params.js';
+import { countFilter, emptyFilter, facetCounts, matches } from '../engine/filter.js';
+import { applyQuick, filterBar, filterSheet } from './filtersheet.js';
 import { REGIONS } from '../engine/taxonomy.js';
 import { PROGRAMS } from '../engine/programs.js';
 
@@ -19,8 +22,7 @@ export const clock = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.roun
 export const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
 
 export function thumb(ex, act = '') {
-  const t = ex && store.thumb(ex.id), f = !t && ex && figure(ex);
-  const inner = t ? html`<img src="${t}" alt="" loading="lazy" decoding="async">` : f ? raw(f) : icon('dumbbell', 22);
+  const inner = ex ? html`<ex-figure data-ex="${ex.id}"></ex-figure>` : icon('dumbbell', 22);
   return act ? html`<button class="thumb" data-act="${act}" data-id="${ex.id}" aria-label="Ausführung von ${ex.name} zeigen">${inner}</button>` : html`<span class="thumb">${inner}</span>`;
 }
 export function setText(s, tracking) {
@@ -29,8 +31,12 @@ export function setText(s, tracking) {
   const w = s.weight ?? s.weight_kg;
   return w ? `${fmt(w)} × ${reps}` : `${reps} Wdh.`;
 }
-/** Grosse Ausführungsansicht: Medium aus dem Speicher, sonst schematische Figur. */
-export async function fillMedia(el, ex) {
+/** Grosse Ausführungsansicht: drehbare 3D-Figur, ohne passende Figur oder WebGL2 das gespeicherte Medium. */
+export function fillMedia(el, ex) {
+  el.classList.add('fig'); render(el, html`<ex-figure data-live data-ex="${ex.id}" label="${ex.name}"></ex-figure>`);
+  el.firstChild.addEventListener('nofigure', () => { if (el.isConnected) { el.classList.remove('fig'); ownMedia(el, ex); } }, { once: true });
+}
+async function ownMedia(el, ex) {
   const f = figure(ex);
   render(el, store.thumb(ex.id) ? html`<img class="blur" src="${store.thumb(ex.id)}" alt="">` : f ? raw(f) : html`<p class="note">Lädt …</p>`);
   const url = await store.media(ex.id);
@@ -48,13 +54,13 @@ export function showMedia(ex) {
 /** Übungsauswahl mit Suche und Filter. Rückgabe: Liste von IDs (leer bei Abbruch). */
 export function pickExercises({ title = 'Übungen hinzufügen', multi = true, exclude = [], suggested = [], mode = null } = {}) {
   return new Promise(res => {
-    let q = '', region = '', result = []; const sel = new Set();
+    let q = '', filter = emptyFilter(), result = []; const sel = new Set();
     const archived = store.setting('archived', []), pool = store.exercises().filter(e => !exclude.includes(e.id)), all = pool.filter(e => !archived.includes(e.id));
     const rows = () => {
       const also = q.length > 1 && ready() ? ownMatches(q) : new Set();
-      const fits = e => (!region || (e.body_regions || []).includes(region)) && (also.has(e.id) || q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
+      const have = haveSet(), fits = e => matches(e, filter, have) && (also.has(e.id) || q.split(/\s+/).every(w => e.name.toLowerCase().includes(w)));
       const hit = all.filter(fits), old = q.length > 1 ? pool.filter(e => archived.includes(e.id) && fits(e)) : [];
-      const sug = !q && !region ? suggested.map(s => ({ ...s, ex: store.exMap().get(s.exercise_id) })).filter(s => s.ex) : [];
+      const sug = !q && !countFilter(filter) ? suggested.map(s => ({ ...s, ex: store.exMap().get(s.exercise_id) })).filter(s => s.ex) : [];
       const row = (e, sub) => html`<button class="item" data-act="pick" data-id="${e.id}" aria-pressed="${sel.has(e.id)}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span>${sub ? html`<span class="s" style="display:block">${sub}</span>` : ''}</span>${sel.has(e.id) ? icon('check') : ''}</button>`;
       return html`${sug.length ? html`<h3 class="h2" style="margin-top:12px">Passende Alternativen</h3><div class="list">${sug.map(s => row(s.ex, s.text))}</div><h3 class="h2" style="margin-top:20px">Alle Übungen</h3>` : ''}
         ${hit.length ? html`<div class="list">${hit.filter(e => !mode || (e.dup_modes || []).includes(mode)).map(e => row(e))}${mode ? hit.filter(e => !(e.dup_modes || []).includes(mode)).map(e => row(e, 'Nicht für diesen Modus markiert')) : ''}</div>` : q ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`}${old.length ? html`<h3 class="h2" style="margin-top:20px">Archiviert</h3><div class="list">${old.map(e => row(e, 'Wird wieder in deine Liste aufgenommen'))}</div>` : ''}${library(hit.length + old.length)}`;
@@ -63,13 +69,14 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
     let failed = false;
     const refresh = () => { if (s?.body.isConnected) render(s.body.querySelector('.rows'), rows()); };
     const library = own => {
-      if (q.length < 2) return '';
+      if (q.length < 2 && !countFilter(filter)) return '';
       if (failed) return own ? '' : html`<p class="empty">Keine eigene Übung passt. Die Bibliothek ist offline noch nicht verfügbar.</p>`;
       if (!ready()) { openLibrary().then(refresh, () => { failed = true; refresh(); }); return ''; }
-      const mine = owned(), hit = find(q, { region, limit: 60 }).rows.filter(e => !mine.has(e.id)).slice(0, 15);
+      const mine = owned(), hit = find(q, { filter, limit: 60 }).rows.filter(e => !mine.has(e.id)).slice(0, 15);
       return hit.length ? html`<h3 class="h2" style="margin-top:20px">Aus der Bibliothek</h3><div class="list">${hit.map(e => libRow(e, { act: 'pickLib', mark: sel.has(`lib:${e.id}`) ? icon('check') : '' }))}</div>` : own ? '' : html`<p class="empty">Keine Übung passt zu dieser Suche.</p>`;
     };
     let s = null, busy = false;
+    const setFilter = f => { filter = f; render(s.body.querySelector('.picker-top'), filterBar(filter, q)); refresh(); };
     const finish = async ids => {
       if (busy) return;
       busy = true; const out = [];
@@ -84,12 +91,12 @@ export function pickExercises({ title = 'Übungen hinzufügen', multi = true, ex
     };
     s = sheet({
       title, className: 'tall', onClose: () => res(result),
-      content: html`<div class="picker-top"><input class="input" type="search" placeholder="Übung suchen" data-input="q" aria-label="Übung suchen">
-        <div class="chips scroll">${[['', 'Alle'], ...Object.entries(REGIONS)].map(([k, l]) => html`<button class="chip" data-act="region" data-k="${k}" aria-pressed="${k === ''}">${l}</button>`)}</div></div>
+      content: html`<div class="picker-top">${filterBar(filter, '')}</div>
         <div class="rows">${rows()}</div>${multi ? html`<div class="picker-foot"><button class="btn primary big" data-act="done" disabled>Auswählen</button></div>` : ''}`,
       handlers: {
         q: el => { q = el.value.toLowerCase().trim(); render(s.body.querySelector('.rows'), rows()); },
-        region: el => { region = el.dataset.k; s.body.querySelectorAll('[data-act=region]').forEach(b => b.setAttribute('aria-pressed', b === el)); render(s.body.querySelector('.rows'), rows()); },
+        quick: el => setFilter(applyQuick(filter, el)),
+        filter: () => openLibrary().then(m => filterSheet(filter, { onChange: setFilter, count: f => { const hit = m.searchLibrary(q, { limit: Infinity }), have = haveSet(); return { total: hit.filter(e => matches(e, f, have)).length, counts: facetCounts(hit, f, have) }; } }), () => toast('Die Filter brauchen einmal eine Internetverbindung.')),
         pick: el => {
           const id = el.dataset.id;
           if (!multi) { finish([id]); return; }
@@ -139,7 +146,7 @@ export function valueSheet({ ex, load, set, title, mode, onChange, onDone, doneL
         if (el.value && !(n >= 0 && n <= 500)) { toast('Bitte ein Gewicht zwischen 0 und 500 kg eingeben'); return; }
         onChange('weight', el.value ? n || null : null); setTimeout(() => render(s.body, view()), 150); // erst nach dem Tipp neu zeichnen, der das Feld verlassen hat
       },
-      done: () => { s.close(); onDone(); },
+      done: (el, e) => { s.close(); onDone(e); },
     },
   });
   s.body.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });

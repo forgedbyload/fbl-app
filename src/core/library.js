@@ -208,6 +208,9 @@ export function rankSubstitutes(e, list, { needs, limit = 12 } = {}) {
 }
 export const substitutesOf = (id, opts) => { const e = getEntry(id); return e ? rankSubstitutes(e, need().list, opts) : []; };
 
+/** Dieselbe Übung mit anderen Geräten, der Eintrag selbst eingeschlossen. */
+export const variantsOf = id => { const e = getEntry(id); return e ? need().list.filter(o => o.row === e.row) : []; };
+
 /** Eintrag zu einem Übungsnamen (Name oder Alias, ohne Raten) oder null. */
 export const matchExercise = name => { const l = need(); return l.byId.get(l.names.get(normalize(name))) || null; };
 

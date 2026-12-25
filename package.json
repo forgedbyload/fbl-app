@@ -19,6 +19,7 @@
     "studio": "node tools/studio/server.mjs",
     "test:preview": "node tests/e2e/preview.mjs",
     "bench": "node tools/bench.mjs",
+    "build:figures": "node tools/figures/build.mjs",
     "build:library": "node tools/library/build.mjs"
   },
   "devDependencies": {

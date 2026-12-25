@@ -18,7 +18,10 @@ Auswahl, Klassifizierung und Anleitungen sind für dieses Projekt neu geschriebe
 | [wger](https://github.com/wger-project/wger) | Creative Commons je Eintrag, überwiegend CC BY-SA | Die Weitergabe unter gleichen Bedingungen passt schlecht zu einer kommerziellen App. |
 | [everkinetic](https://github.com/everkinetic/data) | CC BY-SA 4.0 | Gleicher Grund wie bei wger. |
 
-Die Bibliothek enthält keine Medien.
+Jede Übung hat eine 3D-Figur ([animation.md](animation.md)). Neue Einträge brauchen eine Bewegung in `tools/figures/moves/`, sonst schlägt ein Test fehl.
+
+## Katalog und Filter
+`src/engine/filter.js` leitet aus jedem Eintrag Muskel, Gerät, Bewegung, Art und Anspruch ab. Innerhalb eines Merkmals genügt ein Treffer, zwischen den Merkmalen müssen alle passen. Dieselben Filter gelten für die eigene Liste und die Übungsauswahl. Der Katalog fasst Einträge derselben Zeile zu einer Karte zusammen (`groupRows`).
 
 ## Aufbau
 
@@ -44,6 +47,7 @@ Die ID eines Eintrags entsteht aus dem englischen Namen. `ids.json` hält alle v
 | `searchLibrary(text, { group, needs, pattern, limit })` | sortierte Treffer, `needs` ist die vorhandene Ausrüstung |
 | `details(id)` | Anleitung, Quelle und Lizenz (asynchron) |
 | `substitutesOf(id, { needs, limit })` | ähnliche Übungen |
+| `variantsOf(id)` | dieselbe Übung mit anderen Geräten |
 | `matchExercise(name)` | Eintrag zu einem Namen oder Alias, ohne Raten |
 | `toExercise(eintrag, { lang })` | vollständige Zeile für die Tabelle `exercises` mit `meta.library_id` |
 | `makeIndex(liste)`, `search(index, text, optionen)` | dieselbe Suche für die eigene Übungsliste |

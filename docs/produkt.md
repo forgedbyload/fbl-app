@@ -20,7 +20,7 @@ Die Analyse hat vier Ansichten. Der **Überblick** zeigt den Jahresring, die per
 | **Plan** | Wochen A und B mit festen Wochentagen, Vorlagen, Archiv, geplante Sätze pro Muskel |
 | **Zeitplaner** | 10 bis 120 Minuten, ganze Woche berücksichtigt, Übungen fixieren, tauschen oder ausschliessen, Begründung auf Wunsch |
 | **Analyse** | Jahresring, Ziele, Kurven aller Übungen, Punktmatrix der Muskeln, Trainingsverlauf mit Korrektur |
-| **Übungen** | eigene Liste und Bibliothek mit 1054 Einträgen, Anleitungen, ähnliche Übungen, eigene Medien |
+| **Übungen** | eigene Liste und Katalog mit 1054 Einträgen, drehbare 3D-Figur je Übung, Filter nach Muskel, Gerät, Bewegung, Art und Anspruch, Anleitungen, ähnliche Übungen, eigene Medien |
 | **Einstellungen** | Darstellung, Verhalten im Training, Geräte und Gewichte, Trainingslogik, Export und Import |
 
 ## Trainingskonzept

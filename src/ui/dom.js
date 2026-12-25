@@ -107,7 +107,7 @@ export function confirmSheet({ title, text, confirm, danger = false, cancel = 'A
 }
 
 const P = {
-  close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
+  close: 'M6 6l12 12M18 6L6 18', filter: 'M4 7h16M7 12h10M10 17h4', back: 'M15 5l-7 7 7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5',
   more: 'M12 5.5v.01M12 12v.01M12 18.5v.01', play: 'M8 5.5v13l10.5-6.5z', today: 'M4 12.5L12 5l8 7.5M6.5 10.5V19h11v-8.5',
   plan: 'M5 6.5h14v13H5zM5 10.5h14M9 4v4M15 4v4', chart: 'M4.5 19.5h15M6.5 15.5l4-5 3.5 3 4.5-7', dumbbell: 'M3.5 10v4M6.5 7.5v9M6.5 12h11M17.5 7.5v9M20.5 10v4',
   search: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20', pin: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7', lock: 'M7 11h10v8H7zM9 11V8a3 3 0 016 0v3',

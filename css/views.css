@@ -99,3 +99,19 @@ summary::after { content: ''; width: 8px; height: 8px; border-right: 1.75px soli
 
 /* Sehr lange Wörter dürfen die Seite nicht verbreitern */
 .item .t, .plan-row .t, .ed-row b, .gen-main b, .ex-head h2 { overflow-wrap: anywhere; }
+
+/* Übungskatalog und 3D-Figuren */
+.media.fig { background: var(--surface); } .thumb ex-figure { color: var(--faint); } ex-figure[data-none] { display: grid; place-items: center; }
+.finder, .find { position: relative; } .finder { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 calc(-1 * var(--pad)); padding: calc(var(--s2) + var(--safe-t)) var(--pad) var(--s2); display: grid; gap: var(--s2); }
+.find { display: flex; gap: var(--s2); min-width: 0; } .find .input { flex: 1; min-width: 0; } .find-b { flex: none; min-width: 50px; padding: 0 13px; background: var(--surface); } .sheet .find-b { background: var(--track); } .find-b .num { font-size: 15px; }
+.picker-top .chips, .finder .chips { min-width: 0; } .quick .chip { display: inline-flex; align-items: center; gap: 6px; }
+.total { margin: var(--s2) 0 var(--s3); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--s5) var(--s3); }
+@media (max-width: 359px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card { display: block; text-align: left; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 230px; transition: transform .12s var(--ease); } .card:active { transform: scale(.98); }
+.card-fig { display: block; position: relative; aspect-ratio: 1; border-radius: var(--r-m); background: var(--surface); overflow: hidden; color: var(--faint); }
+.card-mark { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
+.card-t, .card-s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .card-t { margin-top: var(--s2); font-weight: 500; font-size: 15px; line-height: 1.3; hyphens: auto; overflow-wrap: anywhere; } .card-s { font-size: 13px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.facet { margin-bottom: var(--s5); } .facet .label { margin-bottom: var(--s2); } .facet .chip { display: inline-flex; align-items: center; gap: 7px; } .chip-n { font-weight: 400; font-size: 13px; opacity: .6; }
+.lib-info .steps { margin-top: var(--s4); }
+.small-media .thumb { width: 100%; height: 100%; border-radius: 0; } .small-media .thumb ex-figure { width: 180px; justify-self: center; }

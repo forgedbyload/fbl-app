@@ -2,6 +2,8 @@
 
 24.12.2026. Die App ist seit diesem Tag veröffentlicht, die produktive Datenbank läuft seither mit den Migrationen 002 und 004. Migration 005 für mehrere Konten läuft seit dem gleichen Tag. 006 und 007 folgten am selben Tag, 67 Animationen liegen im Dateispeicher (8,6 statt 67 MB). Die Originale stehen zusätzlich noch in `gif_base64`.
 
+Am 25.12.2026 kamen die 3D-Figuren für alle 1054 Bibliothekseinträge und der neue Übungskatalog mit Filtern dazu.
+
 ## Prüfstand
 «Geprüft» heisst: im Browser oder mit echten Daten nachgewiesen. Automatische Tests allein genügen dafür nicht.
 
@@ -38,8 +40,8 @@
 ### Teilweise umgesetzt
 | Funktion | Stand |
 |---|---|
-| Übungsanimationen | 67 von 78 Übungen haben ein GIF mit ungeklärten Rechten, 43 davon mit sichtbarem Wasserzeichen, Logo oder Text. Für bestimmte Bewegungen zeichnet die App eine schematische Figur. Bibliothekseinträge haben Anleitungen, meist aber keine Animation. |
-| Eigene Animationen | Prototyp mit zehn Übungen, nicht in der App. Empfehlung in [animation.md](animation.md). |
+| 3D-Figuren | Alle 1054 Bibliothekseinträge haben eine drehbare Figur, Dehnungen meist als feste Haltung. Der Bau prüft Griffe, Gelenkwinkel, Bodenkontakt und Durchdringungen, dazu wurden alle Standbilder auf Kontaktbögen angesehen. Die Bewegungen stammen überwiegend aus Fachwissen und den Bibliothekstexten, nur einzelne wurden im Internet nachgeschlagen. Eine Fachperson hat sie nicht abgenommen. Leistung und Bedienung auf einem echten Telefon sind ungeprüft. |
+| Bisherige GIFs | 67 GIFs mit ungeklärten Rechten liegen weiterhin im Dateispeicher und in der Datenbank. Die App zeigt sie nur noch, wenn eine Übung keiner Figur zugeordnet ist, WebGL2 fehlt oder jemand für eine Übung die eigene Datei wählt. |
 | Körpergewichtsübungen | Wiederholungen und Zusatzgewicht werden erfasst, das Körpergewicht selbst fliesst nicht ein. |
 
 ### Nicht umgesetzt
@@ -81,12 +83,14 @@ Die neue Analyse wurde am 24.12.2026 auf einem ausgelasteten Rechner geprüft, d
 
 Am 25.12.2026 wurde die Zahlenformatierung beschleunigt: `fmt()` verwendet den Formatierer wieder, statt ihn bei jedem Aufruf neu aufzubauen (1.3 statt 66 µs pro Aufruf). Abwechselnd mit der Fassung davor gemessen (Median aus acht Läufen, CPU 4x) sank die Zeit bis zum gezeichneten Bild beim Plan von 178 auf 120 ms, bei den Muskeln von 459 auf 317 ms und bei Heute von 150 auf 112 ms.
 
+Mit den 3D-Figuren wurde am 25.12.2026 abwechselnd mit der Fassung davor gemessen (je zwei Durchgänge, CPU 4x, ausgelasteter Rechner). Der Trainingsstart lag bei 963 und 865 ms, davor bei 991 und 1932 ms. Die übrigen Werte streuten stark und zeigten keine Verlangsamung. `npm run bench` verwendet seither die Grafikkarte, weil die Figuren sonst auf dem gebremsten Prozessor gezeichnet würden. Die Figuren brauchen beim ersten Laden komprimiert rund 0.8 MB und werden erst geholt, wenn eine Figur sichtbar wird oder ein Training läuft. Im Katalog dauert eine Sucheingabe bei CPU 4x etwa 45 bis 110 ms. Beim Scrollen liegt der Median bei rund 24 ms je Bild, einzelne Bilder brauchen beim ersten Zeichnen neuer Figuren deutlich länger.
+
 Gegenüber der ursprünglichen App, gemessen in Phase 1 mit den echten Daten (380 × 800, CPU 4x): Neustart 1.02–1.13 s statt 2.20–2.28 s, 263 kB statt 830 kB pro Start, Neustart ohne Internet in 1.2 s statt Fehlschlag.
 
 ## Tests
-`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 25 Abläufe in Chromium gegen eine Supabase-Attrappe durch, `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
+`npm test` prüft Logik, Abgleich, Export, Bibliothek, Media Studio und Migrationen. `npm run test:e2e` spielt 26 Abläufe in Chromium gegen eine Supabase-Attrappe durch (mit `node tests/e2e/run.mjs --part 1/3` bis `3/3` gleichzeitig in Teilen), `npm run test:preview` die Trennung der Vorschau. `node tests/sim/report.mjs` zeigt die Trainingssimulation. `docs/bilder/` enthält Vergleichsbilder vor und nach der Neugestaltung.
 
-Stand 24.12.2026: 219 Tests, 25 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
+Stand 25.12.2026: 227 Tests, 26 Browser-Abläufe und der Vorschau-Test bestehen. Die Hilfsfunktion, die im Browser-Test auf das Ende des Abgleichs wartet, kehrte bis zur Prüfung zu früh zurück. Sie ist korrigiert, alle Abläufe bestehen auch damit.
 
 Browser-Skripte starten nur über `tests/browser.mjs`. Das installierte Chrome löst bei jedem frischen Profil eine fehlgeschlagene Windows-Anmeldung aus und führte am 24.12.2026 achtmal zur Kontosperre.
 
@@ -123,6 +127,6 @@ Ein unbekannter Rechtestatus im Media Studio ergibt jetzt Fehler 400 statt 500. 
 ## Fahrplan
 1. App auf dem Telefon nutzen und Rückmeldungen einarbeiten, dabei Installation, Ton bei gesperrtem Bildschirm und TalkBack prüfen
 2. Original-GIFs aus der Datenbank entfernen (Migration 003), sobald eine Sicherung bestätigt ist. Das lässt sich nicht rückgängig machen.
-3. GIFs mit ungeklärten Rechten ersetzen: eigene Aufnahmen über das Media Studio oder eigene Animationen
+3. Bewegungen der 3D-Figuren im Alltag gegenprüfen und korrigieren (`tools/figures/moves/`), danach die 67 GIFs mit ungeklärten Rechten aus dem Speicher entfernen
 4. Metadaten der tatsächlich genutzten Bibliotheksübungen durchsehen
 5. Bei Bedarf: Körpergewicht erfassen, Android-Paket

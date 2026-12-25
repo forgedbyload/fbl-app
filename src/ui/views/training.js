@@ -8,9 +8,10 @@ import { recommendFor, rackFor, substitutes } from '../../core/coach.js';
 import { LOADS, loadFactor } from '../../engine/taxonomy.js';
 import { fmt } from '../../engine/util.js';
 
-let off = [], root, recs, just = null, hold = null, lastTap = 0, viaPointer = false;
+let off = [], root, recs, just = null, hold = null, lastTap = -1e6, viaPointer = false;
 // Nach einem Satz rückt sofort der nächste unter den Finger: ein Doppeltipp darf ihn nicht mitbuchen.
-const doubled = () => Date.now() - lastTap < 500;
+// Zeitpunkt des Tippens statt der Verarbeitung: Stockt das Gerät kurz, zählt ein Doppeltipp trotzdem als einer
+const doubled = e => (e?.timeStamp ?? performance.now()) - lastTap < 500;
 const D = () => A.active.draft;
 const ex = it => store.exMap().get(it.exercise_id);
 const patch = (el, h) => { const s = String(h); if (el && el._h !== s) { el._h = s; el.innerHTML = s; } };
@@ -161,7 +162,7 @@ function openValues(it, s) {
   valueSheet({
     ex: ex(it), load: it.load, set: s, mode: D().mode, title: ex(it).name,
     onChange: (f, v) => A.editSet(it, s, f, v),
-    onDone: s.done ? null : () => { if (doubled()) return; lastTap = Date.now(); if (A.completeSet(it, s)) scrollToNext(); },
+    onDone: s.done ? null : e => { if (doubled(e)) return; lastTap = performance.now(); if (A.completeSet(it, s)) scrollToNext(); },
   });
 }
 const menu = items => html`<div class="menu">${items.filter(Boolean).map(([act, label, cls]) => html`<button data-act="${act}" class="${cls || ''}">${label}</button>`)}</div>`;
@@ -170,9 +171,9 @@ const H = {
   leave: () => go('heute'),
   media: el => showMedia(store.exMap().get(el.dataset.id)),
   edit: el => { const { it, s } = find(el); openValues(it, s); },
-  done: el => { if (doubled()) return; const { it, s } = find(el), keys = el.matches(':focus-visible') && el.closest('.dock'); just = s.id; if (A.completeSet(it, s)) { lastTap = Date.now(); scrollToNext(); if (keys) root.querySelector('.dock-ok')?.focus(); } else openValues(it, s); },
+  done: (el, e) => { if (doubled(e)) return; const { it, s } = find(el), keys = el.matches(':focus-visible') && el.closest('.dock'); just = s.id; if (A.completeSet(it, s)) { lastTap = performance.now(); scrollToNext(); if (keys) root.querySelector('.dock-ok')?.focus(); } else openValues(it, s); },
   why: el => { const { it } = find(el); it.why = !it.why; A.active.save(); },
-  reopen: el => { if (doubled()) return; const { it, s } = find(el); A.reopenSet(it, s); },
+  reopen: (el, e) => { if (doubled(e)) return; const { it, s } = find(el); A.reopenSet(it, s); },
   rir: el => { const { it, s } = find(el); const keys = el.matches(':focus-visible'); A.editSet(it, s, 'rir', +el.dataset.v); if (keys) root.querySelector('.dock-ok')?.focus(); },
   addSet: el => { const { it } = find(el); W.addSet(it); A.renumber(it); A.active.save(); },
   useRec: el => {

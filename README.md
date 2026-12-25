@@ -24,6 +24,6 @@ npm run backup       # vollständiges Backup nach backups/ (liest .env)
 | [algorithmus.md](docs/algorithmus.md) | Trainingslogik, Quellen, Parameter |
 | [bibliothek.md](docs/bibliothek.md) | Übungsbibliothek |
 | [medien.md](docs/medien.md) | Animationen, Media Studio, Lizenzen |
-| [animation.md](docs/animation.md) | Machbarkeit eigener Animationen |
+| [animation.md](docs/animation.md) | 3D-Figuren der Übungen: Aufbau, Bewegungen, Rechte |
 | [datenbank.md](docs/datenbank.md) | Schema, Migration, Sicherung |
 | [deployment.md](docs/deployment.md) | Vorschau, Veröffentlichen, Rückweg |

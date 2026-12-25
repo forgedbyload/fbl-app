@@ -1,8 +1,8 @@
 // Service Worker: komplette App aus dem Cache, Aktualisierung nur nach Zustimmung.
 // VERSION und FILES werden von tools/sw-manifest.mjs erzeugt (npm run build:sw); ein Test prüft die Aktualität.
 /* manifest:start */
-const VERSION = 'bfb7ca280d';
-const LIBRARY = '7105ca7e40';
+const VERSION = '4fc309824e';
+const LIBRARY = '6ae3bb9272';
 const FILES = [
   "assets/fonts/inter.woff2",
   "assets/icons/apple-touch-180.png",
@@ -23,6 +23,7 @@ const FILES = [
   "src/core/app-store.js",
   "src/core/coach.js",
   "src/core/export.js",
+  "src/core/figures.js",
   "src/core/idb.js",
   "src/core/library.js",
   "src/core/starter.js",
@@ -32,13 +33,16 @@ const FILES = [
   "src/engine/curves.js",
   "src/engine/duration.js",
   "src/engine/explain.js",
+  "src/engine/filter.js",
   "src/engine/forecast.js",
   "src/engine/history.js",
   "src/engine/params.js",
   "src/engine/planner.js",
+  "src/engine/pose.js",
   "src/engine/programs.js",
   "src/engine/progress.js",
   "src/engine/progression.js",
+  "src/engine/props.js",
   "src/engine/taxonomy.js",
   "src/engine/util.js",
   "src/engine/volume.js",
@@ -50,6 +54,8 @@ const FILES = [
   "src/ui/common.js",
   "src/ui/dom.js",
   "src/ui/figure.js",
+  "src/ui/figures.js",
+  "src/ui/filtersheet.js",
   "src/ui/goals.js",
   "src/ui/library.js",
   "src/ui/lifts.js",
@@ -57,6 +63,7 @@ const FILES = [
   "src/ui/musclepaths.js",
   "src/ui/planview.js",
   "src/ui/ring.js",
+  "src/ui/stage3d.js",
   "src/ui/views/auswertung.js",
   "src/ui/views/einstellungen.js",
   "src/ui/views/generator.js",
@@ -81,7 +88,7 @@ self.addEventListener('message', e => { if (e.data === 'skip') self.skipWaiting(
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // Supabase nie zwischenspeichern
-  if (/\/assets\/library\/[^/]+\.json$/.test(u.pathname)) {
+  if (/\/assets\/(library|figures)\/[^/]+\.(json|bin)$/.test(u.pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(LIB), hit = await c.match(e.request, { ignoreSearch: true });
       if (hit) return hit;

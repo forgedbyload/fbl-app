@@ -4,47 +4,75 @@ import { store } from '../../core/app-store.js';
 import { uid } from '../../core/workout.js';
 import { setsOf } from '../../core/coach.js';
 import { fmt } from '../../engine/util.js';
-import { MODES, go, thumb, fillMedia, plural } from '../common.js';
+import { MODES, go, redirect, thumb, fillMedia, plural } from '../common.js';
+import { applyQuick, filterBar, filterSheet } from '../filtersheet.js';
+import { countFilter, emptyFilter, facetCounts, matches } from '../../engine/filter.js';
 import { editNote } from './training.js';
 import { active } from '../active.js';
-import { openLibrary, ready, offlineNote, owned, ownMatches, find, libRow, libSheet, instructionsFor, more, inList } from '../library.js';
+import { openLibrary, ready, offlineNote, owned, ownMatches, catalog, haveSet, libCard, libSheet, libraryId, instructionsFor, more } from '../library.js';
 import { GROUPS, REGIONS, PATTERNS, MUSCLES, LOADS, NEEDS, NEEDS_MORE, TRACKING, resolveMeta } from '../../engine/taxonomy.js';
 
-let root, off, q = '', region = '', cur = null, tab = 'mine', onlyMine = false, limit = 40;
-const archived = () => store.setting('archived', []);
+let root, off, q = '', filter = emptyFilter(), cur = null, tab = 'mine', limit = 0, grow = null;
+const PAGE = 24, archived = () => store.setting('archived', []);
 const CATS = [
   ['Ganzkörper und Kombinationen', r => r.length > 1], ['Brust', r => r[0] === 'chest'], ['Rücken', r => r[0] === 'back'], ['Schultern', r => r[0] === 'shoulders'],
   ['Arme', r => r[0] === 'arms'], ['Beine', r => r[0] === 'legs'], ['Core', r => r[0] === 'core'], ['Mobilität', r => r[0] === 'mobility'], ['Ohne Zuordnung', () => true],
 ];
-const libFailed = () => { if (tab === 'lib' && root.isConnected) render(root.querySelector('#rows'), offlineNote); };
-function libRows() {
-  if (!ready()) { openLibrary().then(() => { if (tab === 'lib' && !cur.length && root.isConnected) render(root.querySelector('#rows'), rows()); }, libFailed); return html`<p class="note" style="padding-top:24px">Bibliothek wird geladen …</p>`; }
-  const mine = owned(), { rows: hit, total } = find(q, { region, mine: onlyMine, limit });
-  return html`<div class="row-head" style="margin-top:16px"><span class="note">${plural(total, 'Übung', 'Übungen')}</span><button class="link small" data-act="onlyMine" aria-pressed="${onlyMine}">${onlyMine ? 'Alle Geräte zeigen' : 'Nur mit meinen Geräten'}</button></div>
-    ${hit.length ? html`<div class="list">${hit.map(e => libRow(e, { mark: mine.has(e.id) ? inList : '' }))}</div>${more(hit.length, total)}` : html`<p class="empty"><strong>Nichts gefunden</strong>Prüfe die Schreibweise oder lege die Übung mit dem Plus selbst an.</p>`}`;
+/** Lädt die Bibliothek und zeichnet danach neu, falls die Ansicht noch dieselbe ist. */
+const whenReady = t => openLibrary().then(() => { if (tab === t && !cur.length && root.isConnected) fill(); }, () => { if (t === 'lib' && tab === t && root.isConnected) render(root.querySelector('#rows'), offlineNote); });
+// Meine Übungen
+const ownPool = () => { const gone = new Set(archived()); return store.exercises().filter(e => !gone.has(e.id)); };
+function ownHits() {
+  if (q.length > 1 && !ready()) whenReady('mine');
+  const also = q.length > 1 && ready() ? ownMatches(q) : new Set(), words = q.split(/\s+/);
+  return ownPool().filter(e => also.has(e.id) || words.every(w => e.name.toLowerCase().includes(w)));
 }
-function rows() {
-  if (tab === 'lib') return libRows();
-  if (q.length > 1 && !ready()) openLibrary().then(() => { if (tab === 'mine' && q && !cur.length && root.isConnected) render(root.querySelector('#rows'), rows()); }, () => {});
-  const also = q.length > 1 && ready() ? ownMatches(q) : new Set();
-  const all = store.exercises().filter(e => !archived().includes(e.id) && (!region || (e.body_regions || []).includes(region)) && (also.has(e.id) || q.split(/\s+/).every(w => e.name.toLowerCase().includes(w))));
+const ownRow = e => html`<a class="item" href="#/uebungen/${e.id}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span><span class="s" style="display:block">${e.m.mobility ? 'Mobilität' : e.m.primary.map(g => GROUPS[g]).join(', ') || 'Ohne Muskelzuordnung'}</span></span>${e.week_assignment?.length ? html`<span class="muted small">${[...e.week_assignment].sort().join(' + ')}</span>` : ''}</a>`;
+function ownList() {
+  const have = haveSet(), all = ownHits().filter(e => matches(e, filter, have));
   if (!all.length) return html`<p class="empty"><strong>Keine eigene Übung gefunden</strong>Die Bibliothek enthält über tausend weitere.</p><button class="btn" data-act="tab" data-k="lib">In der Bibliothek suchen</button>`;
-  const item = e => html`<a class="item" href="#/uebungen/${e.id}">${thumb(e)}<span class="grow"><span class="t">${e.name}</span><span class="s" style="display:block">${e.m.mobility ? 'Mobilität' : e.m.primary.map(g => GROUPS[g]).join(', ') || 'Ohne Muskelzuordnung'}</span></span>${e.week_assignment?.length ? html`<span class="muted small">${[...e.week_assignment].sort().join(' + ')}</span>` : ''}</a>`;
-  if (q || region) return html`<div class="list">${all.slice(0, limit).map(item)}</div>${more(limit, all.length)}`;
+  if (q || countFilter(filter)) return html`<div class="list" style="margin-top:12px">${all.slice(0, limit).map(ownRow)}</div>${more(limit, all.length)}`;
   const seen = new Set(); let left = Math.max(limit, 120); // lange Listen in Portionen, damit die Ansicht sofort da ist
   const max = left;
   return html`${CATS.map(([l, test]) => {
     const full = all.filter(e => !seen.has(e.id) && test(e.body_regions || [])), g = full.slice(0, left); full.forEach(e => seen.add(e.id)); left -= g.length;
-    return g.length ? html`<section class="block"><h2>${l}</h2><div class="list">${g.map(item)}</div></section>` : '';
+    return g.length ? html`<section class="block"><h2>${l}</h2><div class="list">${g.map(ownRow)}</div></section>` : '';
   })}${more(max, all.length)}`;
 }
+// Bibliothek: Karten, die beim Scrollen nachwachsen
+let groups = [], mine = new Map();
+function libGrid() {
+  if (!ready()) { whenReady('lib'); return html`<p class="note" style="padding-top:24px">Bibliothek wird geladen …</p>`; }
+  groups = catalog(q, filter).groups; mine = owned();
+  if (!groups.length) return html`<p class="empty"><strong>Nichts gefunden</strong>${countFilter(filter) ? 'Mit weniger Filtern gibt es mehr Treffer.' : 'Prüfe die Schreibweise oder lege die Übung mit dem Plus selbst an.'}</p>${countFilter(filter) ? html`<button class="btn" data-act="clear">Filter zurücksetzen</button>` : ''}`;
+  return html`<p class="note total" role="status">${plural(groups.length, 'Übung', 'Übungen')}</p><div class="cards">${groups.slice(0, limit).map(g => libCard(g, mine))}</div><i class="end"></i>`;
+}
+/** Hängt weitere Karten an, ohne die vorhandenen neu zu zeichnen. */
+function extend() {
+  if (tab !== 'lib' || limit >= groups.length || !root.isConnected) return;
+  const box = root.querySelector('.cards'), t = document.createElement('template'); if (!box) return;
+  t.innerHTML = String(html`${groups.slice(limit, limit + PAGE).map(g => libCard(g, mine))}`); limit += PAGE; box.append(t.content);
+  const end = root.querySelector('.end'); grow.unobserve(end); if (limit < groups.length) grow.observe(end);
+}
+function fill() {
+  grow?.disconnect(); limit ||= PAGE;
+  render(root.querySelector('#rows'), tab === 'lib' ? libGrid() : ownList());
+  const end = root.querySelector('.end'); if (end) { grow = new IntersectionObserver(l => l.some(x => x.isIntersecting) && extend(), { rootMargin: '1400px' }); grow.observe(end); }
+}
+const top = () => { limit = PAGE; const y = root.querySelector('.finder').offsetTop; fill(); if (scrollY > y) scrollTo(0, y); };
+function setFilter(f) { filter = f; const box = root.querySelector('.finder'); render(box, filterBar(filter, q)); top(); }
 function list() {
   render(root, html`<header class="top"><h1>Übungen</h1><a class="icon-btn" href="#/uebungen/neu" aria-label="Neue Übung">${icon('plus')}</a></header>
-    <div class="seg" style="margin-bottom:12px">${[['mine', 'Meine'], ['lib', 'Bibliothek']].map(([k, l]) => html`<button data-act="tab" data-k="${k}" aria-pressed="${tab === k}">${l}</button>`)}</div>
-    <input class="input" type="search" placeholder="Übung suchen" aria-label="Übung suchen" data-input="q" value="${q}">
-    <div class="chips scroll" style="margin-top:12px">${[['', 'Alle'], ...Object.entries(REGIONS)].map(([k, l]) => html`<button class="chip" data-act="region" data-k="${k}" aria-pressed="${String(k === region)}">${l}</button>`)}</div>
-    <div id="rows">${rows()}</div>${tab === 'mine' && archived().length ? html`<button class="link small" data-act="archive">Archivierte Übungen (${archived().length})</button>` : ''}`);
+    <div class="seg" style="margin-bottom:4px">${[['mine', 'Meine'], ['lib', 'Bibliothek']].map(([k, l]) => html`<button data-act="tab" data-k="${k}" aria-pressed="${tab === k}">${l}</button>`)}</div>
+    <div class="finder">${filterBar(filter, q)}</div>
+    <div id="rows"></div>${tab === 'mine' && archived().length ? html`<button class="link small" data-act="archive">Archivierte Übungen (${archived().length})</button>` : ''}`);
+  fill();
 }
+const openFilter = () => {
+  const own = () => { const pool = ownHits(), have = haveSet(); return f => ({ total: pool.filter(e => matches(e, f, have)).length, counts: facetCounts(pool, f, have) }); };
+  const show = count => filterSheet(filter, { count, onChange: setFilter });
+  if (tab === 'mine') show(own()); else openLibrary().then(() => show(f => { const c = catalog(q, f); return { total: c.groups.length, counts: c.counts() }; }), () => toast('Die Bibliothek ist offline noch nicht verfügbar.'));
+};
 function detail(id) {
   const e = store.exMap().get(id);
   if (!e) { redirect('uebungen'); return; }
@@ -80,7 +108,8 @@ function drawForm() {
   render(root, html`<header class="top sub"><button class="icon-btn" data-act="back" aria-label="Zurück">${icon('back')}</button><h1>${form.isNew ? 'Neue Übung' : 'Übung bearbeiten'}</h1></header>
     <div class="stack loose">
     <label class="field"><span>Name</span><input class="input" data-input="name" value="${e.name}" placeholder="Zum Beispiel DB Romanian Deadlift" autocomplete="off"></label>
-    <div class="field"><span>Ausführung (Video, GIF oder Bild, höchstens 3 MB)</span><div class="media small-media">${form.media?.mime.startsWith('video/') ? html`<video src="data:${form.media.mime};base64,${form.media.data}" muted loop autoplay playsinline></video>` : form.media ? html`<img src="data:${form.media.mime};base64,${form.media.data}" alt="Vorschau">` : store.thumb(e.id) ? html`<img src="${store.thumb(e.id)}" alt="">` : html`<p class="note">Ohne Datei zeigt die App nach Möglichkeit eine schematische Figur.</p>`}</div>
+    <div class="field"><span>Ausführung (Video, GIF oder Bild, höchstens 3 MB)</span><div class="media small-media">${form.media?.mime.startsWith('video/') ? html`<video src="data:${form.media.mime};base64,${form.media.data}" muted loop autoplay playsinline></video>` : form.media ? html`<img src="data:${form.media.mime};base64,${form.media.data}" alt="Vorschau">` : form.isNew ? html`<p class="note">Ohne Datei zeigt die App nach Möglichkeit eine 3D-Figur.</p>` : thumb(e)}</div>
+      ${store.setting('own_media', []).includes(e.id) ? html`<button type="button" class="link small" data-act="ownFile">Statt der eigenen Datei die 3D-Figur zeigen</button>` : ''}
       <label class="btn">Datei auswählen<input type="file" accept="image/gif,image/webp,image/png,image/jpeg,image/avif,video/webm,video/mp4" data-change="file" hidden></label></div>
     <div class="field"><span>Hauptmuskeln (zählen als ganzer Satz)</span>${chips('primary', GROUPS, meta.primary)}</div>
     <div class="field"><span>Nebenmuskeln (zählen als halber Satz)</span>${chips('secondary', GROUPS, meta.secondary)}</div>
@@ -116,12 +145,12 @@ async function readMedia(file) {
   return { mime: file.type, data: await b64(file), thumb: c.toDataURL('image/webp', .75) };
 }
 const H = {
-  tab: el => { tab = el.dataset.k; limit = 40; list(); },
-  onlyMine: () => { onlyMine = !onlyMine; limit = 40; list(); },
-  libMore: () => { limit = Math.max(limit, tab === 'mine' && !q && !region ? 120 : 0) + 60; render(root.querySelector('#rows'), rows()); },
+  tab: el => { tab = el.dataset.k; limit = PAGE; list(); },
+  filter: openFilter, clear: () => setFilter(emptyFilter()), quick: el => { const x = root.querySelector('.quick').scrollLeft; setFilter(applyQuick(filter, el)); root.querySelector('.quick').scrollLeft = el.getAttribute('aria-pressed') === 'true' ? x : 0; },
+  libMore: () => { limit = Math.max(limit, q || countFilter(filter) ? 0 : 120) + PAGE; fill(); },
   lib: el => libSheet(el.dataset.id, { onAdopt: id => go(`uebungen/${id}`) }),
-  q: el => { q = el.value.toLowerCase().trim(); limit = 40; render(root.querySelector('#rows'), rows()); },
-  region: el => { region = el.dataset.k; limit = 40; list(); },
+  q: el => { q = el.value.toLowerCase().trim(); top(); },
+  ownFile: () => { const id = form.e.id; store.saveSetting('own_media', store.setting('own_media', []).filter(x => x !== id)); toast('Die App zeigt wieder die 3D-Figur'); drawForm(); },
   back: () => { const f = form; form = null; go(cur[1] && f && !f.isNew ? `uebungen/${f.e.id}` : 'uebungen'); },
   pin: () => { const p = store.setting('pins', []), id = cur[0]; store.saveSetting('pins', p.includes(id) ? p.filter(x => x !== id) : [...p, id]); toast(p.includes(id) ? 'Nicht mehr angeheftet' : 'Übung angeheftet'); },
   note: () => editNote(store.exMap().get(cur[0])),
@@ -153,7 +182,7 @@ const H = {
     if (!meta.primary.length && !(e.dup_modes || []).every(m => m === 'flexibility')) { toast('Bitte mindestens einen Hauptmuskel wählen'); return; }
     if (form.touched || form.isNew) e.meta = { ...(form.own || {}), ...meta };
     await store.put('exercises', e);
-    if (form.media) await store.setMedia(e.id, form.media);
+    if (form.media) { await store.setMedia(e.id, form.media); const own = store.setting('own_media', []); if (!own.includes(e.id)) await store.saveSetting('own_media', [...own, e.id]); }
     form = null; toast('Übung gespeichert'); go(`uebungen/${e.id}`);
   },
   del: async () => {
@@ -176,5 +205,5 @@ export default {
     on(root, H);
     off = store.on(w => { if (form || document.activeElement?.matches?.('.v-uebungen input')) return; if (['exercises', 'sync', 'user_settings'].includes(w) || (w === 'thumbs' && !params.length)) draw(); });
   },
-  unmount() { off?.(); form = null; },
+  unmount() { off?.(); grow?.disconnect(); form = null; },
 };

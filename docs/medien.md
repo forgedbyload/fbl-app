@@ -1,5 +1,7 @@
 # Übungsmedien
 
+Seit dem 25.12.2026 zeigt die App für jede Bibliotheksübung und jede eigene Übung mit Entsprechung in der Bibliothek eine selbst erstellte 3D-Figur ([animation.md](animation.md)). Die GIFs aus der Datenbank erscheinen bei diesen Übungen nicht mehr, bleiben aber gespeichert. Eine in der App neu hochgeladene Datei hat Vorrang.
+
 ## Bestand und Messung (24.12.2026)
 78 Übungen, davon 67 mit GIF und 11 ohne. Die Pipeline hat alle 67 GIFs lokal umgewandelt:
 
@@ -67,7 +69,7 @@ Standard ist VP9 mit CRF 34, weil es bei gleicher Grösse besser abschneidet als
 
 FFmpeg kommt über `ffmpeg-static` (GPL-3.0) und ist nur eine Entwicklungsabhängigkeit, die nicht mit der App ausgeliefert wird.
 
-## Übungen ohne Medien
+## Übungen ohne 3D-Figur und ohne Medien
 `src/ui/figure.js` zeichnet für sie eine schematische Figur (rund 9 kB, wird im Browser erzeugt). Ein Skelett mit festen Gliedlängen bewegt sich zwischen Start- und Endposition. Tests prüfen Längen, Gelenkwinkel und Standfüsse; alle 16 Vorlagen wurden zusätzlich visuell kontrolliert. Passt keine Vorlage eindeutig, erscheint keine Animation. Die Figur zeigt den groben Ablauf und ersetzt keine Technikanleitung.
 
 ## Lizenzen

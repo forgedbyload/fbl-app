@@ -7,3 +7,5 @@ dist-preview/
 node_modules/
 test-results/
 .claude/settings.local.json
+tools/figures/makehuman/
+experiments/animation/stil/
